@@ -1,4 +1,4 @@
-package com.wongsakronDBD.ChangeRequest.domain.entities;
+package com.wongsakronDBD.ChangeRequest.domain.entities.enums;
 
 public enum ChangeStatus {
     DRAFT, SUBMITTED, SCREENING,

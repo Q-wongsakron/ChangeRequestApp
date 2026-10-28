@@ -1,0 +1,96 @@
+package com.wongsakronDBD.ChangeRequest.domain.entities;
+
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "change_requests")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class ChangeRequest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "change_id", updatable = false, nullable = false)
+    private UUID change_id;
+
+    @Column(name = "change_code", length = 30, unique = true)
+    private String changeCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "requester_id", nullable = false)
+    private User requester;
+
+    // system
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "system_id")
+    private SystemsOwn system;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "urgency_level")
+    private UrgencyLevel urgencyLevel;
+
+    @Column(name = "expected_completion_date")
+    private LocalDate expectedCompletionData;
+
+    @Column(name = "change_details", columnDefinition = "TEXT")
+    private String changeDetails;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "change_type")
+    private ChangeType changeType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "impact_level")
+    private ImpactLevel impactLevel;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private User assignee;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private ChangeStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "last_edited_by")
+    private User lastEditedBy;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = ChangeStatus.DRAFT; // รองรับ Progressive Save
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
+
+
+
+
+}

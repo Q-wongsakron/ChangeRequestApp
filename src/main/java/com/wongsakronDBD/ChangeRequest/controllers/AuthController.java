@@ -4,6 +4,8 @@ package com.wongsakronDBD.ChangeRequest.controllers;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.LoginRequest;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.RegisterRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.domain.entities.UserRole;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.JwtService;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -42,7 +45,19 @@ public class AuthController {
         User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(request.getRole());
+        user.setFullName(request.getFullName());
+        user.setEmail(request.getEmail());
+
+
+        List<UserRole> userRoles = request.getRoles().stream()
+                        .map(roleType -> {
+                            UserRole ur = new UserRole();
+                            ur.setUser(user);
+                            ur.setRole(roleType);
+                            return ur;
+                        }).toList();
+
+        user.setRoles(userRoles);
         userRepository.save(user);
         return ResponseEntity.ok("User registered");
     }
