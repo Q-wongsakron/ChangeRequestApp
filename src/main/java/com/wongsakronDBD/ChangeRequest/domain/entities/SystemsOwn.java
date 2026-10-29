@@ -31,11 +31,11 @@ public class SystemsOwn {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "system_owner_id")
-    private User systemOwnId;
+    private User systemOwn;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "service_owner_id")
-    private User serviceOwnId;
+    private User serviceOwn;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

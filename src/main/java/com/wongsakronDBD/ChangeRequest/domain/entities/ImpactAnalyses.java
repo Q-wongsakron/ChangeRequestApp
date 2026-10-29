@@ -24,7 +24,7 @@ public class ImpactAnalyses {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "change_request_id", unique = true)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @Column(name = "affected_systems", columnDefinition = "TEXT")
     private String affectedSystems;

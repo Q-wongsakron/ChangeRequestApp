@@ -26,7 +26,7 @@ public class ExecutionResults {
 
     @ManyToOne(fetch = FetchType.LAZY)  // ดำเนินการแล้ว fail ลองใหม่ได้หลายรอบ ไหม?
     @JoinColumn(name = "change_request_id", nullable = false)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "executed_by", nullable = false)

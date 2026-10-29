@@ -25,11 +25,11 @@ public class Approvals {
 
     @ManyToOne(fetch = FetchType.LAZY) //อนุมัติได้หลายรอบ/หลายคน
     @JoinColumn(name = "change_request_id", nullable = false)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "approver_id", nullable = false)
-    private User approverId;
+    private User approver;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "approval_decision") // เอา nullable ออก

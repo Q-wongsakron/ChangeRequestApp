@@ -20,7 +20,7 @@ public class StatusHistory {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "change_request_id", nullable = false)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @Column(name = "old_status")
     @Enumerated(EnumType.STRING)

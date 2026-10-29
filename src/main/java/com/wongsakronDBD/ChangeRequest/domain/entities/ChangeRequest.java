@@ -9,6 +9,8 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -22,7 +24,7 @@ public class ChangeRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "change_id", updatable = false, nullable = false)
-    private UUID change_id;
+    private UUID changeId;
 
     @Column(name = "change_code", length = 30, unique = true)
     private String changeCode;
@@ -74,6 +76,25 @@ public class ChangeRequest {
 
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
+
+    // relation ย้อนกลับไป พิจารณาอาจจะเอา cascade ออก
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<StatusHistory> statusHistories = new ArrayList<>();
+
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Approvals> approvals = new ArrayList<>();
+
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ExecutionResults> executionResults = new ArrayList<>();
+
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Attachments> attachments = new ArrayList<>();
+
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RollbackRequest> rollbackRequests = new ArrayList<>();
+
+    @OneToOne(mappedBy = "changeRequest")
+    private ImpactAnalyses impactAnalysis;
 
     @PrePersist
     protected void onCreate() {

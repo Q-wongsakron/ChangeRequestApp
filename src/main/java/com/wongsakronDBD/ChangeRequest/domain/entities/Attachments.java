@@ -2,9 +2,7 @@ package com.wongsakronDBD.ChangeRequest.domain.entities;
 
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentType;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
@@ -26,11 +24,11 @@ public class Attachments {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "change_request_id", nullable = false)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY) // optional select
     @JoinColumn(name = "rollback_request_id")
-    private RollbackRequests rollbackRequestsId;
+    private RollbackRequest rollbackRequest;
 
     @Column(name = "file_name", length = 255, nullable = false)
     private String fileName;

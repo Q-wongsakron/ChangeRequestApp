@@ -16,7 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Table(name = "rollback_requests")
-public class RollbackRequests {
+public class RollbackRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "rollback_id", nullable = false, updatable = false)
@@ -27,7 +27,7 @@ public class RollbackRequests {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "change_request_id", nullable = false)
-    private ChangeRequest changeRequestId;
+    private ChangeRequest changeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "requested_by", nullable = false)
