@@ -1,0 +1,118 @@
+package com.wongsakronDBD.ChangeRequest.services.Impl;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
+import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
+import com.wongsakronDBD.ChangeRequest.domain.entities.StatusHistory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.SystemsOwn;
+import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
+import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
+import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.SystemsOwnRepository;
+import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
+import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Service
+public class ChangeRequestServiceImpl implements ChangeRequestService {
+
+    private final ChangeRequestRepository changeRequestRepository;
+    private final StatusHistoryService statusHistoryService;
+    private final ChangeRequestMapper changeRequestMapper;
+    private final SystemsOwnRepository systemsOwnRepository;
+
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistory statusHistory, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository) {
+        this.changeRequestRepository = changeRequestRepository;
+        this.statusHistoryService = statusHistoryService;
+        this.changeRequestMapper = changeRequestMapper;
+        this.systemsOwnRepository = systemsOwnRepository;
+    }
+
+    @Override
+    public ChangeRequestResponseDto createDraft(ChangeRequestCreateDto dto, User currentUser) {
+
+        ChangeRequest cr  = new ChangeRequest();
+        cr.setRequester(currentUser);
+        cr.setChangeDetails(dto.getChangeDetails());
+        cr.setUrgencyLevel(dto.getUrgency());
+        cr.setStatus(ChangeStatus.DRAFT);
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, null, ChangeStatus.DRAFT, currentUser, "สร้างคำร้อง");
+
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    public ChangeRequestResponseDto getById(UUID id) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
+
+        return changeRequestMapper.toDto(cr);
+    }
+
+    @Override
+    public ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
+
+        if(dto.getChangeDetails() != null) cr.setChangeDetails(dto.getChangeDetails());
+        if(dto.getUrgency() != null) cr.setUrgencyLevel(dto.getUrgency());
+        if(dto.getSystemId() != null){
+            SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
+            cr.setSystem(system);
+        }
+
+        if(dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    public ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto, User currentUser) {
+
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+        SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
+
+        cr.setChangeDetails(dto.getChangeDetails());
+        cr.setUrgencyLevel(dto.getUrgency());
+        cr.setSystem(system);
+
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.SUBMITTED);
+        cr.setSubmittedAt(LocalDateTime.now());
+
+        cr.setChangeCode(generateChangeCode());
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.SUBMITTED, currentUser, "ผู้ร้องขอยืนยันส่งคำร้อง");
+
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    public ChangeRequestResponseDto clasify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        cr.setImpactLevel(dto.getImpactLevel());
+        cr.setChangeType(dto.getChangeType());
+
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.SCREENING);
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.SCREENING, currentUser,
+                "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
+        return changeRequestMapper.toDto(saved);
+    }
+
+
+    private String generateChangeCode() {
+        String year = String.valueOf(java.time.Year.now().getValue());
+        long count = changeRequestRepository.count() + 1;
+        return "CR-" + year + "-" + String.format("%04d", count);
+    }
+}

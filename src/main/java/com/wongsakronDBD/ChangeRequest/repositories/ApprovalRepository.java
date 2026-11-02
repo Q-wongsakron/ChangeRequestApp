@@ -13,3 +13,4 @@ public interface ApprovalRepository extends JpaRepository<Approvals, UUID> {
 
     List<Approvals> findByApprovalId(UUID approvalId);
 }
+

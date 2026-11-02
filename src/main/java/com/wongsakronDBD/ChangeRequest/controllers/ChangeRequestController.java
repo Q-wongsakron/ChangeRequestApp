@@ -1,0 +1,74 @@
+package com.wongsakronDBD.ChangeRequest.controllers;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCreateDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestSubmitDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestUpdateDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
+import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
+import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/change-requests")
+public class ChangeRequestController {
+
+    private final ChangeRequestService changeRequestService;
+    // ควรแยกไหม
+    private final UserRepository userRepository;
+
+
+    public ChangeRequestController(ChangeRequestService changeRequestService, UserRepository userRepository) {
+        this.changeRequestService = changeRequestService;
+        this.userRepository = userRepository;
+
+    }
+
+    @PostMapping
+    public ResponseEntity<ChangeRequestResponseDto> create(
+            @Valid @RequestBody ChangeRequestCreateDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+            ) {
+
+        User currentUser = userRepository.findByUsername(userDetails.getUsername()).orElseThrow();
+        return ResponseEntity.ok(changeRequestService.createDraft(dto,currentUser));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ChangeRequestResponseDto> getById(
+            @PathVariable UUID id
+            ){
+        return ResponseEntity.ok(changeRequestService.getById(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ChangeRequestResponseDto> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeRequestUpdateDto dto
+    ){
+        return ResponseEntity.ok(changeRequestService.update(id, dto));
+    }
+
+    @PostMapping("/{id}/submit")
+    public ResponseEntity<ChangeRequestResponseDto> submit(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeRequestSubmitDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+            ){
+
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.submit(id, dto, currentUser));
+
+    }
+
+    private User getCurrentUser(UserDetails userDetails) {
+        return userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+    }
+}
