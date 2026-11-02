@@ -1,15 +1,12 @@
 package com.wongsakronDBD.ChangeRequest.controllers;
 
-import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCreateDto;
-import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
-import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestSubmitDto;
-import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestUpdateDto;
-import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -66,6 +63,17 @@ public class ChangeRequestController {
         User currentUser = getCurrentUser(userDetails);
         return ResponseEntity.ok(changeRequestService.submit(id, dto, currentUser));
 
+    }
+
+    @PostMapping("/{id}/classify")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
+    public ResponseEntity<ChangeRequestResponseDto> classify(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeRequestClassifyDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.clasify(id, dto, currentUser));
     }
 
     private User getCurrentUser(UserDetails userDetails) {
