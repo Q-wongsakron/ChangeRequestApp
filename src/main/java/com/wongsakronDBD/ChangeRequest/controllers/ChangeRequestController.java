@@ -73,10 +73,27 @@ public class ChangeRequestController {
             @AuthenticationPrincipal UserDetails userDetails
     ){
         User currentUser = getCurrentUser(userDetails);
-        return ResponseEntity.ok(changeRequestService.clasify(id, dto, currentUser));
+        return ResponseEntity.ok(changeRequestService.classify(id, dto, currentUser));
     }
 
     private User getCurrentUser(UserDetails userDetails) {
         return userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+    }
+
+    @PostMapping("/{id}/system-analysis")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER', 'CHANGE_MANAGER')")
+    public ResponseEntity<ImpactAnalysisResponseDto> submitImpactAnalysis(
+            @PathVariable UUID id,
+            @Valid @RequestBody ImpactAnalysisDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.submitImpactAnalysis(id,dto, currentUser));
+    }
+    @GetMapping("/{id}/system-analysis")
+    public ResponseEntity<ImpactAnalysisResponseDto> getImpactAnalysis(
+            @PathVariable UUID id
+    ){
+        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
     }
 }

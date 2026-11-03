@@ -18,5 +18,11 @@ public interface ChangeRequestService {
 
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
 
-    ChangeRequestResponseDto clasify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
+    ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
+
+    ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
+
+    ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
+
+    ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
 }

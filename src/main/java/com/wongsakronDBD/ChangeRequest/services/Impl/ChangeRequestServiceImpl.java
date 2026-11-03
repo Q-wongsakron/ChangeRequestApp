@@ -1,14 +1,14 @@
 package com.wongsakronDBD.ChangeRequest.services.Impl;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
-import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
-import com.wongsakronDBD.ChangeRequest.domain.entities.StatusHistory;
-import com.wongsakronDBD.ChangeRequest.domain.entities.SystemsOwn;
-import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.domain.entities.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
+import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.ImpactAnalysisRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.SystemsOwnRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.springframework.stereotype.Service;
@@ -23,12 +23,19 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final StatusHistoryService statusHistoryService;
     private final ChangeRequestMapper changeRequestMapper;
     private final SystemsOwnRepository systemsOwnRepository;
+    private final ImpactAnalysisRepository impactAnalysisRepository;
+    private final ImpactAnalysisMapper impactAnalysisMapper;
+    private final UserRepository userRepository;
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistory statusHistory, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository) {
+
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
         this.systemsOwnRepository = systemsOwnRepository;
+        this.impactAnalysisRepository = impactAnalysisRepository;
+        this.impactAnalysisMapper = impactAnalysisMapper;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -94,7 +101,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
-    public ChangeRequestResponseDto clasify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
+    public ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
         cr.setImpactLevel(dto.getImpactLevel());
@@ -109,10 +116,44 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         return changeRequestMapper.toDto(saved);
     }
 
+    @Override
+    public ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElseThrow(()-> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        ImpactAnalyses impact = impactAnalysisRepository.findByChangeRequestChangeId(changeRequestId).orElse(new ImpactAnalyses());
+
+        impact.setAffectedSystems(dto.getAffectSystems());
+        impact.setRisks(dto.getRisks());
+        impact.setMitigationMeasures(dto.getMitigationMeasures());
+        impact.setHasBackupPlan(dto.getHasBackupPlan());
+        impact.setHasChangePlan(dto.getHasChangePlan());
+        impact.setHasRollbackPlan(dto.getHasRollBackPlan());
+        impact.setChangePlanDetail(dto.getChanePlanDetail());
+        impact.setAnalyzedBy(currentUser);
+
+        ImpactAnalyses saved = impactAnalysisRepository.save(impact);
+        return impactAnalysisMapper.toDto(saved);
+    }
+
+    @Override
+    public ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId) {
+        ImpactAnalyses impact = impactAnalysisRepository.findByChangeRequestChangeId(changeRequestId).orElseThrow(()-> new RuntimeException("ยังไม่มีการวิเคราหะ์ผลกระทบสำหรับคำร้องนี้"));
+        return impactAnalysisMapper.toDto(impact);
+    }
+
+    @Override
+    public ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
+
+        return null;
+    }
+
 
     private String generateChangeCode() {
         String year = String.valueOf(java.time.Year.now().getValue());
         long count = changeRequestRepository.count() + 1;
         return "CR-" + year + "-" + String.format("%04d", count);
     }
+
+
 }
