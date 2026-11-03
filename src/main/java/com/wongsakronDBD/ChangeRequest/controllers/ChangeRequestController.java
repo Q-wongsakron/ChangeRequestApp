@@ -90,10 +90,22 @@ public class ChangeRequestController {
         User currentUser = getCurrentUser(userDetails);
         return ResponseEntity.ok(changeRequestService.submitImpactAnalysis(id,dto, currentUser));
     }
+
     @GetMapping("/{id}/system-analysis")
     public ResponseEntity<ImpactAnalysisResponseDto> getImpactAnalysis(
             @PathVariable UUID id
     ){
         return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
+    }
+
+    @PostMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER')")
+    public ResponseEntity<ChangeRequestResponseDto> assign(
+            @PathVariable UUID id,
+            @Valid @RequestBody AssignAssigneeDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.assignAssignee(id, dto, currentUser));
     }
 }

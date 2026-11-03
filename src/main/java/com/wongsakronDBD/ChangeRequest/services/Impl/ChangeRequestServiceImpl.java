@@ -3,6 +3,7 @@ package com.wongsakronDBD.ChangeRequest.services.Impl;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
@@ -145,7 +146,27 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
 
-        return null;
+        if(cr.getStatus() != ChangeStatus.SCREENING){
+            throw new IllegalArgumentException("คำร้องนี้ต้องจัดประเภทก่อนจึงจะมอบหมายผู้รับผิดชอบได้");
+        }
+
+        User assignee = userRepository.findById(dto.getAssigneeId())
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งานที่ต้องการมอบหมาย"));
+
+        // อาจจะแก้ เป็นกรอกเเค่ชื่อ
+        boolean hasAssigneeRole = assignee.getRoles().stream().anyMatch(r -> r.getRole() == Role.ASSIGNEE);
+        if(!hasAssigneeRole){
+            throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์เป็นผู้รับผิดชอบดำเนินงาน");
+        }
+
+        cr.setAssignee(assignee);
+
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.PENDING_APPROVAL);
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.PENDING_APPROVAL, currentUser, "มอบหมายงานให้" + assignee.getFullName() + " รอการพิจารณาอนุมัติ");
+        return changeRequestMapper.toDto(saved);
     }
 
 
