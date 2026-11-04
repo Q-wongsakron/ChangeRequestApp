@@ -56,10 +56,6 @@ public class ChangeRequest {
     @Column(name = "impact_level")
     private ImpactLevel impactLevel;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assignee_id")
-    private User assignee;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private ChangeStatus status;
@@ -92,6 +88,11 @@ public class ChangeRequest {
 
     @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RollbackRequest> rollbackRequests = new ArrayList<>();
+
+
+    @OneToMany(mappedBy = "changeRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ChangeRequestAssignee> changeRequestAssignees = new ArrayList<>();
+
 
     @OneToOne(mappedBy = "changeRequest")
     private ImpactAnalyses impactAnalysis;

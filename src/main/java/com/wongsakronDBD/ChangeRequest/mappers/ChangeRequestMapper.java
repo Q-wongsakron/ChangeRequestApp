@@ -24,9 +24,6 @@ public class ChangeRequestMapper {
         if (entity.getSystem() != null) {
             dto.setSystemName(entity.getSystem().getName());
         }
-        if (entity.getAssignee() != null) {
-            dto.setAssigneeName(entity.getAssignee().getFullName());
-        }
 
         dto.setExpectedCompletionDate(entity.getExpectedCompletionData());
         dto.setCreatedAt(entity.getCreatedAt());

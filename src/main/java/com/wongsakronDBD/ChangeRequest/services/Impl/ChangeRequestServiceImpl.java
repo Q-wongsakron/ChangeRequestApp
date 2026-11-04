@@ -29,9 +29,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final UserRepository userRepository;
     private final ApprovalRepository approvalRepository;
     private final ApprovalMapper approvalMapper;
+    private final ChangeRequestAssigneeRepository changeRequestAssigneeRepository;
 
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -41,6 +42,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.userRepository = userRepository;
         this.approvalRepository = approvalRepository;
         this.approvalMapper = approvalMapper;
+        this.changeRequestAssigneeRepository = changeRequestAssigneeRepository;
     }
 
     @Override
@@ -154,22 +156,26 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalArgumentException("คำร้องนี้ต้องจัดประเภทก่อนจึงจะมอบหมายผู้รับผิดชอบได้");
         }
 
-        User assignee = userRepository.findById(dto.getAssigneeId())
-                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งานที่ต้องการมอบหมาย"));
+        for(UUID assigneeId : dto.getAssigneeId()){
+            User assignee = userRepository.findById(assigneeId)
+                    .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+            boolean hasAssigneeRole  = assignee.getRoles().stream().anyMatch(r -> r.getRole() == Role.ASSIGNEE);
+            if(!hasAssigneeRole){
+                throw new IllegalStateException("ผู้ใชงาน" + assignee.getFullName() + " ไม่มีสิทธิ์ ASSIGNEE");
+            }
 
-        // อาจจะแก้ เป็นกรอกเเค่ชื่อ
-        boolean hasAssigneeRole = assignee.getRoles().stream().anyMatch(r -> r.getRole() == Role.ASSIGNEE);
-        if(!hasAssigneeRole){
-            throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์เป็นผู้รับผิดชอบดำเนินงาน");
+            ChangeRequestAssignee link = new ChangeRequestAssignee();
+            link.setChangeRequest(cr);
+            link.setAssignedBy(currentUser.getFullName());
+            link.setUser(assignee);
+            changeRequestAssigneeRepository.save(link);
         }
-
-        cr.setAssignee(assignee);
 
         ChangeStatus oldStatus = cr.getStatus();
         cr.setStatus(ChangeStatus.PENDING_APPROVAL);
 
         ChangeRequest saved = changeRequestRepository.save(cr);
-        statusHistoryService.record(saved, oldStatus, ChangeStatus.PENDING_APPROVAL, currentUser, "มอบหมายงานให้" + assignee.getFullName() + " รอการพิจารณาอนุมัติ");
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.PENDING_APPROVAL, currentUser, "มอบหมายงานให้" + dto.getAssigneeId().size() + " คน");
         return changeRequestMapper.toDto(saved);
     }
 

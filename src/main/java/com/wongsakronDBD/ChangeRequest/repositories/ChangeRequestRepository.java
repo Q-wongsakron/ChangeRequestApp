@@ -11,6 +11,6 @@ import java.util.UUID;
 
 public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UUID> {
     List<ChangeRequest> findByRequester(User requester);
-    List<ChangeRequest> findByAssignee(User assignee);
+    //List<ChangeRequest> findByChangeRequestAssigneesAssigneeId(UUID id);
     List<ChangeRequest> findByStatus(ChangeStatus status);
 }
