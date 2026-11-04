@@ -1,10 +1,12 @@
 package com.wongsakronDBD.ChangeRequest.services;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
+import com.wongsakronDBD.ChangeRequest.domain.entities.Approvals;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -25,4 +27,8 @@ public interface ChangeRequestService {
     ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
 
     ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
+
+    ApprovalResponseDto decide(UUID id, ApprovalDecisionDto dto, User currentUser);
+
+    List<ApprovalResponseDto> getApprovalHistory(UUID id);
 }

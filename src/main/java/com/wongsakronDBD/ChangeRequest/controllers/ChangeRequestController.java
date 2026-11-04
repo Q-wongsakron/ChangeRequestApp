@@ -2,15 +2,19 @@ package com.wongsakronDBD.ChangeRequest.controllers;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import jakarta.validation.Valid;
+import lombok.Getter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -107,5 +111,21 @@ public class ChangeRequestController {
     ){
         User currentUser = getCurrentUser(userDetails);
         return ResponseEntity.ok(changeRequestService.assignAssignee(id, dto, currentUser));
+    }
+
+    @PostMapping("/{id}/decide")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER')")
+    public ResponseEntity<ApprovalResponseDto> decide(
+            @PathVariable UUID id,
+            @Valid @RequestBody ApprovalDecisionDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.decide(id, dto, currentUser));
+    }
+
+    @GetMapping("/{id}/approvals")
+    public ResponseEntity<List<ApprovalResponseDto>> getApprovalHistory(@PathVariable UUID id){
+        return ResponseEntity.ok(changeRequestService.getApprovalHistory(id));
     }
 }

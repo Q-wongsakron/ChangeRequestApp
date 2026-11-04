@@ -2,19 +2,19 @@ package com.wongsakronDBD.ChangeRequest.services.Impl;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.*;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
+import com.wongsakronDBD.ChangeRequest.mappers.ApprovalMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
-import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
-import com.wongsakronDBD.ChangeRequest.repositories.ImpactAnalysisRepository;
-import com.wongsakronDBD.ChangeRequest.repositories.SystemsOwnRepository;
-import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.*;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -27,9 +27,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final ImpactAnalysisRepository impactAnalysisRepository;
     private final ImpactAnalysisMapper impactAnalysisMapper;
     private final UserRepository userRepository;
+    private final ApprovalRepository approvalRepository;
+    private final ApprovalMapper approvalMapper;
 
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -37,6 +39,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.impactAnalysisRepository = impactAnalysisRepository;
         this.impactAnalysisMapper = impactAnalysisMapper;
         this.userRepository = userRepository;
+        this.approvalRepository = approvalRepository;
+        this.approvalMapper = approvalMapper;
     }
 
     @Override
@@ -167,6 +171,55 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest saved = changeRequestRepository.save(cr);
         statusHistoryService.record(saved, oldStatus, ChangeStatus.PENDING_APPROVAL, currentUser, "มอบหมายงานให้" + assignee.getFullName() + " รอการพิจารณาอนุมัติ");
         return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    public ApprovalResponseDto decide(UUID id, ApprovalDecisionDto dto, User currentUser) {
+
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+
+        if(cr.getStatus() != ChangeStatus.PENDING_APPROVAL){
+            throw new IllegalStateException("คำร้องนี้ต้องมอบหมายผู้รับผิดชอบก่อน");
+        }
+
+        if ( dto.getDecision() == ApprovalDecision.REJECTED &&
+                (dto.getReason() == null || dto.getReason().isBlank())) {
+            throw new IllegalArgumentException("กรุณาระบุเหตุผลในการไม่อนุมัติ");
+        }
+
+        Approvals approval = new Approvals();
+        approval.setChangeRequest(cr);
+        approval.setApprover(currentUser);
+        approval.setDecision(dto.getDecision());
+        approval.setReason(dto.getReason());
+        Approvals savedApproval = approvalRepository.save(approval);
+
+        ChangeStatus oldStatus = cr.getStatus();
+        ChangeStatus newStatus = (dto.getDecision() == ApprovalDecision.APPROVED)
+                ? ChangeStatus.APPROVED
+                : ChangeStatus.REJECTED;
+        cr.setStatus(newStatus);
+        changeRequestRepository.save(cr);
+
+        String note = (dto.getDecision() == ApprovalDecision.APPROVED)
+                ? "Service Owner อนุมัติคำร้อง"
+                : "Service Owner ไม่อนุมัติคำร้อง เหตุผล: " + dto.getReason();
+        statusHistoryService.record(cr, oldStatus, newStatus, currentUser, note);
+
+        return approvalMapper.toDto(savedApproval);
+
+    }
+
+    @Override
+    public List<ApprovalResponseDto> getApprovalHistory(UUID id) {
+        if (!changeRequestRepository.existsById(id)) {
+            throw new RuntimeException("ไม่พบคำร้อง");
+        }
+
+        return approvalRepository.findByChangeRequestChangeId(id)
+                .stream()
+                .map(approvalMapper::toDto)
+                .toList();
     }
 
 
