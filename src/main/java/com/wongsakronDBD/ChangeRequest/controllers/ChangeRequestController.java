@@ -128,4 +128,22 @@ public class ChangeRequestController {
     public ResponseEntity<List<ApprovalResponseDto>> getApprovalHistory(@PathVariable UUID id){
         return ResponseEntity.ok(changeRequestService.getApprovalHistory(id));
     }
+
+    @PostMapping("/{id}/execution-result")
+    @PreAuthorize("hasRole('ASSIGNEE')")
+    public ResponseEntity<ExecutionResultResponseDto> submitExecutionResult(
+            @PathVariable UUID id,
+            @Valid @RequestBody ExecutionResultDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.submitExecutionResult(id, dto, currentUser));
+    }
+
+    @GetMapping("/{id}/execution-result")
+    public ResponseEntity<List<ExecutionResultResponseDto>> getExecutionHistory(
+            @PathVariable UUID id
+    ){
+        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
+    }
 }

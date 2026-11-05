@@ -13,22 +13,19 @@ import java.util.UUID;
 public interface ChangeRequestService {
 
     ChangeRequestResponseDto createDraft(ChangeRequestCreateDto dto, User currentUser);
-
     ChangeRequestResponseDto getById(UUID id);
-
     ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto);
-
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
-
     ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
 
     ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
-
     ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
 
     ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
 
     ApprovalResponseDto decide(UUID id, ApprovalDecisionDto dto, User currentUser);
-
     List<ApprovalResponseDto> getApprovalHistory(UUID id);
+
+    ExecutionResultResponseDto submitExecutionResult(UUID id, ExecutionResultDto dto, User currentUser);
+    List<ExecutionResultResponseDto> getExecutionHistory(UUID id);
 }

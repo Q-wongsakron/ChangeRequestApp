@@ -7,6 +7,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.ApprovalMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
+import com.wongsakronDBD.ChangeRequest.mappers.ExecutionResultMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.*;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -30,9 +32,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final ApprovalRepository approvalRepository;
     private final ApprovalMapper approvalMapper;
     private final ChangeRequestAssigneeRepository changeRequestAssigneeRepository;
+    private final ExecutionResultRepository executionResultRepository;
+    private final ExecutionResultMapper executionResultMapper;
 
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -43,6 +47,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.approvalRepository = approvalRepository;
         this.approvalMapper = approvalMapper;
         this.changeRequestAssigneeRepository = changeRequestAssigneeRepository;
+        this.executionResultRepository = executionResultRepository;
+        this.executionResultMapper = executionResultMapper;
     }
 
     @Override
@@ -225,6 +231,79 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         return approvalRepository.findByChangeRequestChangeId(id)
                 .stream()
                 .map(approvalMapper::toDto)
+                .toList();
+    }
+
+    @Override
+    public ExecutionResultResponseDto submitExecutionResult(UUID id, ExecutionResultDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+
+        // ต้องผ่านการอนุมัติก่อนถึงจะดำเนินการได้ เดี่ยวมาจัดการ status ใหม่
+        if(cr.getStatus() != ChangeStatus.APPROVED){
+            throw new IllegalStateException("คำร้องนี้ยังไม่ผ่านการอนุมัติ ไม่สามารถบันทึกผลดำเนินการได้");
+        }
+
+        // เช็กว่าคนที่ส่งผลมา คือ Assignee ที่ถูกมอบหมายจริงไหม
+        List<ChangeRequestAssignee> assignees = changeRequestAssigneeRepository.findByChangeRequestChangeId(id);
+
+        boolean isAssigned = assignees.stream()
+                .anyMatch(a -> Objects.equals(a.getAssigneeId(), currentUser.getId()));
+
+        if (!isAssigned) {
+            throw new IllegalStateException("คุณไม่ได้รับมอบหมายให้ดำเนินการคำร้องนี้");
+        }
+        // ถ้าไม่สำเร็จ ต้องระบุเหตุผล
+
+        if(!dto.getSuccess() && (dto.getFailureReason() == null) || (dto.getFailureReason().isBlank()) ){
+            throw new IllegalArgumentException("กรุณาระบุสาเหตุที่ดำเนินการไม่สำเร็จ");
+        }
+
+        // save
+        ExecutionResults results = new ExecutionResults();
+        results.setChangeRequest(cr);
+        results.setExecutedBy(currentUser);
+        results.setSuccess(dto.getSuccess());
+        results.setFailureReason(dto.getFailureReason());
+        results.setRollbackPerformed(dto.getRollbackPerformed());
+        results.setRollbackNotes(dto.getRollbackNotes());
+        results.setTestByOwnerTestResult(dto.getTestByOwnerTestResult());
+        results.setTestByUserTestResult(dto.getTestByUserTestResult());
+        results.setTestSecurityTestResult(dto.getTestSecurityTestResult());
+        results.setNotes(dto.getNotes());
+
+        ExecutionResults saved = executionResultRepository.save(results);
+
+
+        // next status depend on result
+        ChangeStatus oldStatus = cr.getStatus();
+        ChangeStatus newStatus;
+        String note;
+
+        // state มั่วเดี่ยวมาเเก้
+        if(dto.getSuccess()){
+            newStatus = ChangeStatus.MONITORING;
+            note =  "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
+        }else if(dto.getRollbackPerformed()) {
+            newStatus = ChangeStatus.SCREENING;
+            note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
+        }else {
+            newStatus = ChangeStatus.EXECUTION_FAILED;
+            note = "ดำเนินการไม่สำเร็จ: " + dto.getFailureReason();
+        }
+        // save history
+
+        cr.setStatus(newStatus);
+        changeRequestRepository.save(cr);
+        statusHistoryService.record(cr,oldStatus,newStatus, currentUser, note);
+
+        return executionResultMapper.toDto(results);
+    }
+
+    @Override
+    public List<ExecutionResultResponseDto> getExecutionHistory(UUID id){
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
+        return executionResultRepository.findByChangeRequestChangeId(id).stream()
+                .map(executionResultMapper::toDto)
                 .toList();
     }
 

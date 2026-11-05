@@ -42,7 +42,7 @@ public class ExecutionResults {
     private String failureReason;
 
     @Column(name = "rollback_performed", nullable = false)
-    private boolean rollbackPerformed;
+    private Boolean rollbackPerformed;
 
     @Column(name = "rollback_notes", columnDefinition = "TEXT")
     private String rollbackNotes;

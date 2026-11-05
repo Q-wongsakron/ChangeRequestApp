@@ -3,7 +3,11 @@ package com.wongsakronDBD.ChangeRequest.domain.dtos;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.TestResult;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 public class ExecutionResultDto {
 
     @NotNull(message = "กรุณาระบุผลการดำเนินงาน (สำเร็จ/ไม่สำเร็จ)")
