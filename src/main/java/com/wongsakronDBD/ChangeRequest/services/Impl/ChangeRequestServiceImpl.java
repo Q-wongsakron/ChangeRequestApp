@@ -14,6 +14,8 @@ import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -35,8 +37,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final ExecutionResultRepository executionResultRepository;
     private final ExecutionResultMapper executionResultMapper;
 
+    private static final long MIN_MONITORING_BUSINESS_DAYS = 3;
+    private final StatusHistoryRepository statusHistoryRepository;
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -49,6 +53,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.changeRequestAssigneeRepository = changeRequestAssigneeRepository;
         this.executionResultRepository = executionResultRepository;
         this.executionResultMapper = executionResultMapper;
+        this.statusHistoryRepository = statusHistoryRepository;
     }
 
     @Override
@@ -307,11 +312,77 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 .toList();
     }
 
+    @Override
+    public ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+
+        if(cr.getStatus() != ChangeStatus.MONITORING){
+            throw new IllegalStateException("คำร้องนี้ยังไม่อยู่ในสถานะเฝ้าระวังผลกระทบ");
+        }
+
+        // หาเวลาที่เข้าสู่สถานะ MONITORING ล่าสุด
+        List<StatusHistory> histories = statusHistoryRepository.findByChangeRequestChangeIdAfterOrderByChangedAtAsc(id);
+        LocalDateTime monitoringStartedAt = histories
+                .stream()
+                .filter(h -> h.getNewStatus() == ChangeStatus.MONITORING)
+                .reduce((first,second) -> second)
+                .map(StatusHistory::getChangedAt)
+                .orElseThrow(()-> new IllegalStateException("ไม่พบประวัติการเข้าสู่สถานะเฝ้าระวัง"));
+
+        long businessDaysPassed = countBusinessDaysBetween(monitoringStartedAt, LocalDateTime.now());
+        if (businessDaysPassed < MIN_MONITORING_BUSINESS_DAYS){
+            throw new IllegalStateException(
+                    "ต้องเฝ้าระวังผลกระทบอย่างน้อย " + MIN_MONITORING_BUSINESS_DAYS +
+                            " วันทำการ (ผ่านมาแล้ว " + businessDaysPassed + " วันทำการ)");
+        }
+
+        ChangeStatus oldStatus = cr.getStatus();
+        ChangeStatus newStatus;
+        String note;
+
+        // stage ผิด เดี่ยวมาเเก้
+        if (Boolean.TRUE.equals(dto.getImpactFound())) {
+            // พบผลกระทบ — กลับไปให้ Assignee พิจารณาแนวทางใหม่ ไม่ปิดคำร้อง
+            newStatus = ChangeStatus.SCREENING;
+            note = "พบผลกระทบระหว่างเฝ้าระวัง ส่งกลับให้พิจารณาแนวทางใหม่: "
+                    + (dto.getNote() != null ? dto.getNote() : "");
+        } else {
+            newStatus = ChangeStatus.CLOSED_SUCCESS;
+            note = "ไม่พบผลกระทบ ปิดคำร้องเรียบร้อย" +
+                    (dto.getNote() != null ? " หมายเหตุ: " + dto.getNote() : "");
+        }
+
+        cr.setStatus(newStatus);
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, newStatus, currentUser, note);
+
+        return changeRequestMapper.toDto(saved);
+
+
+    }
+
 
     private String generateChangeCode() {
         String year = String.valueOf(java.time.Year.now().getValue());
         long count = changeRequestRepository.count() + 1;
         return "CR-" + year + "-" + String.format("%04d", count);
+    }
+
+    private long countBusinessDaysBetween(LocalDateTime from, LocalDateTime to){
+        long businessDays = 0;
+        LocalDate current = from.toLocalDate();
+        LocalDate end = to.toLocalDate();
+        if(from.isAfter(to)){
+            throw new IllegalArgumentException("วันที่สิ้นสุดมากกว่าวันที่เริ่ม");
+        }
+        while (!current.isAfter(end)){
+            DayOfWeek day = current.getDayOfWeek();
+            if(day != DayOfWeek.SATURDAY && day != DayOfWeek.SUNDAY){
+                businessDays++;
+            }
+            current = current.plusDays(1);
+        }
+        return businessDays;
     }
 
 

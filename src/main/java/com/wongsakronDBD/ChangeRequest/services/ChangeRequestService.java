@@ -28,4 +28,6 @@ public interface ChangeRequestService {
 
     ExecutionResultResponseDto submitExecutionResult(UUID id, ExecutionResultDto dto, User currentUser);
     List<ExecutionResultResponseDto> getExecutionHistory(UUID id);
+
+    ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
 }

@@ -1,0 +1,19 @@
+package com.wongsakronDBD.ChangeRequest.domain.dtos;
+
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class ChangeRequestCloseDto {
+
+    @NotNull(message = "กรุณาระบุว่าพบผลกระทบหลังดำเนินการหรือไม่")
+    private Boolean impactFound;
+
+    @Size(max = 2000, message = "รายละเอียดยาวเกินไป")
+    private String note;
+
+}
+

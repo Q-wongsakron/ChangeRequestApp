@@ -39,7 +39,7 @@ public class ChangeRequestController {
             ) {
 
         User currentUser = userRepository.findByUsername(userDetails.getUsername()).orElseThrow();
-        return ResponseEntity.ok(changeRequestService.createDraft(dto,currentUser));
+            return ResponseEntity.ok(changeRequestService.createDraft(dto,currentUser));
     }
 
     @GetMapping("/{id}")
@@ -145,5 +145,16 @@ public class ChangeRequestController {
             @PathVariable UUID id
     ){
         return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
+    }
+
+    @PostMapping("/{id}/close")
+    @PreAuthorize("hasRole('SYSTEM_OWNER')")
+    public ResponseEntity<ChangeRequestResponseDto> close(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeRequestCloseDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+      User currentUser = getCurrentUser(userDetails);
+      return ResponseEntity.ok(changeRequestService.close(id, dto, currentUser));
     }
 }
