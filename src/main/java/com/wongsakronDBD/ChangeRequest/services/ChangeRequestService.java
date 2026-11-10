@@ -14,7 +14,7 @@ import java.util.UUID;
 public interface ChangeRequestService {
 
     ChangeRequestResponseDto createDraft(ChangeRequestCreateDto dto, User currentUser);
-    ChangeRequestResponseDto getById(UUID id);
+    ChangeRequestResponseDto getById(UUID id, User currentUser);
     ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto, User currentUser);
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
     ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);

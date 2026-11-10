@@ -12,6 +12,7 @@ import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.*;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -73,9 +74,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
-    public ChangeRequestResponseDto getById(UUID id) {
+    public ChangeRequestResponseDto getById(UUID id, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
-
+        if (!canView(cr, currentUser)) {
+            throw new AccessDeniedException("คุณไม่มีสิทธิ์ดูคำร้องนี้");
+        }
         return changeRequestMapper.toDto(cr);
     }
 
@@ -87,6 +90,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         boolean isSystemOwner = currentUser.getRoles().stream().anyMatch(r -> r.getRole() == Role.SYSTEM_OWNER);
 
         if (!isOwner && !isSystemOwner) { throw new IllegalStateException("คุณไม่มีสิทธิ์แก้ไขคำร้องนี้"); }
+
+        if (cr.getStatus() != ChangeStatus.DRAFT) {
+            throw new IllegalStateException("แก้ไขได้เฉพาะคำร้องที่ยังเป็นร่างเท่านั้น");
+        }
 
         if(dto.getChangeDetails() != null) cr.setChangeDetails(dto.getChangeDetails());
         if(dto.getUrgency() != null) cr.setUrgencyLevel(dto.getUrgency());
@@ -451,6 +458,40 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             current = current.plusDays(1);
         }
         return businessDays;
+    }
+
+    private boolean canView(ChangeRequest cr, User user) {
+        // เจ้าของคำร้อง
+        if (cr.getRequester().getId().equals(user.getId())) {
+            return true;
+        }
+        // ผู้ถูกมอบหมาย
+        if (cr.getChangeRequestAssignees() != null &&
+                cr.getChangeRequestAssignees().stream()
+                        .anyMatch(assignee -> assignee.getUser().getId().equals(user.getId()))) {
+            return true;
+        }
+
+        List<Role> roles = user.getRoles().stream()
+                .map(UserRole::getRole)
+                .toList();
+
+        // System Owner ของระบบนั้น ดูได้
+        if (cr.getSystem() != null
+                && cr.getSystem().getSystemOwn().getId().equals(user.getId())) {
+            return true;
+        }
+        // Service Owner ของระบบนั้น ดูได้
+        if (cr.getSystem() != null
+                && cr.getSystem().getServiceOwn().getId().equals(user.getId())) {
+            return true;
+        }
+        // Change Manager และ Admin เห็นได้ทุกคำร้อง (ดูแลกระบวนการโดยรวม)
+        if (roles.contains(Role.CHANGE_MANAGER) || roles.contains(Role.ADMIN)) {
+            return true;
+        }
+
+        return false;
     }
 
 

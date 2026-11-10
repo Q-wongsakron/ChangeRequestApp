@@ -44,9 +44,11 @@ public class ChangeRequestController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ChangeRequestResponseDto> getById(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
             ){
-        return ResponseEntity.ok(changeRequestService.getById(id));
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.getById(id, currentUser));
     }
 
     @PutMapping("/{id}")
