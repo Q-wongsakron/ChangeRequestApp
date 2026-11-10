@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -145,6 +146,41 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         statusHistoryService.record(saved, oldStatus, ChangeStatus.SCREENING, currentUser,
                 "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
         return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    public List<ChangeRequestResponseDto> getByRequester(User requester) {
+        return changeRequestRepository.findByRequester(requester).stream()
+                .map(changeRequestMapper::toDto)
+                .toList();
+    }
+
+    @Override
+    public List<ChangeRequestResponseDto> getMyTasks(User currentUser) {
+        List<Role> roles = currentUser.getRoles().stream()
+                .map(UserRole::getRole)
+                .toList();
+
+        List<ChangeRequest> result = new ArrayList<>();
+        if (roles.contains(Role.SYSTEM_OWNER)){
+            result.addAll(changeRequestRepository.findByStatus(ChangeStatus.SUBMITTED));
+        }
+
+        if (roles.contains(Role.SERVICE_OWNER)){
+            result.addAll(changeRequestRepository.findByStatus(ChangeStatus.SCREENING));
+            // check status again
+            result.addAll(changeRequestRepository.findByStatus(ChangeStatus.APPROVED));
+        }
+
+        if (roles.contains(Role.ASSIGNEE)){
+            result.addAll(changeRequestRepository.findByRequester(currentUser));
+        }
+
+        return result.stream().distinct().map(changeRequestMapper::toDto).toList();
+
+
+
+
     }
 
     @Override

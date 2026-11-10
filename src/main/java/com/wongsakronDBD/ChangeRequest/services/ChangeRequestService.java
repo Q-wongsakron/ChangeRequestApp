@@ -19,6 +19,9 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
     ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
 
+    List<ChangeRequestResponseDto> getByRequester(User requester);
+    List<ChangeRequestResponseDto> getMyTasks(User currentUser);
+
     ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
     ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
 
