@@ -2,6 +2,7 @@ package com.wongsakronDBD.ChangeRequest.services;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.Approvals;
+import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import org.springframework.stereotype.Service;
@@ -30,4 +31,6 @@ public interface ChangeRequestService {
     List<ExecutionResultResponseDto> getExecutionHistory(UUID id);
 
     ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
+
+    ChangeRequestResponseDto acknowledge(UUID id, User CurrentUser);
 }

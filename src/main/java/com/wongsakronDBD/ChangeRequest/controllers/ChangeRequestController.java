@@ -157,4 +157,14 @@ public class ChangeRequestController {
       User currentUser = getCurrentUser(userDetails);
       return ResponseEntity.ok(changeRequestService.close(id, dto, currentUser));
     }
+
+    @PostMapping("/{id}/acknowledge")
+    @PreAuthorize("hasRole('SERVICE_OWNER')")
+    public ResponseEntity<ChangeRequestResponseDto> acknowledge(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.acknowledge(id, currentUser));
+    }
 }

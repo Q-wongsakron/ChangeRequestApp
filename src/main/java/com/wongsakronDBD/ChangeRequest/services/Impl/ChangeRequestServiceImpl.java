@@ -357,8 +357,23 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         statusHistoryService.record(saved, oldStatus, newStatus, currentUser, note);
 
         return changeRequestMapper.toDto(saved);
+    }
 
+    @Override
+    public  ChangeRequestResponseDto acknowledge(UUID id, User currentUser){
 
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+
+        if(!(cr.getStatus() == ChangeStatus.CLOSED_SUCCESS || cr.getStatus() == ChangeStatus.CLOSED_FAILED)){
+            throw new IllegalStateException("คำร้องนี้ยังไม่ถูกปิด ไม่สามารถลงนามรับทราบได้");
+        }
+
+        cr.setAcknowledgedBy(currentUser);
+        cr.setAcknowledgedAt(LocalDateTime.now());
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+
+        return  changeRequestMapper.toDto(saved);
     }
 
 
