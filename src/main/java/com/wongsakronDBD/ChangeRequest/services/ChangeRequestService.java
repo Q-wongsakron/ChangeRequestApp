@@ -34,6 +34,12 @@ public interface ChangeRequestService {
     List<ExecutionResultResponseDto> getExecutionHistory(UUID id);
 
     ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
+    ChangeRequestResponseDto cancel(UUID id, User currentUser);
 
     ChangeRequestResponseDto acknowledge(UUID id, User CurrentUser);
+
+    ChangeRequestResponseDto retry(UUID id, User currentUser);
+
+
+    ChangeRequestResponseDto resubmit(UUID id, ChangeRequestSubmitDto dto, User currentUser);
 }

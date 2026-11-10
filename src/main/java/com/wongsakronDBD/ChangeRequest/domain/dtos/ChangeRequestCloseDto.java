@@ -12,6 +12,8 @@ public class ChangeRequestCloseDto {
     @NotNull(message = "กรุณาระบุว่าพบผลกระทบหลังดำเนินการหรือไม่")
     private Boolean impactFound;
 
+    private Boolean giveUp = false;   // ใหม่: true = ตัดสินใจเลิกทำต่อ ปิดเป็น CLOSED_FAILED
+
     @Size(max = 2000, message = "รายละเอียดยาวเกินไป")
     private String note;
 

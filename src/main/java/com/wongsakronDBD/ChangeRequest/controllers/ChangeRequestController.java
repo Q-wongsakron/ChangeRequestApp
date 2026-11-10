@@ -162,6 +162,14 @@ public class ChangeRequestController {
       return ResponseEntity.ok(changeRequestService.close(id, dto, currentUser));
     }
 
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ChangeRequestResponseDto> cancel(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.cancel(id, currentUser));
+    }
+
     @PostMapping("/{id}/acknowledge")
     @PreAuthorize("hasRole('SERVICE_OWNER')")
     public ResponseEntity<ChangeRequestResponseDto> acknowledge(
@@ -170,5 +178,23 @@ public class ChangeRequestController {
     ){
         User currentUser = getCurrentUser(userDetails);
         return ResponseEntity.ok(changeRequestService.acknowledge(id, currentUser));
+    }
+
+    @PostMapping("/{id}/retry")
+    @PreAuthorize("hasAnyRole('ASSIGNEE', 'SYSTEM_OWNER')")
+    public ResponseEntity<ChangeRequestResponseDto> retry(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.retry(id, currentUser));
+    }
+
+    @PostMapping("/{id}/resubmit")
+    public ResponseEntity<ChangeRequestResponseDto> resubmit(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeRequestSubmitDto dto,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.resubmit(id, dto, currentUser));
     }
 }

@@ -349,14 +349,14 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             newStatus = ChangeStatus.MONITORING;
             note =  "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
         }else if(dto.getRollbackPerformed()) {
-            newStatus = ChangeStatus.SCREENING;
+            newStatus = ChangeStatus.IN_PROGRESS;
             note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
         }else {
             newStatus = ChangeStatus.EXECUTION_FAILED;
             note = "ดำเนินการไม่สำเร็จ: " + dto.getFailureReason();
         }
-        // save history
 
+        // save history
         cr.setStatus(newStatus);
         changeRequestRepository.save(cr);
         statusHistoryService.record(cr,oldStatus,newStatus, currentUser, note);
@@ -372,44 +372,55 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 .toList();
     }
 
+    // การปิดมันซับซ้อน เช็คอีกรอบ ว่ากระทบไหม รองรับทั้ง MONITORING และ EXECUTION_FAILED
     @Override
     public ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
-        if(cr.getStatus() != ChangeStatus.MONITORING){
-            throw new IllegalStateException("คำร้องนี้ยังไม่อยู่ในสถานะเฝ้าระวังผลกระทบ");
+        boolean isMonitoring = cr.getStatus() == ChangeStatus.MONITORING;
+        boolean isExecutionFailed = cr.getStatus() == ChangeStatus.EXECUTION_FAILED;
+
+        if (!isMonitoring && !isExecutionFailed) {
+            throw new IllegalStateException("คำร้องนี้ยังไม่อยู่ในสถานะที่ปิดได้");
         }
 
-        // หาเวลาที่เข้าสู่สถานะ MONITORING ล่าสุด
-        List<StatusHistory> histories = statusHistoryRepository.findByChangeRequestChangeIdAfterOrderByChangedAtAsc(id);
-        LocalDateTime monitoringStartedAt = histories
-                .stream()
-                .filter(h -> h.getNewStatus() == ChangeStatus.MONITORING)
-                .reduce((first,second) -> second)
-                .map(StatusHistory::getChangedAt)
-                .orElseThrow(()-> new IllegalStateException("ไม่พบประวัติการเข้าสู่สถานะเฝ้าระวัง"));
+        // เช็กระยะเฝ้าระวังเฉพาะกรณีมาจาก MONITORING เท่านั้น
+        if (isMonitoring) {
+            List<StatusHistory> histories = statusHistoryRepository.findByChangeRequestOrderByChangedAtAsc(cr);
+            LocalDateTime monitoringStartedAt = histories.stream()
+                    .filter(h -> h.getNewStatus() == ChangeStatus.MONITORING)
+                    .reduce((first, second) -> second)
+                    .map(StatusHistory::getChangedAt)
+                    .orElseThrow(() -> new IllegalStateException("ไม่พบประวัติการเข้าสู่สถานะเฝ้าระวัง"));
 
-        long businessDaysPassed = countBusinessDaysBetween(monitoringStartedAt, LocalDateTime.now());
-        if (businessDaysPassed < MIN_MONITORING_BUSINESS_DAYS){
-            throw new IllegalStateException(
-                    "ต้องเฝ้าระวังผลกระทบอย่างน้อย " + MIN_MONITORING_BUSINESS_DAYS +
-                            " วันทำการ (ผ่านมาแล้ว " + businessDaysPassed + " วันทำการ)");
+            long businessDaysPassed = countBusinessDaysBetween(monitoringStartedAt, LocalDateTime.now());
+            if (businessDaysPassed < MIN_MONITORING_BUSINESS_DAYS) {
+                throw new IllegalStateException(
+                        "ต้องเฝ้าระวังผลกระทบอย่างน้อย " + MIN_MONITORING_BUSINESS_DAYS +
+                                " วันทำการ (ผ่านมาแล้ว " + businessDaysPassed + " วันทำการ)");
+            }
         }
 
         ChangeStatus oldStatus = cr.getStatus();
         ChangeStatus newStatus;
         String note;
 
-        // stage ผิด เดี่ยวมาเเก้
-        if (Boolean.TRUE.equals(dto.getImpactFound())) {
-            // พบผลกระทบ — กลับไปให้ Assignee พิจารณาแนวทางใหม่ ไม่ปิดคำร้อง
-            newStatus = ChangeStatus.SCREENING;
-            note = "พบผลกระทบระหว่างเฝ้าระวัง ส่งกลับให้พิจารณาแนวทางใหม่: "
-                    + (dto.getNote() != null ? dto.getNote() : "");
+        boolean giveUp = Boolean.TRUE.equals(dto.getGiveUp());
+
+        if (isExecutionFailed) {
+            if (!giveUp) {
+                throw new IllegalArgumentException("คำร้องที่ดำเนินการไม่สำเร็จ ต้องระบุ giveUp=true เพื่อปิดเป็นยุติการดำเนินการ");
+            }
+            newStatus = ChangeStatus.CLOSED_FAILED;
+            note = "ยุติการดำเนินการ ไม่สำเร็จตามแผน: " + (dto.getNote() != null ? dto.getNote() : "");
+        } else if (Boolean.TRUE.equals(dto.getImpactFound())) {
+            newStatus = giveUp ? ChangeStatus.CLOSED_FAILED : ChangeStatus.IN_PROGRESS;
+            note = giveUp
+                    ? "พบผลกระทบและตัดสินใจยุติการดำเนินการ: " + (dto.getNote() != null ? dto.getNote() : "")
+                    : "พบผลกระทบระหว่างเฝ้าระวัง ส่งกลับให้พิจารณาแนวทางใหม่: " + (dto.getNote() != null ? dto.getNote() : "");
         } else {
             newStatus = ChangeStatus.CLOSED_SUCCESS;
-            note = "ไม่พบผลกระทบ ปิดคำร้องเรียบร้อย" +
-                    (dto.getNote() != null ? " หมายเหตุ: " + dto.getNote() : "");
+            note = "ไม่พบผลกระทบ ปิดคำร้องเรียบร้อย" + (dto.getNote() != null ? " หมายเหตุ: " + dto.getNote() : "");
         }
 
         cr.setStatus(newStatus);
@@ -420,11 +431,35 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
+    public ChangeRequestResponseDto cancel(UUID id, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        if (!cr.getRequester().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("คุณไม่มีสิทธิ์ยกเลิกคำร้องนี้");
+        }
+
+        // ยกเลิกได้แค่ตอนยังไม่เริ่มดำเนินการจริง
+        if (cr.getStatus() != ChangeStatus.DRAFT && cr.getStatus() != ChangeStatus.SUBMITTED) {
+            throw new IllegalStateException("ไม่สามารถยกเลิกคำร้องที่เริ่มดำเนินการแล้วได้");
+        }
+
+        // เปบี่ยนสถานะคำร้องเฉยๆไม่ลบออก
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.CANCELLED);
+        ChangeRequest saved = changeRequestRepository.save(cr);
+
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.CANCELLED, currentUser, "ผู้ร้องขอยกเลิกคำร้อง");
+
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
     public  ChangeRequestResponseDto acknowledge(UUID id, User currentUser){
 
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
-        if(!(cr.getStatus() == ChangeStatus.CLOSED_SUCCESS || cr.getStatus() == ChangeStatus.CLOSED_FAILED)){
+        if (cr.getStatus() != ChangeStatus.CLOSED_SUCCESS && cr.getStatus() != ChangeStatus.CLOSED_FAILED) {
             throw new IllegalStateException("คำร้องนี้ยังไม่ถูกปิด ไม่สามารถลงนามรับทราบได้");
         }
 
@@ -434,6 +469,56 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest saved = changeRequestRepository.save(cr);
 
         return  changeRequestMapper.toDto(saved);
+    }
+
+    // retry แล้วไปไหนต่อ status อะไร
+    @Override
+    public ChangeRequestResponseDto retry(UUID id, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        if (cr.getStatus() != ChangeStatus.EXECUTION_FAILED) {
+            throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในสถานะที่ลองดำเนินการใหม่ได้");
+        }
+        // เช็คสิท PreAuthorize
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.IN_PROGRESS);
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.IN_PROGRESS, currentUser, "ลองดำเนินการใหม่อีกครั้ง");
+
+        return changeRequestMapper.toDto(saved);
+
+
+    }
+
+    // ทำไว้เผื่อใช้เวลาที่ โดน reject แล้วไม่อยากสร้างคำร้องใหม่
+    @Override
+    public ChangeRequestResponseDto resubmit(UUID id, ChangeRequestSubmitDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        if (cr.getStatus() != ChangeStatus.REJECTED) {
+            throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในสถานะที่ถูกปฏิเสธ");
+        }
+        if (!cr.getRequester().getId().equals(currentUser.getId())) {
+            throw new IllegalStateException("คุณไม่มีสิทธิ์ส่งคำร้องนี้ใหม่");
+        }
+
+        SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId())
+                .orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
+
+        cr.setChangeDetails(dto.getChangeDetails());
+        cr.setUrgencyLevel(dto.getUrgency());
+        cr.setSystem(system);
+
+        ChangeStatus oldStatus = cr.getStatus();
+        cr.setStatus(ChangeStatus.SUBMITTED);   // กลับเข้า Flow ใหม่ตั้งแต่ต้น
+
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.SUBMITTED, currentUser,
+                "แก้ไขแล้วส่งคำร้องใหม่หลังถูกปฏิเสธ");
+
+        return changeRequestMapper.toDto(saved);
     }
 
 
