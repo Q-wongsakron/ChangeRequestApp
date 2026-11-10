@@ -79,8 +79,13 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
-    public ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto) {
+    public ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(()-> new RuntimeException("ไม่พบคำร้อง"));
+
+        boolean isOwner = cr.getRequester().getId().equals(currentUser.getId());
+        boolean isSystemOwner = currentUser.getRoles().stream().anyMatch(r -> r.getRole() == Role.SYSTEM_OWNER);
+
+        if (!isOwner && !isSystemOwner) { throw new IllegalStateException("คุณไม่มีสิทธิ์แก้ไขคำร้องนี้"); }
 
         if(dto.getChangeDetails() != null) cr.setChangeDetails(dto.getChangeDetails());
         if(dto.getUrgency() != null) cr.setUrgencyLevel(dto.getUrgency());
@@ -102,6 +107,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
         SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
 
+        if(!cr.getRequester().getId().equals(currentUser.getId())){
+            throw new IllegalStateException("คุณไม่มีสิทธิ์ในคำร้องนี้");
+        }
+
         cr.setChangeDetails(dto.getChangeDetails());
         cr.setUrgencyLevel(dto.getUrgency());
         cr.setSystem(system);
@@ -122,6 +131,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
+        if(cr.getStatus() != ChangeStatus.SUBMITTED){
+            throw new IllegalStateException("คำร้องนี้ต้องถูกส่งก่อนจึงจะจัดประเภทได้");
+        }
+
         cr.setImpactLevel(dto.getImpactLevel());
         cr.setChangeType(dto.getChangeType());
 
@@ -137,6 +150,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     @Override
     public ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElseThrow(()-> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        if(cr.getStatus() != ChangeStatus.SCREENING){
+            throw new IllegalStateException("คำร้องนี้ต้องถูกจัดประเภทก่อนจึงจะวิเคราะห์ผลกระทบได้");
+        }
 
         ImpactAnalyses impact = impactAnalysisRepository.findByChangeRequestChangeId(changeRequestId).orElse(new ImpactAnalyses());
 

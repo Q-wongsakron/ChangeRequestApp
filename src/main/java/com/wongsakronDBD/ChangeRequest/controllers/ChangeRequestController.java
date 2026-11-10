@@ -52,9 +52,11 @@ public class ChangeRequestController {
     @PutMapping("/{id}")
     public ResponseEntity<ChangeRequestResponseDto> update(
             @PathVariable UUID id,
-            @Valid @RequestBody ChangeRequestUpdateDto dto
+            @Valid @RequestBody ChangeRequestUpdateDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
     ){
-        return ResponseEntity.ok(changeRequestService.update(id, dto));
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.update(id, dto, currentUser));
     }
 
     @PostMapping("/{id}/submit")
