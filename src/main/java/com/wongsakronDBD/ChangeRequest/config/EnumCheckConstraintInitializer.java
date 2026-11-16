@@ -1,0 +1,109 @@
+package com.wongsakronDBD.ChangeRequest.config;
+
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentType;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RollbackStatus;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.TestResult;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * ปัญหาที่พบ: Hibernate (ddl-auto=update) สร้าง CHECK constraint ของคอลัมน์ enum ไว้ตอนที่ enum ยังมีค่าน้อย
+ * และจะ "ไม่อัปเดต" constraint เดิมให้เมื่อ enum มีค่าเพิ่มภายหลัง ทำให้ insert/update ค่าใหม่ (เช่น CANCELLED,
+ * EXECUTION_FAILED) ล้มเหลวด้วย error "violates check constraint"
+ *
+ * ตัวนี้จะ drop + recreate CHECK constraint ของทุก enum column ให้ตรงกับค่าใน enum ปัจจุบันทุกครั้งที่สตาร์ท
+ * (ตั้งค่า app.schema.fix-enum-constraints=false เพื่อปิด)
+ */
+@Component
+public class EnumCheckConstraintInitializer implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(EnumCheckConstraintInitializer.class);
+
+    private final JdbcTemplate jdbcTemplate;
+    private final boolean enabled;
+
+    public EnumCheckConstraintInitializer(JdbcTemplate jdbcTemplate,
+                                          @Value("${app.schema.fix-enum-constraints:true}") boolean enabled) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.enabled = enabled;
+    }
+
+    /** table -> (column -> enum class) — ชื่อ constraint ที่ Hibernate สร้างคือ <table>_<column>_check */
+    private Map<String, Map<String, Class<? extends Enum<?>>>> specs() {
+        Map<String, Map<String, Class<? extends Enum<?>>>> specs = new LinkedHashMap<>();
+
+        Map<String, Class<? extends Enum<?>>> cr = new LinkedHashMap<>();
+        cr.put("status", ChangeStatus.class);
+        cr.put("change_type", ChangeType.class);
+        cr.put("impact_level", ImpactLevel.class);
+        cr.put("urgency_level", UrgencyLevel.class);
+        specs.put("change_requests", cr);
+
+        Map<String, Class<? extends Enum<?>>> sh = new LinkedHashMap<>();
+        sh.put("old_status", ChangeStatus.class);
+        sh.put("new_status", ChangeStatus.class);
+        specs.put("status_history", sh);
+
+        Map<String, Class<? extends Enum<?>>> att = new LinkedHashMap<>();
+        att.put("category", AttachmentCategory.class);
+        att.put("owner_type", AttachmentType.class);
+        specs.put("attachments", att);
+
+        specs.put("approvals", Map.of("approval_decision", ApprovalDecision.class));
+
+        Map<String, Class<? extends Enum<?>>> ex = new LinkedHashMap<>();
+        ex.put("test_by_owner_test_result", TestResult.class);
+        ex.put("test_by_user_test_result", TestResult.class);
+        ex.put("test_security_test_result", TestResult.class);
+        specs.put("execution_results", ex);
+
+        specs.put("rollback_requests", Map.of("status", RollbackStatus.class));
+        specs.put("user_roles", Map.of("role", Role.class));
+
+        return specs;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (!enabled) {
+            return;
+        }
+        specs().forEach((table, columns) -> columns.forEach((column, enumType) -> fix(table, column, enumType)));
+    }
+
+    private void fix(String table, String column, Class<? extends Enum<?>> enumType) {
+        String constraintName = table + "_" + column + "_check";
+        List<String> values = Arrays.stream(enumType.getEnumConstants())
+                .map(Enum::name)
+                .map(v -> "'" + v + "'")
+                .collect(Collectors.toList());
+
+        try {
+            jdbcTemplate.execute("ALTER TABLE " + table + " DROP CONSTRAINT IF EXISTS " + constraintName);
+            jdbcTemplate.execute("ALTER TABLE " + table + " ADD CONSTRAINT " + constraintName
+                    + " CHECK (" + column + " IN (" + String.join(", ", values) + "))");
+            log.info("อัปเดต constraint {} ให้ตรงกับ {} ({} ค่า)", constraintName, enumType.getSimpleName(), values.size());
+        } catch (Exception ex) {
+            // ตารางอาจยังไม่มี หรือสร้าง constraint ไม่ได้ (เช่น เป็นเจ้าของไม่ตรง) — ไม่ให้ล้มการสตาร์ท
+            log.warn("ข้ามการอัปเดต constraint {} : {}", constraintName, ex.getMessage());
+        }
+    }
+}

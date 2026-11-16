@@ -51,6 +51,28 @@ public class ChangeRequestController {
         return ResponseEntity.ok(changeRequestService.getById(id, currentUser));
     }
 
+    @GetMapping
+    public ResponseEntity<org.springframework.data.domain.Page<ChangeRequestResponseDto>> myRequests(
+            @RequestParam(required = false) com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
+        return ResponseEntity.ok(changeRequestService.getByRequester(currentUser, status, pageable));
+    }
+
+    @GetMapping("/my-tasks")
+    public ResponseEntity<List<ChangeRequestResponseDto>> myTasks(
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.getMyTasks(currentUser));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ChangeRequestResponseDto> update(
             @PathVariable UUID id,
@@ -106,6 +128,19 @@ public class ChangeRequestController {
         return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
     }
 
+    // Alias used by the web UI sections
+    @GetMapping("/{id}/impact-analysis")
+    public ResponseEntity<ImpactAnalysisResponseDto> getImpactAnalysisAlias(
+            @PathVariable UUID id
+    ){
+        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
+    }
+
+    @GetMapping("/{id}/status-history")
+    public ResponseEntity<List<StatusHistoryResponseDto>> getStatusHistory(@PathVariable UUID id) {
+        return ResponseEntity.ok(changeRequestService.getStatusHistory(id));
+    }
+
     @PostMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('SERVICE_OWNER')")
     public ResponseEntity<ChangeRequestResponseDto> assign(
@@ -118,7 +153,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/decide")
-    @PreAuthorize("hasAnyRole('SERVICE_OWNER')")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER','CAB')")
     public ResponseEntity<ApprovalResponseDto> decide(
             @PathVariable UUID id,
             @Valid @RequestBody ApprovalDecisionDto dto,
@@ -151,6 +186,14 @@ public class ChangeRequestController {
         return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
     }
 
+    // Alias used by the web UI sections
+    @GetMapping("/{id}/execution-results")
+    public ResponseEntity<List<ExecutionResultResponseDto>> getExecutionHistoryAlias(
+            @PathVariable UUID id
+    ){
+        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
+    }
+
     @PostMapping("/{id}/close")
     @PreAuthorize("hasRole('SYSTEM_OWNER')")
     public ResponseEntity<ChangeRequestResponseDto> close(
@@ -160,6 +203,37 @@ public class ChangeRequestController {
     ){
       User currentUser = getCurrentUser(userDetails);
       return ResponseEntity.ok(changeRequestService.close(id, dto, currentUser));
+    }
+
+    @PostMapping("/{id}/monitoring-log")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','ASSIGNEE')")
+    public ResponseEntity<ChangeRequestResponseDto> logMonitoring(
+            @PathVariable UUID id,
+            @RequestBody MonitoringLogDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.logMonitoring(id, dto, currentUser));
+    }
+
+    @PostMapping("/{id}/monitoring-issue")
+    @PreAuthorize("hasRole('SYSTEM_OWNER')")
+    public ResponseEntity<ChangeRequestResponseDto> reportMonitoringIssue(
+            @PathVariable UUID id,
+            @RequestBody MonitoringLogDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.reportMonitoringIssue(id, dto, currentUser));
+    }
+
+    @PostMapping("/{id}/clone")
+    public ResponseEntity<ChangeRequestResponseDto> clone(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.cloneAsNew(id, currentUser));
     }
 
     @PostMapping("/{id}/cancel")

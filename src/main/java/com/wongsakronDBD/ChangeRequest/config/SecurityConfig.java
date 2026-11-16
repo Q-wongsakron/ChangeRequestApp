@@ -59,6 +59,12 @@ public class SecurityConfig {
                         )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**", "/health").permitAll()
+                        // Public page shells + static assets (data is still fetched from secured REST APIs)
+                        .requestMatchers(
+                                "/", "/login", "/dashboard", "/requests", "/requests/**", "/tasks",
+                                "/admin",
+                                "/css/**", "/js/**", "/images/**", "/favicon.ico", "/webjars/**"
+                        ).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/change-requests/**").hasAnyRole(
                                 "REQUESTER", "SYSTEM_OWNER", "CHANGE_MANAGER",

@@ -11,6 +11,7 @@ public class AttachmentMapper {
         AttachmentResponseDto dto = new AttachmentResponseDto();
         dto.setAttachmentId(entity.getAttachmentId());
         dto.setOwnerType(entity.getOwnerType());
+        dto.setCategory(entity.getCategory());
         dto.setFileName(entity.getFileName());
         if (entity.getUploadedBy() != null) {
             dto.setUploadedByName(entity.getUploadedBy().getFullName());

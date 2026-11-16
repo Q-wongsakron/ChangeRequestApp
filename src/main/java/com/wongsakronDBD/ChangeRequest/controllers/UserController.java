@@ -1,0 +1,126 @@
+package com.wongsakronDBD.ChangeRequest.controllers;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.RegisterRequest;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.UserResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.UserUpdateDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.domain.entities.UserRole;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
+import com.wongsakronDBD.ChangeRequest.mappers.UserMapper;
+import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
+import com.wongsakronDBD.ChangeRequest.services.UserService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+@RestController
+@RequestMapping("/users")
+public class UserController {
+
+    private final UserRepository userRepository;
+    private final UserService userService;
+    private final UserMapper userMapper;
+
+    public UserController(UserRepository userRepository, UserService userService, UserMapper userMapper) {
+        this.userRepository = userRepository;
+        this.userService = userService;
+        this.userMapper = userMapper;
+    }
+
+    private User current(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+    }
+
+    private boolean isAdmin(User user) {
+        return user.getRoles().stream().anyMatch(r -> r.getRole() == Role.ADMIN);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(userMapper.toDto(current(userDetails.getUsername())));
+    }
+
+    /**
+     * รายชื่อผู้ใช้ — จำกัดเฉพาะบทบาทที่ต้องใช้เลือกผู้รับผิดชอบ/เจ้าของระบบ
+     * และปิดบัง LINE User ID หากผู้เรียกไม่ใช่ ADMIN
+     */
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','SYSTEM_OWNER','SERVICE_OWNER','CHANGE_MANAGER','CAB')")
+    public ResponseEntity<Page<UserResponseDto>> list(@RequestParam(required = false) Role role,
+                                                      @RequestParam(required = false) String q,
+                                                      @RequestParam(defaultValue = "0") int page,
+                                                      @RequestParam(defaultValue = "10") int size,
+                                                      @AuthenticationPrincipal UserDetails userDetails) {
+        User caller = current(userDetails.getUsername());
+        boolean admin = isAdmin(caller);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.ASC, "fullName"));
+        String query = (q == null) ? "" : q.trim();   // ส่ง "" แทน null เพื่อป้องกันปัญหา type ของพารามิเตอร์ใน SQL
+
+        Page<UserResponseDto> result = userRepository.search(role, query, pageable).map(u -> {
+            UserResponseDto dto = userMapper.toDto(u);
+            if (!admin && !u.getId().equals(caller.getId())) {
+                dto.setLineUserId(null);   // ไม่เปิดเผย LINE ID ของคนอื่นให้ผู้ที่ไม่ใช่ ADMIN
+            }
+            return dto;
+        });
+
+        return ResponseEntity.ok(result);
+    }
+
+    /** สร้างผู้ใช้ (เฉพาะ ADMIN) — กำหนดบทบาทได้ตามต้องการ */
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponseDto> create(@RequestBody RegisterRequest request) {
+        return ResponseEntity.ok(userService.create(request, request.getRoles()));
+    }
+
+    /** เปิด/ปิดใช้งานบัญชี (เฉพาะ ADMIN) */
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponseDto> setStatus(@PathVariable UUID id, @RequestParam boolean active) {
+        return ResponseEntity.ok(userService.setActive(id, active));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public ResponseEntity<UserResponseDto> update(@PathVariable UUID id, @RequestBody UserUpdateDto dto) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+
+        if (dto.getFullName() != null && !dto.getFullName().isBlank()) user.setFullName(dto.getFullName().trim());
+        if (dto.getEmail() != null && !dto.getEmail().isBlank()) user.setEmail(dto.getEmail().trim());
+        if (dto.getPosition() != null) user.setPosition(dto.getPosition());
+        if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment());
+        if (dto.getPhone() != null) user.setPhone(dto.getPhone());
+        if (dto.getLineUserId() != null) user.setLineUserId(dto.getLineUserId().isBlank() ? null : dto.getLineUserId().trim());
+
+        if (dto.getRoles() != null && !dto.getRoles().isEmpty()) {
+            user.getRoles().clear();
+            List<UserRole> newRoles = new ArrayList<>();
+            for (Role role : dto.getRoles()) {
+                UserRole ur = new UserRole();
+                ur.setUser(user);
+                ur.setRole(role);
+                newRoles.add(ur);
+            }
+            user.getRoles().addAll(newRoles);
+        }
+
+        return ResponseEntity.ok(userMapper.toDto(userRepository.save(user)));
+    }
+}

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('เข้าสู่ระบบ')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<div class="grid min-h-screen lg:grid-cols-2">
+
+    <!-- Left: brand panel -->
+    <div class="relative hidden overflow-hidden bg-brand-gradient lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div class="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10"></div>
+        <div class="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/10"></div>
+
+        <div class="relative flex items-center gap-3 text-white">
+            <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="m20.5 18.5 1.5 1.5"/>
+                </svg>
+            </span>
+            <div class="leading-tight">
+                <p class="text-lg font-extrabold">Digital Change Request</p>
+                <p class="text-xs text-white/70">ระบบบริหารจัดการคำร้องเปลี่ยนแปลง</p>
+            </div>
+        </div>
+
+        <div class="relative text-white">
+            <h1 class="text-3xl font-extrabold leading-snug">บริหารจัดการการเปลี่ยนแปลง<br/>อย่างเป็นระบบและตรวจสอบได้</h1>
+            <p class="mt-3 max-w-md text-sm text-white/70">ตั้งแต่ยื่นคำร้อง จัดประเภท วิเคราะห์ผลกระทบ อนุมัติ ดำเนินการ เฝ้าระวังผลกระทบ จนถึงปิดคำร้อง — ในที่เดียว</p>
+            <div class="mt-6 flex flex-wrap gap-2">
+                <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">สร้างคำขอ</span>
+                <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">ติดตามสถานะ</span>
+                <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">อนุมัติ &amp; ดำเนินการ</span>
+            </div>
+        </div>
+
+        <p class="relative text-xs text-white/50">© 2026 Change Management · DBD</p>
+    </div>
+
+    <!-- Right: form -->
+    <div class="flex items-center justify-center p-6 sm:p-10">
+        <div class="w-full max-w-md">
+            <div class="mb-8 flex items-center gap-3 lg:hidden">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-gradient text-white shadow-soft">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg>
+                </span>
+                <div class="leading-tight">
+                    <p class="text-base font-extrabold text-slate-800">Digital Change Request</p>
+                    <p class="text-xs text-slate-400">ระบบบริหารจัดการคำร้องเปลี่ยนแปลง</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-white p-8 shadow-card">
+                <h2 class="text-2xl font-extrabold text-slate-800">ยินดีต้อนรับกลับ</h2>
+                <p class="mt-1 text-sm text-slate-400">เข้าสู่ระบบเพื่อจัดการคำร้องเปลี่ยนแปลงของคุณ</p>
+
+                <form id="login-form" class="mt-7 space-y-4" novalidate>
+                    <div>
+                        <label for="username" class="mb-1.5 block text-sm font-semibold text-slate-700">ชื่อผู้ใช้</label>
+                        <input id="username" name="username" type="text" autocomplete="username" required
+                               placeholder="เช่น somchai.d"
+                               class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"/>
+                    </div>
+                    <div>
+                        <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-700">รหัสผ่าน</label>
+                        <div class="relative">
+                            <input id="password" name="password" type="password" autocomplete="current-password" required
+                                   placeholder="••••••••"
+                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 pr-12 text-sm text-slate-800 placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"/>
+                            <button type="button" id="toggle-pw" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 hover:text-brand-700">แสดง</button>
+                        </div>
+                    </div>
+
+                    <div id="login-error" class="hidden rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-600"></div>
+
+                    <button id="login-submit" type="submit"
+                            class="group flex w-full items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70">
+                        <svg id="login-spinner" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4z"/></svg>
+                        <span id="login-btn-text">เข้าสู่ระบบ</span>
+                    </button>
+                </form>
+
+                <p class="mt-6 text-center text-xs text-slate-400">
+                    ยังไม่มีบัญชี? กรุณาติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์การใช้งาน
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:inline="none">
+    (function () {
+        if (localStorage.getItem("dcr_token")) {
+            window.location.href = "/dashboard";
+            return;
+        }
+
+        const form = document.getElementById("login-form");
+        const errorBox = document.getElementById("login-error");
+        const submitBtn = document.getElementById("login-submit");
+        const spinner = document.getElementById("login-spinner");
+        const btnText = document.getElementById("login-btn-text");
+
+        document.getElementById("toggle-pw").addEventListener("click", function () {
+            const pw = document.getElementById("password");
+            const show = pw.type === "password";
+            pw.type = show ? "text" : "password";
+            this.textContent = show ? "ซ่อน" : "แสดง";
+        });
+
+        form.addEventListener("submit", async function (e) {
+            e.preventDefault();
+            errorBox.classList.add("hidden");
+
+            const username = document.getElementById("username").value.trim();
+            const password = document.getElementById("password").value;
+
+            if (!username || !password) {
+                showError("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
+                return;
+            }
+
+            setLoading(true);
+            try {
+                const res = await fetch("/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                if (!res.ok) {
+                    throw new Error("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
+                }
+                const data = await res.json();
+                if (!data.token) throw new Error("ไม่ได้รับการยืนยันตัวตนจากระบบ");
+                localStorage.setItem("dcr_token", data.token);
+                window.location.href = "/dashboard";
+            } catch (err) {
+                showError(err.message || "เข้าสู่ระบบไม่สำเร็จ");
+                setLoading(false);
+            }
+        });
+
+        function showError(msg) {
+            errorBox.textContent = msg;
+            errorBox.classList.remove("hidden");
+        }
+        function setLoading(loading) {
+            submitBtn.disabled = loading;
+            spinner.classList.toggle("hidden", !loading);
+            btnText.textContent = loading ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ";
+        }
+    })();
+</script>
+</body>
+</html>

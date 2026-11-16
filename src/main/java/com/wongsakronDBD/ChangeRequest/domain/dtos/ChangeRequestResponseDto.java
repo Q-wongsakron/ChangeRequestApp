@@ -9,6 +9,7 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -22,10 +23,15 @@ public class ChangeRequestResponseDto {
     private ImpactLevel impactLevel;
     private ChangeType changeType;
     private ChangeStatus status;
+    private Boolean requiresCabApproval;
 
     private String requesterName;
     private String systemName;
     private String assigneeName;
+    private List<String> assignees;
+
+    private String acknowledgedByName;
+    private LocalDateTime acknowledgedAt;
 
     private LocalDate expectedCompletionDate;
     private LocalDateTime createdAt;

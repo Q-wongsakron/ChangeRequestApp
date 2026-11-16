@@ -58,4 +58,35 @@ public class SystemOwnServiceImpl implements SystemOwnService {
     public List<SystemsOwnResponseDto> getAll() {
         return systemsOwnRepository.findAll().stream().map(systemsOwnMapper::toDto).toList();
     }
+
+    @Override
+    public SystemsOwnResponseDto update(java.util.UUID id, SystemsOwnCreateDto dto) {
+        SystemsOwn system = systemsOwnRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
+
+        if (dto.getName() != null && !dto.getName().isBlank()) {
+            system.setName(dto.getName().trim());
+        }
+        if (dto.getDescription() != null) {
+            system.setDescription(dto.getDescription());
+        }
+        if (dto.getSystemOwnerId() != null) {
+            User systemOwner = userRepository.findById(dto.getSystemOwnerId())
+                    .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (System Owner)"));
+            if (systemOwner.getRoles().stream().noneMatch(r -> r.getRole() == Role.SYSTEM_OWNER)) {
+                throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ System Owner");
+            }
+            system.setSystemOwn(systemOwner);
+        }
+        if (dto.getServiceOwnerId() != null) {
+            User serviceOwner = userRepository.findById(dto.getServiceOwnerId())
+                    .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (Service Owner)"));
+            if (serviceOwner.getRoles().stream().noneMatch(r -> r.getRole() == Role.SERVICE_OWNER)) {
+                throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ Service Owner");
+            }
+            system.setServiceOwn(serviceOwner);
+        }
+
+        return systemsOwnMapper.toDto(systemsOwnRepository.save(system));
+    }
 }

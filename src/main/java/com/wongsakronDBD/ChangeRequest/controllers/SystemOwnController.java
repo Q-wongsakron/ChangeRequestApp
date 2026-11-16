@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/systems")
@@ -24,6 +25,12 @@ public class SystemOwnController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CHANGE_MANAGER')")
     public ResponseEntity<SystemsOwnResponseDto> create(@Valid @RequestBody SystemsOwnCreateDto dto){
         return ResponseEntity.ok(systemOwnService.create(dto));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CHANGE_MANAGER')")
+    public ResponseEntity<SystemsOwnResponseDto> update(@PathVariable UUID id, @RequestBody SystemsOwnCreateDto dto){
+        return ResponseEntity.ok(systemOwnService.update(id, dto));
     }
 
     @GetMapping

@@ -13,12 +13,14 @@ import com.wongsakronDBD.ChangeRequest.repositories.RollbackRequestRepository;
 import com.wongsakronDBD.ChangeRequest.services.RollbackRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class RollBackRequestServiceImpl implements RollbackRequestService {
 
     private final RollbackRequestRepository rollbackRequestRepository;
@@ -38,9 +40,9 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
 
         ChangeRequest cr = changeRequestRepository.findById(dto.getChangeId()).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
-        // เปิด Rollback แยกได้เฉพาะคำร้องที่ปิดไปแล้วเท่านั้น (กรณีพบปัญหาหลังปิดคำร้อง)
-        if (cr.getStatus() != ChangeStatus.CLOSED_SUCCESS) {
-            throw new IllegalStateException("เปิดคำร้อง Rollback แยกได้เฉพาะคำร้องที่ปิดไปแล้วเท่านั้น");
+        // เปิด Rollback แยกได้เมื่อ: อยู่ระหว่างเฝ้าระวัง (พบปัญหา) หรือปิดคำร้องสำเร็จไปแล้ว (พบปัญหาย้อนหลัง)
+        if (cr.getStatus() != ChangeStatus.CLOSED_SUCCESS && cr.getStatus() != ChangeStatus.MONITORING) {
+            throw new IllegalStateException("เปิดคำร้อง Rollback ได้เฉพาะคำร้องที่อยู่ระหว่างเฝ้าระวัง (MONITORING) หรือปิดสำเร็จแล้วเท่านั้น");
         }
 
         RollbackRequest rollback = new RollbackRequest();

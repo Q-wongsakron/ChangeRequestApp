@@ -20,10 +20,27 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
 
     List<ChangeRequestResponseDto> getByRequester(User requester);
+
+    // แบบแบ่งหน้า + กรองตามสถานะ (status = null คือทั้งหมด)
+    org.springframework.data.domain.Page<ChangeRequestResponseDto> getByRequester(
+            User requester, com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus status,
+            org.springframework.data.domain.Pageable pageable);
     List<ChangeRequestResponseDto> getMyTasks(User currentUser);
 
     ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
     ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
+
+    List<StatusHistoryResponseDto> getStatusHistory(UUID changeRequestId);
+
+    // ช่วงเฝ้าระวัง (MONITORING): บันทึกผลการเฝ้าระวัง / พบปัญหาแล้วส่งกลับดำเนินการใหม่
+    ChangeRequestResponseDto logMonitoring(UUID id, MonitoringLogDto dto, User currentUser);
+    ChangeRequestResponseDto reportMonitoringIssue(UUID id, MonitoringLogDto dto, User currentUser);
+
+    // คัดลอกคำร้องเดิมเป็นคำร้องใหม่ (DRAFT) ให้ผู้ใช้ปัจจุบันเป็นเจ้าของ
+    ChangeRequestResponseDto cloneAsNew(UUID id, User currentUser);
+
+    // ใช้ตรวจสิทธิ์การมองเห็นคำร้อง (เจ้าของ/ผู้รับผิดชอบ/เจ้าของระบบ/CAB/Change Manager/Admin)
+    boolean canView(UUID changeRequestId, User user);
 
     ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
 

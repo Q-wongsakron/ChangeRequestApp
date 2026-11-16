@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('งานที่ต้องทำ')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('tasks')}"></header>
+
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 flex items-start gap-4">
+        <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">งานที่ต้องทำ</h1>
+            <p class="mt-0.5 text-sm text-slate-400">คิวงานของคุณ รวมตามบทบาท: รอ Screening · รออนุมัติ · งานที่ถูกมอบหมาย</p>
+        </div>
+    </div>
+
+    <div id="tasks-root" class="space-y-6">
+        <div class="h-32 animate-pulse rounded-2xl bg-slate-200/60"></div>
+        <div class="h-32 animate-pulse rounded-2xl bg-slate-200/60"></div>
+    </div>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+
+        const QUEUES = [
+            { status: "SUBMITTED",        title: "รอการตรวจสอบ (Screening)", by: "System Owner / Change Manager", icon: "🔎" },
+            { status: "SCREENING",        title: "รอจัดประเภท & มอบหมายงาน", by: "Service Owner", icon: "🗂️" },
+            { status: "PENDING_APPROVAL", title: "รอการอนุมัติ (Decide)",     by: "Service Owner / CAB", icon: "✍️" },
+            { status: "APPROVED",         title: "พร้อมดำเนินการ",            by: "Assignee", icon: "⚙️" },
+            { status: "IN_PROGRESS",      title: "กำลังดำเนินการ / รอผล",     by: "Assignee", icon: "🔄" },
+            { status: "EXECUTION_FAILED", title: "ดำเนินการไม่สำเร็จ",        by: "Assignee / System Owner", icon: "⚠️" },
+            { status: "MONITORING",       title: "เฝ้าระวัง & รอปิดคำร้อง",    by: "System Owner", icon: "👀" },
+            { status: "CLOSED_SUCCESS",   title: "รอลงนามรับทราบ (ปิดสำเร็จ)",  by: "Service Owner", icon: "✍️" },
+            { status: "CLOSED_FAILED",    title: "รอลงนามรับทราบ (ปิดไม่สำเร็จ)", by: "Service Owner", icon: "✍️" }
+        ];
+
+        DCR.api("/change-requests/my-tasks")
+            .then(function (list) { render(list || []); })
+            .catch(function (err) {
+                document.getElementById("tasks-root").innerHTML = emptyState(err.message);
+            });
+
+        function render(list) {
+            const root = document.getElementById("tasks-root");
+            if (!list.length) { root.innerHTML = emptyState("ยังไม่มีงานที่ต้องทำในขณะนี้ 🎉"); return; }
+
+            const html = QUEUES.map(function (q) {
+                const items = list.filter(function (r) { return r.status === q.status; });
+                if (!items.length) return "";
+                return section(q, items);
+            }).join("");
+
+            root.innerHTML = html || emptyState("ยังไม่มีงานที่ต้องทำในขณะนี้");
+        }
+
+        function section(q, items) {
+            const rows = items.map(row).join("");
+            return '<section class="rounded-2xl bg-white p-6 shadow-card">' +
+                '<div class="mb-4 flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex items-center gap-3">' +
+                '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-lg">' + q.icon + '</span>' +
+                '<div><h2 class="text-lg font-bold text-slate-800">' + DCR.escapeHtml(q.title) + '</h2>' +
+                '<p class="text-xs text-slate-400">บทบาท: ' + DCR.escapeHtml(q.by) + '</p></div></div>' +
+                '<span class="rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-700">' + items.length + ' รายการ</span>' +
+                '</div>' +
+                '<div class="space-y-3">' + rows + '</div></section>';
+        }
+
+        function row(r) {
+            return '<a href="/requests/' + r.changeId + '" class="flex items-center justify-between gap-4 rounded-xl border border-slate-100 px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40">' +
+                '<div class="min-w-0">' +
+                '<div class="flex items-center gap-2">' +
+                '<p class="truncate text-sm font-extrabold text-slate-800">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
+                DCR.urgencyPill(r.urgency) + '</div>' +
+                '<p class="mt-1 truncate text-xs text-slate-400">' + DCR.escapeHtml(r.changeDetails || r.systemName || "—") + '</p>' +
+                '<p class="mt-0.5 text-xs text-slate-400">ผู้ยื่น: ' + DCR.escapeHtml(r.requesterName || "—") + ' · ระบบ: ' + DCR.escapeHtml(r.systemName || "—") + '</p>' +
+                '</div>' +
+                '<svg class="h-5 w-5 flex-none text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>' +
+                '</a>';
+        }
+
+        function emptyState(msg) {
+            return '<div class="rounded-2xl bg-white px-6 py-16 text-center shadow-card"><p class="text-sm font-medium text-slate-400">' + DCR.escapeHtml(msg) + '</p></div>';
+        }
+    });
+</script>
+</body>
+</html>

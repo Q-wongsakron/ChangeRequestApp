@@ -29,4 +29,7 @@ public class RegisterRequest {
 
     @NotEmpty(message = "ต้องระบุอย่างน้อย 1 บทบาท")
     private List<Role> roles;
+
+    // LINE User ID (ไม่บังคับ)
+    private String lineUserId;
 }

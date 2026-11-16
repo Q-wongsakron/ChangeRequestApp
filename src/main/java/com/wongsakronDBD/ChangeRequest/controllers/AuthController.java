@@ -3,17 +3,16 @@ package com.wongsakronDBD.ChangeRequest.controllers;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.LoginRequest;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.RegisterRequest;
-import com.wongsakronDBD.ChangeRequest.domain.entities.User;
-import com.wongsakronDBD.ChangeRequest.domain.entities.UserRole;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
-import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.JwtService;
+import com.wongsakronDBD.ChangeRequest.services.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,47 +25,42 @@ import java.util.Map;
 @RequestMapping("/auth")
 public class AuthController {
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final UserService userService;
 
-    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager, JwtService jwtService, UserDetailsService userDetailsService) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
+    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
+                          UserDetailsService userDetailsService, UserService userService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
+        this.userService = userService;
     }
 
+    /**
+     * สมัครสมาชิกสาธารณะ — ปลอดภัยโดย:
+     * - ถ้ายังไม่มีผู้ใช้ในระบบเลย (bootstrap) อนุญาตให้สร้างผู้ใช้คนแรกตามบทบาทที่ขอ
+     * - ถ้ามีผู้ใช้อยู่แล้ว บังคับบทบาทเป็น REQUESTER เท่านั้น (ผู้ดูแลต้องสร้างบัญชีอื่นผ่าน POST /users)
+     */
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request){
-        User user = new User();
-        user.setUsername(request.getUsername());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setFullName(request.getFullName());
-        user.setEmail(request.getEmail());
-
-
-        List<UserRole> userRoles = request.getRoles().stream()
-                        .map(roleType -> {
-                            UserRole ur = new UserRole();
-                            ur.setUser(user);
-                            ur.setRole(roleType);
-                            return ur;
-                        }).toList();
-
-        user.setRoles(userRoles);
-        userRepository.save(user);
-        return ResponseEntity.ok("User registered");
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+        List<Role> roles = userService.isBootstrap() ? request.getRoles() : List.of(Role.REQUESTER);
+        userService.create(request, roles);
+        return ResponseEntity.ok(Map.of("message", "User registered"));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request){
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-        );
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+            );
+        } catch (DisabledException ex) {
+            return ResponseEntity.status(403).body(Map.of("message", "บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ"));
+        } catch (AuthenticationException ex) {
+            return ResponseEntity.status(401).body(Map.of("message", "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"));
+        }
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUsername());
         String token = jwtService.generateToken(userDetails);

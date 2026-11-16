@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('สร้างคำขอ')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('create')}"></header>
+
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-4">
+            <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <div>
+                <h1 class="text-2xl font-extrabold text-slate-800">สร้างคำร้องเปลี่ยนเปลี่ยนแปลง</h1>
+                <p class="mt-0.5 text-sm text-slate-400">กรอกข้อมูลทีละขั้นตอน บันทึกเป็นร่างได้แม้ข้อมูลยังไม่ครบ</p>
+            </div>
+        </div>
+        <button id="save-draft-top" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 px-5 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+            บันทึกร่าง
+        </button>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-12">
+        <!-- Vertical step wizard -->
+        <aside class="lg:col-span-4">
+            <div class="rounded-2xl bg-white p-6 shadow-card lg:sticky lg:top-24">
+                <p class="mb-4 text-xs font-bold uppercase tracking-wide text-slate-400">ขั้นตอนการสร้างคำขอ</p>
+                <ol id="stepper" class="relative space-y-7"></ol>
+
+                <div id="draft-note" class="mt-6 hidden rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+                    เลขที่ร่าง: <span id="draft-code" class="font-bold text-slate-700">—</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Content card -->
+        <section class="lg:col-span-8">
+            <div class="rounded-2xl bg-white p-6 shadow-card sm:p-8">
+
+                <!-- Step 1 -->
+                <div data-panel="1" class="panel">
+                    <div class="mb-6 flex items-start gap-4">
+                        <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">กรอกรายละเอียดคำขอ</h2>
+                            <p class="mt-0.5 text-sm text-slate-400">อธิบายสิ่งที่ต้องการเปลี่ยนแปลงและระดับความเร่งด่วน</p>
+                        </div>
+                    </div>
+
+                    <label for="changeDetails" class="mb-1.5 block text-sm font-semibold text-slate-700">รายละเอียดการเปลี่ยนแปลง <span class="text-rose-500">*</span></label>
+                    <textarea id="changeDetails" rows="6" maxlength="5000" placeholder="อธิบายเหตุผล ความจำเป็น และสิ่งที่ต้องการเปลี่ยนแปลง…"
+                              class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"></textarea>
+                    <p class="mt-1 text-right text-xs text-slate-400"><span id="details-count">0</span>/5000</p>
+
+                    <p class="mb-2 mt-4 text-sm font-semibold text-slate-700">ระดับความเร่งด่วน <span class="text-rose-500">*</span></p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="urgency-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="NON_URGENT">
+                            <input type="radio" name="urgency" value="NON_URGENT" class="sr-only"/>ไม่เร่งด่วน
+                        </label>
+                        <label class="urgency-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="URGENT">
+                            <input type="radio" name="urgency" value="URGENT" class="sr-only"/>เร่งด่วน
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div data-panel="2" class="panel hidden">
+                    <div class="mb-6 flex items-start gap-4">
+                        <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">เลือกระบบ &amp; แนบไฟล์</h2>
+                            <p class="mt-0.5 text-sm text-slate-400">ระบุระบบที่เกี่ยวข้อง และแนบเอกสารประกอบ (ถ้ามี)</p>
+                        </div>
+                    </div>
+
+                    <label for="systemId" class="mb-1.5 block text-sm font-semibold text-slate-700">ระบบที่เกี่ยวข้อง <span class="text-rose-500">*</span></label>
+                    <select id="systemId" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100">
+                        <option value="">กำลังโหลดรายการระบบ…</option>
+                    </select>
+
+                    <label for="expectedDate" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">วันที่คาดว่าจะดำเนินการเสร็จ (ถ้ามี)</label>
+                    <input id="expectedDate" type="date"
+                           class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"/>
+
+                    <p class="mb-2 mt-6 text-sm font-semibold text-slate-700">ไฟล์แนบ</p>
+                    <div id="dropzone" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/40 px-6 py-10 text-center transition hover:bg-brand-50">
+                        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-card">
+                            <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+                        </span>
+                        <p class="mt-3 text-sm font-semibold text-slate-700">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</p>
+                        <p class="mt-1 text-xs text-slate-400">รับเฉพาะไฟล์ PDF และรูปภาพ (PNG, JPG, WEBP, GIF) · ไม่เกิน 25MB</p>
+                        <input id="file-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" class="hidden"/>
+                    </div>
+                    <div id="attachment-list" class="mt-4 space-y-2"></div>
+                </div>
+
+                <!-- Step 3 -->
+                <div data-panel="3" class="panel hidden">
+                    <div class="mb-6 flex items-start gap-4">
+                        <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">ตรวจสอบและยืนยัน</h2>
+                            <p class="mt-0.5 text-sm text-slate-400">กรุณาตรวจสอบข้อมูลให้ถูกต้องก่อนยืนยันส่งคำขอ</p>
+                        </div>
+                    </div>
+                    <dl id="review" class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100"></dl>
+                    <div class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-700">
+                        เมื่อยืนยันส่งแล้ว คำขอจะเข้าสู่สถานะ “ส่งคำขอแล้ว” และรอการตรวจสอบจาก System Owner
+                    </div>
+                </div>
+
+                <!-- Step 4 -->
+                <div data-panel="4" class="panel hidden text-center">
+                    <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                        <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    </div>
+                    <h2 class="mt-5 text-2xl font-extrabold text-slate-800">ส่งคำขอสำเร็จ</h2>
+                    <p class="mt-1 text-sm text-slate-400">ระบบได้บันทึกคำร้องของคุณเรียบร้อยแล้ว</p>
+
+                    <div class="mx-auto mt-6 max-w-sm rounded-2xl bg-slate-50 px-6 py-5">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">เลขที่คำขอ</p>
+                        <p id="success-code" class="mt-1 text-2xl font-extrabold text-brand-700">—</p>
+                        <div class="mt-3 flex justify-center"><span id="success-status"></span></div>
+                    </div>
+
+                    <div class="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+                        <a id="success-view" href="#" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">ดูรายละเอียดคำขอ</a>
+                        <a href="/requests" class="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 px-6 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">ไปที่คำขอของฉัน</a>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div id="wizard-footer" class="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6">
+                    <button id="btn-back" type="button" class="hidden items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>ย้อนกลับ
+                    </button>
+                    <div class="ml-auto flex items-center gap-3">
+                        <button id="btn-draft" type="button" class="hidden rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">บันทึกร่าง</button>
+                        <button id="btn-next" type="button" class="inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70">
+                            ถัดไป
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                        <button id="btn-submit" type="button" class="hidden items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+                            ยืนยันส่งคำขอ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+
+        const STEPS = [
+            { n: 1, title: "กรอกรายละเอียดคำขอ", sub: "changeDetails, urgency" },
+            { n: 2, title: "เลือกระบบ & ไฟล์แนบ", sub: "systemId, attachments" },
+            { n: 3, title: "ตรวจสอบและยืนยัน", sub: "Review" },
+            { n: 4, title: "ส่งสำเร็จ", sub: "changeCode" }
+        ];
+
+        const state = { step: 1, changeId: null, changeCode: null, details: "", urgency: "", systemId: "", systemName: "", attachments: [], maxStep: 1 };
+
+        const el = function (id) { return document.getElementById(id); };
+        const detailsEl = el("changeDetails");
+
+        /* textarea counter */
+        detailsEl.addEventListener("input", function () {
+            el("details-count").textContent = detailsEl.value.length;
+            state.details = detailsEl.value;
+        });
+
+        /* urgency segmented */
+        document.querySelectorAll(".urgency-opt").forEach(function (opt) {
+            opt.addEventListener("click", function () {
+                state.urgency = opt.getAttribute("data-value");
+                document.querySelectorAll(".urgency-opt").forEach(function (o) {
+                    const on = o === opt;
+                    o.classList.toggle("border-brand-500", on);
+                    o.classList.toggle("bg-brand-50", on);
+                    o.classList.toggle("text-brand-700", on);
+                    o.classList.toggle("border-slate-200", !on);
+                });
+            });
+        });
+
+        /* systems */
+        DCR.api("/systems").then(function (systems) {
+            const sel = el("systemId");
+            sel.innerHTML = '<option value="">— เลือกระบบที่เกี่ยวข้อง —</option>' + (systems || []).map(function (s) {
+                return '<option value="' + s.systemId + '">' + DCR.escapeHtml(s.name) + '</option>';
+            }).join("");
+        }).catch(function () {
+            el("systemId").innerHTML = '<option value="">ไม่สามารถโหลดรายการระบบได้</option>';
+        });
+        el("systemId").addEventListener("change", function () {
+            state.systemId = this.value;
+            state.systemName = this.options[this.selectedIndex] ? this.options[this.selectedIndex].text : "";
+        });
+
+        /* file upload */
+        const dz = el("dropzone");
+        const fileInput = el("file-input");
+        dz.addEventListener("click", function () { fileInput.click(); });
+        dz.addEventListener("dragover", function (e) { e.preventDefault(); dz.classList.add("bg-brand-100/60"); });
+        dz.addEventListener("dragleave", function () { dz.classList.remove("bg-brand-100/60"); });
+        dz.addEventListener("drop", function (e) {
+            e.preventDefault(); dz.classList.remove("bg-brand-100/60");
+            if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener("change", function () { if (this.files.length) uploadFile(this.files[0]); });
+
+        async function uploadFile(file) {
+            if (!state.changeId) {
+                DCR.toast("กรุณากรอกข้อมูลขั้นที่ 1 และกด “ถัดไป” ก่อนแนบไฟล์", "error");
+                return;
+            }
+            const fd = new FormData();
+            fd.append("ownerType", "CHANGE_REQUEST");
+            fd.append("ownerId", state.changeId);
+            fd.append("category", "GENERAL");
+            fd.append("file", file);
+            try {
+                const saved = await DCR.api("/attachments", { method: "POST", body: fd });
+                state.attachments.push(saved);
+                renderAttachments();
+                DCR.toast("แนบไฟล์สำเร็จ", "success");
+            } catch (err) {
+                DCR.toast(err.message, "error");
+            }
+        }
+
+        function renderAttachments() {
+            const host = el("attachment-list");
+            host.innerHTML = state.attachments.map(function (a) {
+                return '<div class="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5">' +
+                    '<span class="flex items-center gap-2 text-sm font-medium text-slate-700">📎 ' + DCR.escapeHtml(a.fileName) + '</span>' +
+                    '<a class="text-xs font-semibold text-brand-700 hover:underline" href="/attachments/' + a.attachmentId + '/download">ดาวน์โหลด</a></div>';
+            }).join("");
+        }
+
+        /* stepper render */
+        function renderStepper() {
+            el("stepper").innerHTML = STEPS.map(function (s, i) {
+                const done = state.step > s.n;
+                const current = state.step === s.n;
+                let circle;
+                if (done) {
+                    circle = '<span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>';
+                } else if (current) {
+                    circle = '<span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand-gradient text-sm font-bold text-white animate-timeline-pulse">' + s.n + '</span>';
+                } else {
+                    circle = '<span class="flex h-10 w-10 flex-none items-center justify-center rounded-full border-2 border-slate-200 bg-white text-sm font-bold text-slate-400">' + s.n + '</span>';
+                }
+                const line = i < STEPS.length - 1
+                    ? '<span class="absolute left-5 top-11 h-[calc(100%-0.5rem)] border-l-2 border-dashed ' + (done ? "border-emerald-200" : "border-slate-200") + '"></span>'
+                    : "";
+                const titleCls = current ? "text-brand-700" : (done ? "text-slate-700" : "text-slate-400");
+                return '<li class="relative flex gap-4 pb-1">' + line + circle +
+                    '<div class="pt-1.5"><p class="text-sm font-bold ' + titleCls + '">' + DCR.escapeHtml(s.title) + '</p>' +
+                    '<p class="text-xs text-slate-400">' + DCR.escapeHtml(s.sub) + '</p></div></li>';
+            }).join("");
+        }
+
+        function showPanel() {
+            document.querySelectorAll(".panel").forEach(function (p) {
+                p.classList.toggle("hidden", Number(p.getAttribute("data-panel")) !== state.step);
+            });
+            el("btn-back").classList.toggle("hidden", state.step <= 1 || state.step === 4);
+            el("btn-back").classList.toggle("flex", state.step > 1 && state.step !== 4);
+            el("btn-next").classList.toggle("hidden", state.step >= 3);
+            el("btn-draft").classList.toggle("hidden", state.step === 4 || state.step === 1);
+            el("btn-submit").classList.toggle("hidden", state.step !== 3);
+            el("btn-submit").classList.toggle("flex", state.step === 3);
+            if (state.step === 3) buildReview();
+            renderStepper();
+        }
+
+        function buildReview() {
+            state.details = detailsEl.value;
+            const rows = [
+                ["รายละเอียดการเปลี่ยนแปลง", state.details || "—"],
+                ["ความเร่งด่วน", DCR.URGENCY_LABELS[state.urgency] || "—"],
+                ["ระบบที่เกี่ยวข้อง", state.systemName || "—"],
+                ["วันที่คาดว่าจะเสร็จ", state.expectedDate ? DCR.fmtDate(state.expectedDate) : "—"],
+                ["ไฟล์แนบ", state.attachments.length ? state.attachments.map(function (a) { return a.fileName; }).join(", ") : "ไม่มี"]
+            ];
+            el("review").innerHTML = rows.map(function (r) {
+                return '<div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3"><dt class="text-sm font-semibold text-slate-500">' + r[0] + '</dt>' +
+                    '<dd class="whitespace-pre-line text-sm text-slate-800 sm:col-span-2">' + DCR.escapeHtml(r[1]) + '</dd></div>';
+            }).join("");
+        }
+
+        async function ensureDraft() {
+            state.details = detailsEl.value;
+            state.expectedDate = el("expectedDate").value || null;
+            const body = { changeDetails: state.details || null, urgency: state.urgency || null, expectedCompletionDate: state.expectedDate };
+            if (!state.changeId) {
+                const dto = await DCR.api("/change-requests", { method: "POST", body: body });
+                state.changeId = dto.changeId;
+                el("draft-note").classList.remove("hidden");
+                el("draft-code").textContent = dto.changeCode || "(ยังไม่มีเลขที่)";
+            } else {
+                await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: body });
+            }
+        }
+        async function saveDraft() {
+            try {
+                await ensureDraft();
+                DCR.toast("บันทึกร่างเรียบร้อยแล้ว", "success");
+            } catch (err) { DCR.toast(err.message, "error"); }
+        }
+        el("save-draft-top").addEventListener("click", saveDraft);
+        el("btn-draft").addEventListener("click", saveDraft);
+
+        el("btn-back").addEventListener("click", function () { if (state.step > 1) { state.step--; showPanel(); } });
+
+        el("btn-next").addEventListener("click", async function () {
+            try {
+                if (state.step === 1) {
+                    await ensureDraft();
+                } else if (state.step === 2) {
+                    state.systemId = el("systemId").value;
+                    if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
+                    state.expectedDate = el("expectedDate").value || null;
+                    await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: { systemId: state.systemId, expectedCompletionDate: state.expectedDate } });
+                }
+                state.step++;
+                showPanel();
+            } catch (err) { DCR.toast(err.message, "error"); }
+        });
+
+        el("btn-submit").addEventListener("click", async function () {
+            state.details = detailsEl.value.trim();
+            state.urgency = state.urgency || (document.querySelector('input[name=urgency]:checked') || {}).value;
+            state.systemId = el("systemId").value;
+            if (!state.details) { DCR.toast("กรุณาระบุรายละเอียดการเปลี่ยนแปลง", "error"); return; }
+            if (!state.urgency) { DCR.toast("กรุณาเลือกระดับความเร่งด่วน", "error"); return; }
+            if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
+
+            const btn = el("btn-submit");
+            btn.disabled = true;
+            try {
+                const saved = await DCR.api("/change-requests/" + state.changeId + "/submit", {
+                    method: "POST",
+                    body: { changeDetails: state.details, urgency: state.urgency, systemId: state.systemId }
+                });
+                el("success-code").textContent = saved.changeCode || "—";
+                el("success-status").innerHTML = DCR.statusPill(saved.status);
+                el("success-view").setAttribute("href", "/requests/" + state.changeId);
+                state.step = 4;
+                showPanel();
+            } catch (err) {
+                DCR.toast(err.message, "error");
+                btn.disabled = false;
+            }
+        });
+
+        showPanel();
+    });
+</script>
+</body>
+</html>

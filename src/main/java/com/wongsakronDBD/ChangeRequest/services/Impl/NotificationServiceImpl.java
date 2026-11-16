@@ -1,0 +1,95 @@
+package com.wongsakronDBD.ChangeRequest.services.Impl;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.NotificationResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
+import com.wongsakronDBD.ChangeRequest.domain.entities.Notifications;
+import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.repositories.NotificationRepository;
+import com.wongsakronDBD.ChangeRequest.services.LineNotifyService;
+import com.wongsakronDBD.ChangeRequest.services.NotificationService;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@Transactional
+public class NotificationServiceImpl implements NotificationService {
+
+    private final NotificationRepository notificationRepository;
+    private final LineNotifyService lineNotifyService;
+
+    public NotificationServiceImpl(NotificationRepository notificationRepository, LineNotifyService lineNotifyService) {
+        this.notificationRepository = notificationRepository;
+        this.lineNotifyService = lineNotifyService;
+    }
+
+    @Override
+    public List<NotificationResponseDto> getForUser(User user) {
+        return notificationRepository.findMine(user).stream().map(this::toDto).toList();
+    }
+
+    @Override
+    public org.springframework.data.domain.Page<NotificationResponseDto> getForUser(
+            User user, org.springframework.data.domain.Pageable pageable) {
+        return notificationRepository.findMine(user, pageable).map(this::toDto);
+    }
+
+    @Override
+    public long countUnread(User user) {
+        return notificationRepository.countUnread(user);
+    }
+
+    @Override
+    public NotificationResponseDto markRead(UUID notificationId, User user) {
+        Notifications notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new RuntimeException("ไม่พบการแจ้งเตือนนี้"));
+        if (!notification.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("การแจ้งเตือนนี้ไม่ใช่ของคุณ");
+        }
+        notification.setIsRead(Boolean.TRUE);
+        return toDto(notificationRepository.save(notification));
+    }
+
+    @Override
+    public void markAllRead(User user) {
+        List<Notifications> unread = notificationRepository.findUnread(user);
+        unread.forEach(n -> n.setIsRead(Boolean.TRUE));
+        notificationRepository.saveAll(unread);
+    }
+
+    @Override
+    public void notify(User recipient, ChangeRequest cr, String message) {
+        if (recipient == null || cr == null || message == null || message.isBlank()) {
+            return;
+        }
+        Notifications notification = new Notifications();
+        notification.setUser(recipient);
+        notification.setChangeRequest(cr);
+        notification.setMessage(message);
+        notification.setIsRead(Boolean.FALSE);
+        notificationRepository.save(notification);
+
+        // ส่งต่อไปยัง LINE ด้วย (ถ้าผู้รับผูก LINE User ID ไว้) — ห้ามให้ล้มเหลวกระทบ flow หลัก
+        try {
+            lineNotifyService.push(recipient.getLineUserId(), message);
+        } catch (Exception ex) {
+            // LineNotifyServiceImpl จัดการ log ไว้แล้ว; กันไว้เผื่อ unexpected
+        }
+    }
+
+    private NotificationResponseDto toDto(Notifications entity) {
+        NotificationResponseDto dto = new NotificationResponseDto();
+        dto.setNotificationId(entity.getNotificationId());
+        dto.setMessage(entity.getMessage());
+        dto.setIsRead(entity.getIsRead());
+        dto.setCreatedAt(entity.getCreatedAt());
+        if (entity.getChangeRequest() != null) {
+            dto.setChangeRequestId(entity.getChangeRequest().getChangeId());
+            dto.setChangeCode(entity.getChangeRequest().getChangeCode());
+        }
+        return dto;
+    }
+}

@@ -26,6 +26,11 @@ public class ChangeRequest {
     @Column(name = "change_id", updatable = false, nullable = false)
     private UUID changeId;
 
+    // กันการแก้ไขพร้อมกัน (optimistic locking)
+    @Version
+    @Column(name = "version")
+    private Long version;
+
     @Column(name = "change_code", length = 30, unique = true)
     private String changeCode;
 
@@ -55,6 +60,10 @@ public class ChangeRequest {
     @Enumerated(EnumType.STRING)
     @Column(name = "impact_level")
     private ImpactLevel impactLevel;
+
+    // true เมื่อ classify เป็น MAJOR/EMERGENCY → ขั้นอนุมัติต้องทำโดย CAB ไม่ใช่ Service Owner
+    @Column(name = "requires_cab_approval")
+    private Boolean requiresCabApproval = false;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)

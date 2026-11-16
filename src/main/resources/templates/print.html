@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('พิมพ์คำร้อง')}"></head>
+<body class="bg-white font-sans text-slate-800 antialiased">
+
+<!-- Toolbar (ไม่พิมพ์) -->
+<div class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur print:hidden">
+    <div class="mx-auto flex max-w-4xl items-center justify-between gap-3">
+        <a href="#" id="back-link" class="inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            กลับหน้ารายละเอียด
+        </a>
+        <button id="print-btn" class="inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-5 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
+            พิมพ์ / บันทึกเป็น PDF
+        </button>
+    </div>
+</div>
+
+<main class="mx-auto max-w-4xl px-6 py-8">
+    <div class="mb-6 border-b-2 border-brand-600 pb-4 text-center">
+        <h1 class="text-xl font-extrabold text-slate-900">แบบฟอร์มคำร้องขอเปลี่ยนแปลงระบบ</h1>
+        <p class="text-sm text-slate-500">Digital Change Request · ISMS-3FM-011</p>
+    </div>
+
+    <div id="print-root" class="space-y-6">
+        <div class="h-40 animate-pulse rounded-xl bg-slate-100 print:hidden"></div>
+    </div>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        const id = window.location.pathname.split("/").filter(Boolean)[1];
+        document.getElementById("back-link").setAttribute("href", "/requests/" + id);
+        document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
+
+        const esc = DCR.escapeHtml;
+        function kv(label, value) {
+            return '<tr><th class="w-64 border border-slate-300 bg-slate-50 px-3 py-2 text-left align-top text-sm font-semibold">' + label + '</th>' +
+                '<td class="border border-slate-300 px-3 py-2 align-top text-sm">' + (value == null || value === "" ? "—" : value) + '</td></tr>';
+        }
+        function section(title, body) {
+            return '<section class="break-inside-avoid"><h2 class="mb-2 border-l-4 border-brand-600 pl-2 text-base font-bold text-slate-800">' + title + '</h2>' + body + '</section>';
+        }
+        function table(rows) { return '<table class="w-full border-collapse">' + rows + '</table>'; }
+
+        Promise.all([
+            fetchJson("/change-requests/" + id),
+            fetchJson("/change-requests/" + id + "/status-history").catch(function () { return []; }),
+            fetchJson("/change-requests/" + id + "/impact-analysis").catch(function () { return null; }),
+            fetchJson("/change-requests/" + id + "/approvals").catch(function () { return []; }),
+            fetchJson("/change-requests/" + id + "/execution-results").catch(function () { return []; }),
+            fetchJson("/change-requests/" + id + "/attachments/by-change-request/" + id).catch(function () { return []; }),
+            fetchJson("/rollback-requests/by-change-request/" + id).catch(function () { return []; })
+        ]).then(function (r) {
+            const req = r[0], hist = r[1] || [], impact = r[2], approvals = r[3] || [];
+            const execs = r[4] || [], atts = r[5] || [], rollbacks = r[6] || [];
+            render(req, hist, impact, approvals, execs, atts, rollbacks);
+        }).catch(function (err) {
+            document.getElementById("print-root").innerHTML = '<p class="text-sm text-rose-600">' + esc(err.message) + '</p>';
+        });
+
+        function fetchJson(path) {
+            return DCR.api(path);
+        }
+
+        function render(req, hist, impact, approvals, execs, atts, rollbacks) {
+            let html = "";
+
+            html += section("ข้อมูลคำร้อง", table(
+                kv("เลขที่คำขอ", esc(req.changeCode || "ฉบับร่าง")) +
+                kv("สถานะ", esc(DCR.statusLabel(req.status))) +
+                kv("ผู้ยื่นคำขอ", esc(req.requesterName || "—")) +
+                kv("ระบบที่เกี่ยวข้อง", esc(req.systemName || "—")) +
+                kv("ผู้รับผิดชอบ (Assignee)", esc((req.assignees || []).join(", ") || "—")) +
+                kv("ความเร่งด่วน", esc(DCR.URGENCY_LABELS[req.urgency] || "—")) +
+                kv("ประเภทการเปลี่ยนแปลง", req.changeType ? esc(DCR.CHANGE_TYPE_LABELS[req.changeType]) : "—") +
+                kv("ระดับผลกระทบ", req.impactLevel ? esc(DCR.IMPACT_LABELS[req.impactLevel]) : "—") +
+                kv("แนวทางอนุมัติ", req.requiresCabApproval ? "CAB (Major/Emergency)" : "Service Owner (Minor)") +
+                kv("วันที่สร้าง", DCR.fmtDateTime(req.createdAt)) +
+                kv("วันที่ส่งคำขอ", DCR.fmtDateTime(req.submittedAt)) +
+                kv("วันที่คาดว่าจะเสร็จ", DCR.fmtDate(req.expectedCompletionDate)) +
+                kv("ลงนามรับทราบโดย", req.acknowledgedByName ? esc(req.acknowledgedByName) + (req.acknowledgedAt ? " · " + DCR.fmtDateTime(req.acknowledgedAt) : "") : "—")
+            ));
+
+            html += section("รายละเอียดการเปลี่ยนแปลง",
+                '<p class="whitespace-pre-line rounded border border-slate-300 px-3 py-2 text-sm">' + esc(req.changeDetails || "—") + '</p>');
+
+            html += section("ผลการวิเคราะห์ผลกระทบ (Impact Analysis)",
+                impact ? table(
+                    kv("ระบบ/บริการที่ได้รับผลกระทบ", esc(impact.affectedSystems || "—")) +
+                    kv("ความเสี่ยง/จุดอ่อน", esc(impact.risks || "—")) +
+                    kv("มาตรการป้องกันผลกระทบ", esc(impact.mitigationMeasures || "—")) +
+                    kv("แผนดำเนินงาน", (impact.hasChangePlan ? "มี" : "ไม่มี") + (impact.changePlanDetail ? " — " + esc(impact.changePlanDetail) : "")) +
+                    kv("แผนสำรองข้อมูล", impact.hasBackupPlan ? "มี" : "ไม่มี") +
+                    kv("แผนกู้คืนระบบ", (impact.hasRollbackPlan ? "มี" : "ไม่มี") + (impact.rollbackPlanDetail ? " — " + esc(impact.rollbackPlanDetail) : "")) +
+                    kv("วิเคราะห์โดย", esc(impact.analyzedByName || "—") + " · " + DCR.fmtDateTime(impact.analyzedAt))
+                ) : '<p class="text-sm text-slate-400">ยังไม่มีการวิเคราะห์ผลกระทบ</p>');
+
+            html += section("ประวัติการอนุมัติ",
+                approvals.length ? table('<tr><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ผู้พิจารณา</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ผล</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">เหตุผล</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">วันที่</th></tr>' +
+                    approvals.map(function (a) {
+                        return '<tr><td class="border border-slate-300 px-3 py-2 text-sm">' + esc(a.approverName || "—") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(DCR.DECISION_LABELS[a.decision] || a.decision) + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(a.reason || "—") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + DCR.fmtDateTime(a.decidedAt) + '</td></tr>';
+                    }).join("")) : '<p class="text-sm text-slate-400">ยังไม่มีประวัติการอนุมัติ</p>');
+
+            html += section("ผลการดำเนินงาน",
+                execs.length ? table('<tr><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ผล</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">กู้คืน</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ทดสอบ (Owner/User/Security)</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ผู้บันทึก / วันที่</th></tr>' +
+                    execs.map(function (x) {
+                        return '<tr><td class="border border-slate-300 px-3 py-2 text-sm">' + (x.success ? "สำเร็จ" : "ไม่สำเร็จ" + (x.failureReason ? ": " + esc(x.failureReason) : "")) + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + (x.rollbackPerformed ? "กู้คืนแล้ว" : "ไม่กู้คืน") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(DCR.TEST_RESULT_LABELS[x.testByOwnerTestResult] || "—") + ' / ' + esc(DCR.TEST_RESULT_LABELS[x.testByUserTestResult] || "—") + ' / ' + esc(DCR.TEST_RESULT_LABELS[x.testSecurityTestResult] || "—") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(x.executionByName || "—") + '<br/>' + DCR.fmtDateTime(x.executedAt) + '</td></tr>';
+                    }).join("")) : '<p class="text-sm text-slate-400">ยังไม่มีผลการดำเนินงาน</p>');
+
+            html += section("คำร้องกู้คืน (Rollback)",
+                rollbacks.length ? table('<tr><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">รหัส</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">เหตุผล</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">สถานะ</th><th class="border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm">ผู้ร้องขอ</th></tr>' +
+                    rollbacks.map(function (rb) {
+                        return '<tr><td class="border border-slate-300 px-3 py-2 text-sm">' + esc(rb.rollbackCode || "—") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(rb.reason || "—") + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(rb.status) + '</td>' +
+                            '<td class="border border-slate-300 px-3 py-2 text-sm">' + esc(rb.requestedByName || "—") + '</td></tr>';
+                    }).join("")) : '<p class="text-sm text-slate-400">ไม่มีคำร้องกู้คืน</p>');
+
+            const catLabels = {
+                GENERAL: "เอกสารแนบ",
+                IMPACT_ANALYSIS: "เอกสารประกอบการวิเคราะห์ผลกระทบ",
+                ROLLBACK_PLAN: "เอกสารแนบแผนการกู้คืน",
+                EXECUTION_RESULT: "เอกสารแนบผลการดำเนินงาน",
+                MONITORING: "เอกสารผลการเฝ้าระวัง"
+            };
+            let attHtml = "";
+            if (atts.length) {
+                Object.keys(catLabels).forEach(function (k) {
+                    const items = atts.filter(function (a) { return (a.category || "GENERAL") === k; });
+                    if (!items.length) return;
+                    attHtml += '<p class="mt-2 text-sm font-semibold">' + catLabels[k] + '</p><ul class="list-disc pl-5 text-sm">' +
+                        items.map(function (a) { return '<li>' + esc(a.fileName) + ' — ' + esc(a.uploadedByName || "—") + ' · ' + DCR.fmtDateTime(a.uploadedAt) + '</li>'; }).join("") + '</ul>';
+                });
+            } else {
+                attHtml = '<p class="text-sm text-slate-400">ไม่มีไฟล์แนบ</p>';
+            }
+            html += section("ไฟล์แนบ", attHtml);
+
+            html += section("ประวัติสถานะ",
+                hist.length ? '<ol class="space-y-1 text-sm">' + hist.map(function (h) {
+                    return '<li><b>' + esc(DCR.statusLabel(h.newStatus)) + '</b> — ' + DCR.fmtDateTime(h.changedAt) + ' โดย ' + esc(h.changedByName || "—") + (h.note ? ' (' + esc(h.note) + ')' : '') + '</li>';
+                }).join("") + '</ol>' : '<p class="text-sm text-slate-400">ไม่มีประวัติสถานะ</p>');
+
+            html += '<div class="mt-10 grid grid-cols-2 gap-8 pt-6 text-center text-sm">' +
+                '<div class="border-t border-slate-400 pt-2">ผู้ยื่นคำขอ</div>' +
+                '<div class="border-t border-slate-400 pt-2">ผู้มีอำนาจอนุมัติ</div></div>';
+
+            document.getElementById("print-root").innerHTML = html;
+        }
+    });
+</script>
+</body>
+</html>

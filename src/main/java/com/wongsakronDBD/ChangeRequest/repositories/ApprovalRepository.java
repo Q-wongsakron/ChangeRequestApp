@@ -11,6 +11,9 @@ public interface ApprovalRepository extends JpaRepository<Approvals, UUID> {
     List<Approvals> findByChangeRequest(ChangeRequest changeRequest);
     List<Approvals> findByChangeRequestChangeId(UUID changeId);
 
+    // เรียงตามเวลาที่พิจารณา (เก่า → ใหม่)
+    List<Approvals> findByChangeRequestChangeIdOrderByDecidedAtAsc(UUID changeId);
+
     List<Approvals> findByApprovalId(UUID approvalId);
 }
 

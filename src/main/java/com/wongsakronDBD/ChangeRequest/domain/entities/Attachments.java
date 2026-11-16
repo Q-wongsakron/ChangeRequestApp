@@ -1,5 +1,6 @@
 package com.wongsakronDBD.ChangeRequest.domain.entities;
 
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentType;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -22,8 +23,13 @@ public class Attachments {
     @Column(name = "owner_type")
     private AttachmentType ownerType;
 
+    // ประเภทของไฟล์แนบ (แยกส่วนแสดงผล) — ค่าเริ่มต้น GENERAL
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category")
+    private AttachmentCategory category;
+
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "change_request_id", nullable = false)
+    @JoinColumn(name = "change_request_id")
     private ChangeRequest changeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY) // optional select
@@ -46,5 +52,8 @@ public class Attachments {
     @PrePersist
     protected void onCreate() {
         this.uploadedAt = LocalDateTime.now();
+        if (this.category == null) {
+            this.category = AttachmentCategory.GENERAL;
+        }
     }
 }

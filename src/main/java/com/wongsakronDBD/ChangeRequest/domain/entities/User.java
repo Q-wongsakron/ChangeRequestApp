@@ -46,6 +46,10 @@ public class User {
     @Column(name = "email", length = 150, nullable = false, unique = true)
     private String email;
 
+    // LINE User ID สำหรับส่งการแจ้งเตือนผ่าน LINE (เว้นว่างได้)
+    @Column(name = "line_user_id", length = 100)
+    private String lineUserId;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
