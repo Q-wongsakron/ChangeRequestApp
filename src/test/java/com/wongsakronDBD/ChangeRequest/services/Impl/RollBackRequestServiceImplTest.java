@@ -10,12 +10,14 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RollbackStatus;
 import com.wongsakronDBD.ChangeRequest.mappers.RollbackRequestMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.RollbackRequestRepository;
+import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +43,8 @@ class RollBackRequestServiceImplTest {
     private StatusHistoryService statusHistoryService;
     @Mock
     private RollbackRequestMapper rollbackRequestMapper;
+    @Mock
+    private ChangeRequestService changeRequestService;
 
     @InjectMocks
     private RollBackRequestServiceImpl service;
@@ -68,9 +72,10 @@ class RollBackRequestServiceImplTest {
     }
 
     @Test
-    void create_throwsWhenChangeRequestNotClosedOrMonitoring() {
-        ChangeRequest cr = changeRequest(ChangeStatus.APPROVED);
+    void create_throwsWhenChangeRequestNotEligible() {
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(dto(cr.getChangeId()), user()))
                 .isInstanceOf(IllegalStateException.class)
@@ -80,10 +85,26 @@ class RollBackRequestServiceImplTest {
     }
 
     @Test
+    void create_allowsApprovedStatus_andClosesChangeRequestAsFailed() {
+        ChangeRequest cr = changeRequest(ChangeStatus.APPROVED);
+        User actor = user();
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
+        when(rollbackRequestRepository.count()).thenReturn(0L);
+        when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(rollbackRequestMapper.toDto(any(RollbackRequest.class))).thenReturn(new RollbackRequestResponseDto());
+
+        service.create(dto(cr.getChangeId()), actor);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
+    }
+
+    @Test
     void create_allowsMonitoringStatus() {
         ChangeRequest cr = changeRequest(ChangeStatus.MONITORING);
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
         when(rollbackRequestRepository.count()).thenReturn(0L);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -102,6 +123,7 @@ class RollBackRequestServiceImplTest {
         ChangeRequest cr = changeRequest(ChangeStatus.CLOSED_SUCCESS);
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
         when(rollbackRequestRepository.count()).thenReturn(0L);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -122,14 +144,17 @@ class RollBackRequestServiceImplTest {
         RollbackRequest rb = new RollbackRequest();
         rb.setRollbackId(rbId);
         rb.setStatus(RollbackStatus.REQUESTED);
+        rb.setChangeRequest(changeRequest(ChangeStatus.CLOSED_SUCCESS));
         when(rollbackRequestRepository.findById(rbId)).thenReturn(Optional.of(rb));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
         when(rollbackRequestMapper.toDto(any(RollbackRequest.class))).thenReturn(new RollbackRequestResponseDto());
 
-        service.updateStatus(rbId, RollbackStatus.COMPLETED, user());
+        service.updateStatus(rbId, RollbackStatus.COMPLETED, "กู้คืนสำเร็จ", user());
 
         assertThat(rb.getStatus()).isEqualTo(RollbackStatus.COMPLETED);
         assertThat(rb.getClosedAt()).isNotNull();
+        assertThat(rb.getResultNote()).isEqualTo("กู้คืนสำเร็จ");
     }
 
     @Test
@@ -138,11 +163,13 @@ class RollBackRequestServiceImplTest {
         RollbackRequest rb = new RollbackRequest();
         rb.setRollbackId(rbId);
         rb.setStatus(RollbackStatus.REQUESTED);
+        rb.setChangeRequest(changeRequest(ChangeStatus.CLOSED_SUCCESS));
         when(rollbackRequestRepository.findById(rbId)).thenReturn(Optional.of(rb));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
         when(rollbackRequestMapper.toDto(any(RollbackRequest.class))).thenReturn(new RollbackRequestResponseDto());
 
-        service.updateStatus(rbId, RollbackStatus.IN_PROGRESS, user());
+        service.updateStatus(rbId, RollbackStatus.IN_PROGRESS, null, user());
 
         assertThat(rb.getStatus()).isEqualTo(RollbackStatus.IN_PROGRESS);
         assertThat(rb.getClosedAt()).isNull();
@@ -154,11 +181,49 @@ class RollBackRequestServiceImplTest {
         RollbackRequest rb = new RollbackRequest();
         rb.setRollbackId(UUID.randomUUID());
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
         when(rollbackRequestRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(rb));
         when(rollbackRequestMapper.toDto(rb)).thenReturn(new RollbackRequestResponseDto());
 
-        List<RollbackRequestResponseDto> result = service.getByChangeRequest(cr.getChangeId());
+        List<RollbackRequestResponseDto> result = service.getByChangeRequest(cr.getChangeId(), user());
 
         assertThat(result).hasSize(1);
+    }
+
+    @Test
+    void create_byNonViewer_isRejected() {
+        // D7: ASSIGNEE ของระบบอื่น/ผู้ไม่มีสิทธิ์ ต้องเปิด rollback ไม่ได้
+        ChangeRequest cr = changeRequest(ChangeStatus.APPROVED);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.create(dto(cr.getChangeId()), user()))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(rollbackRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void updateStatus_byNonViewer_isRejected() {
+        UUID rbId = UUID.randomUUID();
+        RollbackRequest rb = new RollbackRequest();
+        rb.setRollbackId(rbId);
+        rb.setStatus(RollbackStatus.REQUESTED);
+        rb.setChangeRequest(changeRequest(ChangeStatus.CLOSED_SUCCESS));
+        when(rollbackRequestRepository.findById(rbId)).thenReturn(Optional.of(rb));
+        when(changeRequestService.canView(any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.updateStatus(rbId, RollbackStatus.COMPLETED, "x", user()))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(rollbackRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void getByChangeRequest_byNonViewer_isRejected() {
+        ChangeRequest cr = changeRequest(ChangeStatus.CLOSED_SUCCESS);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.getByChangeRequest(cr.getChangeId(), user()))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

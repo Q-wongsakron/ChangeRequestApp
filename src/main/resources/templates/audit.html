@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('รายงานย้อนหลัง')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('audit')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('audit')}"></nav>
+
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">รายงานย้อนหลัง</span>
+    </nav>
+    <div class="mb-6 flex items-start gap-4">
+        <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><rect x="7" y="11" width="3" height="5"/><rect x="12" y="7" width="3" height="9"/><rect x="17" y="13" width="3" height="3"/></svg>
+        </span>
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">รายงานย้อนหลัง</h1>
+            <p class="mt-0.5 text-sm text-slate-400">ภาพรวม Change Request ทั้งองค์กร — ดู/อ้างอิง/ทำรายงาน (อ่านอย่างเดียว)</p>
+        </div>
+    </div>
+
+    <!-- guard -->
+    <div id="audit-guard" class="dcr-card hidden bg-white px-6 py-16 text-center dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <p class="text-lg font-bold text-slate-700 dark:text-slate-200">ไม่มีสิทธิ์เข้าถึง</p>
+        <p class="mt-1 text-sm text-slate-400">หน้านี้สำหรับ System Owner / Change Manager / Service Owner / Assignee / Admin เท่านั้น</p>
+        <a href="/dashboard" class="focus-ring dcr-press mt-5 inline-block rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">กลับ Dashboard</a>
+    </div>
+
+    <div id="audit-body" class="hidden">
+        <!-- [1] Summary cards -->
+        <div id="summary" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="skeleton h-28 w-full"></div>
+            <div class="skeleton h-28 w-full"></div>
+            <div class="skeleton h-28 w-full"></div>
+            <div class="skeleton h-28 w-full"></div>
+        </div>
+
+        <!-- [2] Filter bar -->
+        <section class="dcr-card mt-6 bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <svg class="h-4 w-4 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+                    <span class="text-sm font-bold text-slate-700 dark:text-slate-200">ตัวกรอง</span>
+                </div>
+                <button id="toggle-filter" type="button" class="focus-ring dcr-press flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                    <span id="toggle-filter-text">พับเก็บ</span>
+                    <svg id="toggle-filter-chevron" class="h-3.5 w-3.5 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
+                </button>
+            </div>
+
+            <div id="filter-panel" class="mt-4">
+                <!-- Row 1: ช่วงเวลา -->
+                <div class="rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">ช่วงเวลา:</span>
+                        <div id="mode-tabs" class="no-scrollbar flex gap-2 overflow-x-auto"></div>
+                    </div>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div id="f-day" class="grid grid-cols-2 gap-2">
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ตั้งแต่วันที่<input id="d-from" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/></label>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ถึงวันที่<input id="d-to" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/></label>
+                        </div>
+                        <label id="f-month" class="hidden block text-xs font-semibold text-slate-500 dark:text-slate-400">เดือน<input id="d-month" type="month" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/></label>
+                        <label id="f-year" class="hidden block text-xs font-semibold text-slate-500 dark:text-slate-400">ปี (ค.ศ.)<input id="d-year" type="number" min="2000" max="2100" placeholder="เช่น 2026" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/></label>
+                    </div>
+                </div>
+
+                <!-- Row 2: มิติอื่นๆ + ค้นหา -->
+                <div id="ms-row" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+                <div class="mt-3">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ค้นหา (เลขที่ / ชื่อเรื่อง / ผู้ยื่น)</label>
+                    <input id="f-q" type="text" placeholder="เช่น CR-2026, ระบบจัดเก็บ, สมชาย" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/>
+                </div>
+
+                <!-- action row -->
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <button id="btn-apply" class="focus-ring dcr-press rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">ใช้ตัวกรอง</button>
+                    <button id="btn-clear" class="focus-ring dcr-press rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ล้างตัวกรอง</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- active chips + result meta -->
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div id="active-chips" class="flex flex-wrap items-center gap-2"></div>
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="text-sm text-slate-500 dark:text-slate-400">พบ <span id="result-count" class="font-bold text-slate-700 dark:text-slate-100">0</span> รายการ</span>
+                <label class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">จัดกลุ่ม:
+                    <select id="group-by" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <option value="system">ตามระบบ</option>
+                        <option value="month">ตามเดือน</option>
+                        <option value="none">ไม่จัดกลุ่ม</option>
+                    </select>
+                </label>
+                <div class="relative">
+                    <button id="btn-export" type="button" aria-haspopup="true" aria-controls="export-menu" class="focus-ring dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-4 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+                        Export
+                    </button>
+                    <div id="export-menu" class="absolute right-0 z-30 mt-1 hidden w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-hover dark:border-slate-700 dark:bg-slate-800">
+                        <button type="button" data-export-type="pdf" class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
+                            <svg class="h-4 w-4 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                            PDF (Executive Summary)
+                        </button>
+                        <button type="button" data-export-type="excel" class="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700">
+                            <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 13 6 6M15 13l-6 6"/></svg>
+                            Excel (.xlsx)
+                        </button>
+                        <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-700">
+                            <p class="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">ตัวเลือกรายงาน</p>
+                            <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeToc" checked class="rounded border-slate-300 text-brand-600"/> สารบัญ</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeWatermark" checked class="rounded border-slate-300 text-brand-600"/> Watermark</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeRequesters" checked class="rounded border-slate-300 text-brand-600"/> ผู้ยื่นคำขอ</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeAssignees" checked class="rounded border-slate-300 text-brand-600"/> ผู้รับผิดชอบ</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeHeatmap" checked class="rounded border-slate-300 text-brand-600"/> Heatmap</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includePrevCompare" checked class="rounded border-slate-300 text-brand-600"/> เทียบช่วงก่อน</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeLogo" checked class="rounded border-slate-300 text-brand-600"/> โลโก้</label>
+                                <label class="flex items-center gap-1.5"><input type="checkbox" data-opt="includeQr" checked class="rounded border-slate-300 text-brand-600"/> QR</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- [3] Grouped view -->
+        <div id="groups-host" class="mt-4 space-y-4"></div>
+
+        <!-- [3] Flat list view -->
+        <div id="flat-host" class="mt-4 hidden">
+            <div class="dcr-card overflow-hidden bg-white dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[860px] border-collapse text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs font-bold uppercase tracking-wide text-slate-400 dark:border-slate-800">
+                            <th class="px-4 py-3">เลขที่คำขอ</th><th class="px-4 py-3">หัวข้อ</th><th class="px-4 py-3">ระบบ</th>
+                            <th class="px-4 py-3">สถานะ</th><th class="px-4 py-3">วันที่สร้าง</th><th class="px-4 py-3">วันที่ปิด</th>
+                            <th class="px-4 py-3">ผู้ยื่น</th><th class="px-4 py-3">ผู้รับผิดชอบ</th><th class="px-4 py-3"></th>
+                        </tr></thead>
+                        <tbody id="flat-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="flat-pager" class="mt-4"></div>
+        </div>
+    </div>
+</main>
+
+<div id="audit-modal" class="hidden"></div>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+
+        const AUDIT_ROLES = ["SYSTEM_OWNER", "CHANGE_MANAGER", "SERVICE_OWNER", "ASSIGNEE", "ADMIN"];
+        const STATUS_ALL = ["DRAFT", "SUBMITTED", "SCREENING", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED",
+            "REJECTED", "IN_PROGRESS", "EXECUTION_FAILED", "MONITORING", "CLOSED_SUCCESS", "CLOSED_FAILED", "CANCELLED"];
+        const ACTIVE_STATUSES = ["SUBMITTED", "SCREENING", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED", "IN_PROGRESS", "EXECUTION_FAILED", "MONITORING"];
+        const FAILED_STATUSES = ["CLOSED_FAILED", "REJECTED", "CANCELLED"];
+
+        const state = { mode: "day", groupBy: "system", page: 0, size: 10, total: 0, collapsed: false };
+        const sel = { systemIds: [], statuses: [], changeCategories: [], urgencies: [], impactLevels: [] };
+        const LABEL = { systemIds: "ระบบ", statuses: "สถานะ", changeCategories: "หมวด (HW/App)", urgencies: "ความเร่งด่วน", impactLevels: "ระดับผลกระทบ" };
+        let SYSTEM_OPTIONS = [];
+
+        DCR.getMe().then(function (me) {
+            const ok = me && Array.isArray(me.roles) && me.roles.some(function (r) { return AUDIT_ROLES.indexOf(r) !== -1; });
+            if (!ok) { document.getElementById("audit-guard").classList.remove("hidden"); return; }
+            document.getElementById("audit-body").classList.remove("hidden");
+            initFilters();
+            loadSystems();
+            refresh();
+        });
+
+        function msOptions(key) {
+            if (key === "statuses") return STATUS_ALL.map(function (s) { return [s, DCR.statusLabel(s)]; });
+            if (key === "changeCategories") return [["HARDWARE", "Hardware"], ["APPLICATION", "Application"]];
+            if (key === "urgencies") return [["URGENT", "เร่งด่วน"], ["NON_URGENT", "ไม่เร่งด่วน"]];
+            if (key === "impactLevels") return [["LOW", "ต่ำ"], ["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]];
+            return SYSTEM_OPTIONS;
+        }
+
+        function initFilters() {
+            const tabs = [["day", "รายวัน"], ["month", "รายเดือน"], ["year", "รายปี"]];
+            document.getElementById("mode-tabs").innerHTML = tabs.map(function (t) {
+                return '<button data-mode="' + t[0] + '" class="dcr-press shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition"></button>';
+            }).join("");
+            document.querySelectorAll("#mode-tabs [data-mode]").forEach(function (b) {
+                b.textContent = tabs.filter(function (t) { return t[0] === b.getAttribute("data-mode"); })[0][1];
+                b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+            });
+            setMode("day");
+
+            // multi-select (checkbox dropdown)
+            document.getElementById("ms-row").innerHTML = Object.keys(LABEL).map(function (key) {
+                return '<div class="relative" data-ms="' + key + '">' +
+                    '<button type="button" data-ms-toggle class="focus-ring flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">' +
+                    '<span data-ms-label class="truncate">' + LABEL[key] + ': ทั้งหมด</span>' +
+                    '<svg class="h-4 w-4 flex-none text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
+                    '<div data-ms-panel class="absolute z-30 mt-1 hidden max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-hover dark:border-slate-700 dark:bg-slate-800"></div></div>';
+            }).join("");
+            document.querySelectorAll("[data-ms]").forEach(function (root) {
+                wireMultiSelect(root.getAttribute("data-ms"), root);
+            });
+
+            document.getElementById("btn-apply").addEventListener("click", function () { applyFilters(); collapseFilters(true); });
+            document.getElementById("btn-clear").addEventListener("click", clearFilters);
+            document.getElementById("group-by").addEventListener("change", function (e) { state.groupBy = e.target.value; state.page = 0; refresh(); });
+            document.getElementById("toggle-filter").addEventListener("click", function () { collapseFilters(!state.collapsed); });
+            document.getElementById("f-q").addEventListener("input", debounce(function () { applyFilters(); }, 350));
+            ["d-from", "d-to", "d-month", "d-year"].forEach(function (id) {
+                document.getElementById(id).addEventListener("change", function () { applyFilters(); });
+            });
+            wireExport();
+            document.addEventListener("click", closeMsOnOutside);
+        }
+
+        function wireExport() {
+            const btn = document.getElementById("btn-export");
+            const menu = document.getElementById("export-menu");
+            btn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                closeAllMs(null);
+                menu.classList.toggle("hidden");
+            });
+            menu.addEventListener("click", function (e) { e.stopPropagation(); });
+            document.addEventListener("click", function () { menu.classList.add("hidden"); });
+            menu.querySelectorAll("[data-export-type]").forEach(function (b) {
+                b.addEventListener("click", function () { doExport(b.getAttribute("data-export-type")); });
+            });
+        }
+
+        function doExport(type) {
+            document.getElementById("export-menu").classList.add("hidden");
+            const btn = document.getElementById("btn-export");
+            const oldHtml = btn.innerHTML;
+            const ext = type === "excel" ? "xlsx" : "pdf";
+            btn.disabled = true;
+            btn.innerHTML = '<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> กำลังสร้างไฟล์…';
+            DCR.toast("กำลังสร้างไฟล์รายงาน… อาจใช้เวลาสักครู่", "info");
+            const parts = [];
+            const fp = buildParams();
+            if (fp) parts.push(fp);
+            document.querySelectorAll("#export-menu [data-opt]").forEach(function (c) {
+                parts.push(c.getAttribute("data-opt") + "=" + (c.checked ? "true" : "false"));
+            });
+            const url = "/change-requests/audit/export/" + type + (parts.length ? "?" + parts.join("&") : "");
+            DCR.fetchBlobUrl(url).then(function (blobUrl) {
+                const a = document.createElement("a");
+                a.href = blobUrl;
+                a.download = exportName(ext);
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 10000);
+                DCR.toast("ไฟล์พร้อมดาวน์โหลดแล้ว", "success");
+            }).catch(function (err) {
+                DCR.toast(err.message || "ไม่สามารถสร้างไฟล์ได้", "error");
+            }).finally(function () {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            });
+        }
+
+        function exportName(ext) {
+            const r = ranged();
+            const period = (r.from && r.to) ? (r.from.replace(/-/g, "") + "-" + r.to.replace(/-/g, "")) : "All";
+            let sys = "All";
+            if (sel.systemIds.length === 1) {
+                const o = SYSTEM_OPTIONS.filter(function (x) { return x[0] === sel.systemIds[0]; })[0];
+                if (o) sys = o[1];
+            }
+            const d = new Date();
+            const pad = function (n) { return (n < 10 ? "0" : "") + n; };
+            const stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+            return sanitizeName("CR-Report_" + period + "_" + sys + "_" + stamp) + "." + ext;
+        }
+
+        function sanitizeName(s) {
+            return s.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+        }
+
+        function setMode(mode) {
+            state.mode = mode;
+            document.getElementById("f-day").classList.toggle("hidden", mode !== "day");
+            document.getElementById("f-month").classList.toggle("hidden", mode !== "month");
+            document.getElementById("f-year").classList.toggle("hidden", mode !== "year");
+            document.querySelectorAll("#mode-tabs [data-mode]").forEach(function (b) {
+                const on = b.getAttribute("data-mode") === mode;
+                b.className = "dcr-press shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition " +
+                    (on ? "bg-brand-gradient text-white shadow-soft"
+                        : "bg-white text-slate-600 shadow-card hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800");
+            });
+        }
+
+        function collapseFilters(collapsed) {
+            state.collapsed = collapsed;
+            document.getElementById("filter-panel").classList.toggle("hidden", collapsed);
+            document.getElementById("toggle-filter-text").textContent = collapsed ? "แสดงตัวกรอง" : "พับเก็บ";
+            document.getElementById("toggle-filter-chevron").classList.toggle("rotate-180", collapsed);
+        }
+
+        function loadSystems() {
+            DCR.api("/systems").then(function (list) {
+                SYSTEM_OPTIONS = (list || []).map(function (s) { return [s.systemId, s.name]; });
+                renderMsPanel("systemIds");
+            }).catch(function () { });
+        }
+
+        function msLabel(key) {
+            const n = sel[key].length;
+            return LABEL[key] + ": " + (n ? (n + " ที่เลือก") : "ทั้งหมด");
+        }
+
+        function renderMsPanel(key) {
+            const root = document.querySelector('[data-ms="' + key + '"]');
+            if (!root) return;
+            const panel = root.querySelector("[data-ms-panel]");
+            panel.innerHTML = msOptions(key).map(function (o) {
+                const checked = sel[key].indexOf(o[0]) !== -1 ? " checked" : "";
+                return '<label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/50">' +
+                    '<input type="checkbox" data-ms-val="' + DCR.escapeHtml(o[0]) + '"' + checked + ' class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
+                    '<span class="text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(o[1]) + '</span></label>';
+            }).join("");
+            root.querySelector("[data-ms-label]").textContent = msLabel(key);
+        }
+
+        function wireMultiSelect(key, root) {
+            root.querySelector("[data-ms-toggle]").addEventListener("click", function (e) {
+                e.stopPropagation();
+                closeAllMs(root);
+                renderMsPanel(key);
+                root.querySelector("[data-ms-panel]").classList.toggle("hidden");
+            });
+            root.querySelector("[data-ms-panel]").addEventListener("change", function (e) {
+                if (!e.target.dataset.msVal) return;
+                const v = e.target.dataset.msVal;
+                const i = sel[key].indexOf(v);
+                if (e.target.checked && i === -1) sel[key].push(v);
+                if (!e.target.checked && i !== -1) sel[key].splice(i, 1);
+                root.querySelector("[data-ms-label]").textContent = msLabel(key);
+                applyFilters();
+            });
+            root.querySelector("[data-ms-panel]").addEventListener("click", function (e) { e.stopPropagation(); });
+        }
+
+        function closeAllMs(except) {
+            document.querySelectorAll("[data-ms]").forEach(function (r) {
+                if (r === except) return;
+                const p = r.querySelector("[data-ms-panel]");
+                if (p) p.classList.add("hidden");
+            });
+        }
+        function closeMsOnOutside() { closeAllMs(null); }
+
+        function ranged() {
+            if (state.mode === "month") {
+                const ym = document.getElementById("d-month").value;
+                if (!ym) return {};
+                const parts = ym.split("-").map(Number);
+                const last = new Date(parts[0], parts[1], 0);
+                const pad = function (n) { return (n < 10 ? "0" : "") + n; };
+                return { from: ym + "-01", to: parts[0] + "-" + pad(parts[1]) + "-" + pad(last.getDate()) };
+            }
+            if (state.mode === "year") {
+                const y = document.getElementById("d-year").value;
+                return y ? { from: y + "-01-01", to: y + "-12-31" } : {};
+            }
+            return { from: document.getElementById("d-from").value || null, to: document.getElementById("d-to").value || null };
+        }
+
+        function buildParams(extra) {
+            const p = [];
+            const r = ranged();
+            if (r.from) p.push("from=" + encodeURIComponent(r.from));
+            if (r.to) p.push("to=" + encodeURIComponent(r.to));
+            ["systemIds", "statuses", "changeCategories", "urgencies", "impactLevels"].forEach(function (k) {
+                sel[k].forEach(function (v) { p.push(k + "=" + encodeURIComponent(v)); });
+            });
+            const q = document.getElementById("f-q").value.trim();
+            if (q) p.push("q=" + encodeURIComponent(q));
+            if (extra) p.push(extra);
+            return p.join("&");
+        }
+
+        function applyFilters() { state.page = 0; renderChips(); refresh(); }
+
+        function clearFilters() {
+            ["d-from", "d-to", "d-month", "d-year", "f-q"].forEach(function (id) { document.getElementById(id).value = ""; });
+            Object.keys(sel).forEach(function (k) { sel[k] = []; });
+            Object.keys(sel).forEach(function (k) { renderMsPanel(k); });
+            applyFilters();
+        }
+
+        function chipHtml(label, onRemove) {
+            return '<span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 py-1 pl-3 pr-1.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' +
+                DCR.escapeHtml(label) +
+                '<button type="button" data-chip-remove="' + label + '" class="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand-100 dark:hover:bg-brand-900">✕</button></span>';
+        }
+
+        function renderChips() {
+            const host = document.getElementById("active-chips");
+            const chips = [];
+            const r = ranged();
+            if (state.mode === "month" && document.getElementById("d-month").value) chips.push("เดือน: " + document.getElementById("d-month").value);
+            else if (state.mode === "year" && document.getElementById("d-year").value) chips.push("ปี: " + document.getElementById("d-year").value);
+            else if (r.from || r.to) chips.push("ช่วง: " + (r.from || "…") + " – " + (r.to || "…"));
+            Object.keys(sel).forEach(function (k) {
+                sel[k].forEach(function (v) {
+                    const opt = msOptions(k).filter(function (o) { return o[0] === v; })[0];
+                    chips.push(LABEL[k] + ": " + (opt ? opt[1] : v));
+                });
+            });
+            const q = document.getElementById("f-q").value.trim();
+            if (q) chips.push("ค้นหา: " + q);
+            host.innerHTML = chips.length ? chips.map(function (c) { return chipHtml(c); }).join("") : '<span class="text-xs text-slate-400">ยังไม่มีตัวกรอง</span>';
+            host.querySelectorAll("[data-chip-remove]").forEach(function (b) {
+                b.addEventListener("click", function () { removeChip(b.getAttribute("data-chip-remove")); });
+            });
+        }
+
+        function removeChip(label) {
+            if (label.indexOf("เดือน: ") === 0) document.getElementById("d-month").value = "";
+            else if (label.indexOf("ปี: ") === 0) document.getElementById("d-year").value = "";
+            else if (label.indexOf("ช่วง: ") === 0) { document.getElementById("d-from").value = ""; document.getElementById("d-to").value = ""; }
+            else if (label.indexOf("ค้นหา: ") === 0) document.getElementById("f-q").value = "";
+            else {
+                Object.keys(sel).forEach(function (k) {
+                    sel[k].slice().forEach(function (v) {
+                        const opt = msOptions(k).filter(function (o) { return o[0] === v; })[0];
+                        if (label === LABEL[k] + ": " + (opt ? opt[1] : v)) {
+                            sel[k].splice(sel[k].indexOf(v), 1);
+                        }
+                    });
+                    renderMsPanel(k);
+                });
+            }
+            applyFilters();
+        }
+
+        function refresh() {
+            loadSummary();
+            if (state.groupBy === "none") {
+                document.getElementById("groups-host").innerHTML = "";
+                document.getElementById("flat-host").classList.remove("hidden");
+                loadFlat();
+            } else {
+                document.getElementById("flat-host").classList.add("hidden");
+                loadGroups();
+            }
+        }
+
+        function loadSummary() {
+            DCR.api("/change-requests/audit/summary?" + buildParams()).then(function (s) {
+                state.total = s.total;
+                document.getElementById("result-count").textContent = s.total;
+                const prev = (s.prevFrom && s.prevTo)
+                    ? '<p class="mt-3 text-[11px] text-slate-400">เทียบช่วงก่อนหน้า (' + s.prevFrom + " – " + s.prevTo + "): " + s.prevTotal + " รายการ" + deltaText(s.total, s.prevTotal) + '</p>'
+                    : "";
+                document.getElementById("summary").innerHTML =
+                    card("ทั้งหมดในช่วงที่เลือก", s.total, "bg-brand-100 text-brand-700", docIcon(), "") +
+                    card("กำลังดำเนินการ", s.inProgress, "bg-amber-100 text-amber-600", clockIcon(), ACTIVE_STATUSES) +
+                    card("ปิดสำเร็จ", s.closedSuccess, "bg-emerald-100 text-emerald-600", checkIcon(), ["CLOSED_SUCCESS"]) +
+                    card("ยุติ/ไม่อนุมัติ/ยกเลิก", s.closedFailed + s.rejected + s.cancelled, "bg-rose-100 text-rose-600", xIcon(), FAILED_STATUSES) +
+                    '<div class="col-span-full">' + prev + '</div>';
+                bindCardClicks();
+            }).catch(function (err) { DCR.toast(err.message, "error"); });
+        }
+
+        function deltaText(cur, prev) {
+            if (prev === 0) return "";
+            const d = cur - prev;
+            const pct = Math.round((d / prev) * 100);
+            return " (" + (d > 0 ? "+" : "") + pct + "%)";
+        }
+
+        function card(label, value, tint, icon, statuses) {
+            return '<button type="button" ' + (statuses ? 'data-card-status="' + statuses.join(",") + '"' : 'data-card-status=""') +
+                ' class="dcr-card dcr-card-hover group flex items-center justify-between gap-3 bg-white p-5 text-left dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<span class="flex items-center gap-3">' +
+                '<span class="flex h-11 w-11 flex-none items-center justify-center rounded-xl ' + tint + '">' + icon + '</span>' +
+                '<span class="text-sm font-semibold text-slate-500 dark:text-slate-400">' + label + '</span></span>' +
+                '<span class="text-3xl font-extrabold text-slate-800 dark:text-white">' + value + '</span></button>';
+        }
+
+        function bindCardClicks() {
+            document.querySelectorAll("[data-card-status]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    const v = b.getAttribute("data-card-status");
+                    sel.statuses = v ? v.split(",") : [];
+                    renderMsPanel("statuses");
+                    applyFilters();
+                });
+            });
+        }
+
+        function docIcon() { return '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>'; }
+        function clockIcon() { return '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'; }
+        function checkIcon() { return '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'; }
+        function xIcon() { return '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
+        function eyeIcon() { return '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>'; }
+
+        function loadGroups() {
+            const host = document.getElementById("groups-host");
+            host.innerHTML = DCR.skeleton("h-16 w-full") + DCR.skeleton("h-16 w-full") + DCR.skeleton("h-16 w-full");
+            DCR.api("/change-requests/audit/groups?" + buildParams("groupBy=" + state.groupBy)).then(function (groups) {
+                if (!groups.length) { host.innerHTML = DCR.emptyState("ไม่พบข้อมูลตามตัวกรอง", { icon: "🔍" }); return; }
+                host.innerHTML = groups.map(function (g) {
+                    return '<section class="dcr-card overflow-hidden bg-white dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                        '<button type="button" data-group-toggle="' + DCR.escapeHtml(g.key) + '" class="dcr-press flex w-full items-center justify-between gap-3 bg-slate-50 px-5 py-4 text-left dark:bg-slate-800/60">' +
+                        '<span class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-white">' +
+                        '<svg data-group-chevron class="h-4 w-4 text-brand-600 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>' +
+                        DCR.escapeHtml(g.label) + '</span>' +
+                        '<span class="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' + g.count + ' รายการ</span></button>' +
+                        '<div data-group-body="' + DCR.escapeHtml(g.key) + '" class="hidden border-t border-slate-100 dark:border-slate-800"></div></section>';
+                }).join("");
+                host.querySelectorAll("[data-group-toggle]").forEach(function (b) {
+                    b.addEventListener("click", function () { toggleGroup(b.getAttribute("data-group-toggle")); });
+                });
+            }).catch(function (err) { host.innerHTML = DCR.emptyState(err.message, { icon: "⚠️" }); });
+        }
+
+        function toggleGroup(key) {
+            const body = document.querySelector('[data-group-body="' + key + '"]');
+            if (!body) return;
+            const opening = body.classList.contains("hidden");
+            body.classList.toggle("hidden", !opening);
+            const toggleBtn = document.querySelector('[data-group-toggle="' + key + '"]');
+            const chev = toggleBtn ? toggleBtn.querySelector("[data-group-chevron]") : null;
+            if (chev) chev.classList.toggle("rotate-90", opening);
+            if (opening) loadGroupBody(key, body, 0);
+        }
+
+        function loadGroupBody(key, body, page) {
+            body.innerHTML = '<div class="space-y-2 p-4">' + DCR.skeleton("h-16 w-full") + DCR.skeleton("h-16 w-full") + '</div>';
+            const params = [];
+            const r = ranged();
+            if (r.from) params.push("from=" + encodeURIComponent(r.from));
+            if (r.to) params.push("to=" + encodeURIComponent(r.to));
+            if (state.groupBy === "month") { const rr = monthRangeFromKey(key); params.push("from=" + rr.from + "&to=" + rr.to); }
+            else params.push("systemIds=" + encodeURIComponent(key));
+            ["statuses", "changeCategories", "urgencies", "impactLevels"].forEach(function (k) {
+                sel[k].forEach(function (v) { params.push(k + "=" + encodeURIComponent(v)); });
+            });
+            const q = document.getElementById("f-q").value.trim();
+            if (q) params.push("q=" + encodeURIComponent(q));
+            params.push("page=" + page + "&size=20");
+
+            DCR.api("/change-requests/audit?" + params.join("&")).then(function (p) {
+                const rows = (p.content || []).map(cardRow).join("");
+                const pager = '<div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-slate-800">' +
+                    '<button ' + (page <= 0 ? "disabled" : "") + ' data-gprev class="dcr-press rounded-lg border border-brand-200 px-3 py-1.5 font-semibold text-brand-700 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300">ก่อนหน้า</button>' +
+                    '<span class="text-slate-500 dark:text-slate-400">หน้า ' + (page + 1) + ' / ' + (p.totalPages || 1) + '</span>' +
+                    '<button ' + (page >= (p.totalPages - 1) ? "disabled" : "") + ' data-gnext class="dcr-press rounded-lg border border-brand-200 px-3 py-1.5 font-semibold text-brand-700 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300">ถัดไป</button></div>';
+                body.innerHTML = '<div class="divide-y divide-slate-100 dark:divide-slate-800">' + (rows || DCR.emptyState("ไม่พบข้อมูล", { icon: "🔍" })) + '</div>' + pager;
+                body.querySelectorAll("[data-gprev]").forEach(function (b) { b.addEventListener("click", function () { loadGroupBody(key, body, page - 1); }); });
+                body.querySelectorAll("[data-gnext]").forEach(function (b) { b.addEventListener("click", function () { loadGroupBody(key, body, page + 1); }); });
+            }).catch(function (err) { body.innerHTML = '<div class="p-4">' + DCR.emptyState(err.message, { icon: "⚠️" }) + '</div>'; });
+        }
+
+        function monthRangeFromKey(key) {
+            const parts = key.split("-").map(Number);
+            const last = new Date(parts[0], parts[1], 0);
+            const pad = function (n) { return (n < 10 ? "0" : "") + n; };
+            return { from: key + "-01", to: parts[0] + "-" + pad(parts[1]) + "-" + pad(last.getDate()) };
+        }
+
+        function cardRow(r) {
+            return '<div data-preview="' + r.changeId + '" class="flex cursor-pointer flex-wrap items-center gap-3 px-4 py-4 transition hover:bg-slate-50/70 dark:hover:bg-slate-800/50">' +
+                '<div class="min-w-0 flex-1">' +
+                '<div class="flex items-start justify-between gap-3">' +
+                '<span class="font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</span>' +
+                DCR.statusPill(r.status) + '</div>' +
+                '<p class="mt-1.5 truncate text-sm text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.title || "—") + '</p>' +
+                '<p class="mt-2 text-xs text-slate-400">ระบบ: ' + DCR.escapeHtml(r.systemName || "—") + '</p>' +
+                '<p class="mt-1 text-xs text-slate-400">ผู้ยื่น: ' + DCR.escapeHtml(r.requesterName || "—") + '</p>' +
+                '<p class="mt-1 text-xs text-slate-400">ผู้รับผิดชอบ: ' + DCR.escapeHtml((r.assigneeNames || []).join(", ") || "—") + '</p>' +
+                '</div>' +
+                '<button type="button" class="dcr-press inline-flex items-center gap-1.5 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">' + eyeIcon() + 'ดูตัวอย่าง</button>' +
+                '</div>';
+        }
+
+        function rowHtmlTable(r) {
+            return '<tr data-preview="' + r.changeId + '" class="cursor-pointer border-b border-slate-50 transition hover:bg-slate-50/60 dark:border-slate-800 dark:hover:bg-slate-800/50">' +
+                '<td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-800 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</td>' +
+                '<td class="max-w-[260px] px-4 py-3"><span class="line-clamp-1 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.title || "—") + '</span></td>' +
+                '<td class="px-4 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.systemName || "—") + '</td>' +
+                '<td class="px-4 py-3">' + DCR.statusPill(r.status) + '</td>' +
+                '<td class="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">' + DCR.fmtDate(r.createdAt) + '</td>' +
+                '<td class="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">' + (r.closedAt ? DCR.fmtDate(r.closedAt) : "—") + '</td>' +
+                '<td class="px-4 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.requesterName || "—") + '</td>' +
+                '<td class="px-4 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml((r.assigneeNames || []).join(", ") || "—") + '</td>' +
+                '<td class="px-4 py-3 text-right"><button type="button" class="dcr-press inline-flex items-center gap-1.5 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">' + eyeIcon() + 'ดูตัวอย่าง</button></td></tr>';
+        }
+
+        function loadFlat() {
+            const rows = document.getElementById("flat-rows");
+            rows.innerHTML = '<tr><td colspan="9" class="px-4 py-4"><div class="space-y-2">' + DCR.skeleton("h-10 w-full") + DCR.skeleton("h-10 w-full") + '</div></td></tr>';
+            DCR.api("/change-requests/audit?" + buildParams("page=" + state.page + "&size=" + state.size)).then(function (p) {
+                rows.innerHTML = (p.content || []).length ? p.content.map(rowHtmlTable).join("")
+                    : '<tr><td colspan="9" class="px-4 py-4">' + DCR.emptyState("ไม่พบข้อมูลตามตัวกรอง", { icon: "🔍" }) + '</td></tr>';
+                renderFlatPager(p);
+            }).catch(function (err) { rows.innerHTML = '<tr><td colspan="9" class="px-4 py-4">' + DCR.emptyState(err.message, { icon: "⚠️" }) + '</td></tr>'; });
+        }
+
+        function renderFlatPager(p) {
+            document.getElementById("flat-pager").innerHTML = '<div class="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<button id="flat-prev" ' + (state.page <= 0 ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ก่อนหน้า</button>' +
+                '<span class="text-sm text-slate-500 dark:text-slate-400">หน้า ' + (state.page + 1) + ' / ' + (p.totalPages || 1) + ' · ทั้งหมด ' + p.totalElements + ' รายการ</span>' +
+                '<button id="flat-next" ' + (state.page >= (p.totalPages - 1) ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ถัดไป</button></div>';
+            const prev = document.getElementById("flat-prev");
+            const next = document.getElementById("flat-next");
+            if (prev) prev.addEventListener("click", function () { state.page--; loadFlat(); });
+            if (next) next.addEventListener("click", function () { state.page++; loadFlat(); });
+        }
+
+        // ----- preview modal -----
+        document.addEventListener("click", function (e) {
+            const row = e.target.closest ? e.target.closest("[data-preview]") : null;
+            if (row) openPreview(row.getAttribute("data-preview"));
+        });
+
+        function openPreview(id) {
+            const root = document.getElementById("audit-modal");
+            root.classList.remove("hidden");
+            root.innerHTML = '<div class="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"><div class="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-soft dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<div id="preview-body" class="max-h-[80vh] overflow-y-auto p-6"><div class="skeleton h-40 w-full"></div></div></div></div>';
+            DCR.api("/change-requests/audit/" + id).then(function (d) {
+                const timeline = (d.timeline || []).map(function (t) {
+                    return '<li class="flex gap-3 py-2"><span class="mt-1 h-2 w-2 flex-none rounded-full bg-brand-500"></span>' +
+                        '<div><p class="text-sm font-semibold text-slate-700 dark:text-slate-200">' + DCR.statusLabel(t.status) + '</p>' +
+                        '<p class="text-xs text-slate-400">' + DCR.escapeHtml(t.changedByName || "—") + ' · ' + DCR.fmtDateTime(t.changedAt) + '</p>' +
+                        (t.note ? '<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">' + DCR.escapeHtml(t.note) + '</p>' : '') + '</div></li>';
+                }).join("");
+                document.getElementById("preview-body").innerHTML =
+                    '<div class="flex items-start justify-between gap-3"><div><p class="text-lg font-extrabold text-slate-800 dark:text-white">' + DCR.escapeHtml(d.changeCode || "ฉบับร่าง") + '</p>' +
+                    '<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">' + DCR.escapeHtml(d.systemName || "—") + '</p></div>' + DCR.statusPill(d.status) +
+                    '<button type="button" data-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button></div>' +
+                    '<dl class="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-800">' +
+                    row("หัวข้อ/รายละเอียด", d.changeDetails || "—") + row("เหตุผล", d.changeReason || "—") +
+                    row("ความเร่งด่วน", d.urgency ? DCR.escapeHtml(d.urgency) : "—") + row("ระดับผลกระทบ", d.impactLevel ? DCR.escapeHtml(DCR.IMPACT_LABELS[d.impactLevel] || d.impactLevel) : "—") +
+                    row("ผู้ยื่นคำขอ", d.requesterName || "—") + row("ผู้รับผิดชอบ", (d.assigneeNames || []).join(", ") || "—") +
+                    row("วันที่สร้าง", DCR.fmtDateTime(d.createdAt)) + row("วันที่คาดว่าจะเสร็จ", d.expectedCompletionDate ? DCR.fmtDate(d.expectedCompletionDate) : "—") + '</dl>' +
+                    '<div class="mt-5"><p class="mb-1 text-sm font-bold text-slate-700 dark:text-slate-200">ไทม์ไลน์สถานะ</p>' +
+                    '<ul class="border-l border-slate-200 pl-3 dark:border-slate-700">' + (timeline || '<li class="py-2 text-xs text-slate-400">ไม่มีข้อมูล</li>') + '</ul></div>' +
+                    '<div class="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">' +
+                    '<button type="button" data-open-pdf="' + d.changeId + '" class="dcr-press rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">เปิดเอกสาร (PDF ISMS-3FM-011)</button>' +
+                    '<a href="/requests/' + d.changeId + '" target="_blank" class="dcr-press rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ดูรายละเอียดเต็ม</a>' +
+                    '<button type="button" data-close class="dcr-press ml-auto rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ปิด</button></div>';
+                root.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", function () { root.classList.add("hidden"); root.innerHTML = ""; }); });
+                root.querySelectorAll("[data-open-pdf]").forEach(function (b) {
+                    b.addEventListener("click", function () { DCR.openFile("/api/change-requests/" + b.getAttribute("data-open-pdf") + "/export/pdf"); });
+                });
+            }).catch(function (err) { document.getElementById("preview-body").innerHTML = DCR.emptyState(err.message, { icon: "⚠️" }); });
+        }
+
+        function row(label, value) {
+            return '<div class="flex gap-3 py-2"><dt class="w-40 flex-none text-slate-500 dark:text-slate-400">' + DCR.escapeHtml(label) + '</dt>' +
+                '<dd class="text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(value) + '</dd></div>';
+        }
+
+        function debounce(fn, ms) {
+            let t = null;
+            return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+        }
+    });
+</script>
+</body>
+</html>

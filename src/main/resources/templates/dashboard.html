@@ -3,6 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
 <body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
 <header th:replace="~{fragments/layout :: topnav('dashboard')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('dashboard')}"></nav>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
     <!-- Heading -->
@@ -16,40 +17,45 @@
                 <p id="dash-greeting" class="mt-0.5 text-sm text-slate-400">ภาพรวมคำร้องเปลี่ยนแปลงของคุณและงานที่ต้องทำ</p>
             </div>
         </div>
-        <a href="/requests/new" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+        <a href="/requests/new" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             สร้างคำขอใหม่
         </a>
     </div>
 
     <!-- Stat cards -->
-    <div id="dash-stats" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+    <div id="dash-stats" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="skeleton h-28 w-full"></div>
+        <div class="skeleton h-28 w-full"></div>
+        <div class="skeleton h-28 w-full"></div>
+        <div class="skeleton h-28 w-full"></div>
+    </div>
 
     <div class="mt-8 grid gap-6 lg:grid-cols-5">
         <!-- Recent requests -->
-        <section class="rounded-2xl bg-white p-6 shadow-card lg:col-span-3">
+        <section class="dcr-card bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:col-span-3">
             <div class="mb-5 flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
                     </span>
-                    <h2 class="text-lg font-bold text-slate-800">คำร้องของฉันล่าสุด</h2>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white">คำร้องของฉันล่าสุด</h2>
                 </div>
-                <a href="/requests" class="text-sm font-semibold text-brand-700 hover:underline">ดูทั้งหมด</a>
+                <a href="/requests" class="focus-ring text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">ดูทั้งหมด</a>
             </div>
-            <div id="dash-recent" class="space-y-3"></div>
+            <div id="dash-recent" class="space-y-3"><div class="skeleton h-16 w-full"></div><div class="skeleton h-16 w-full"></div></div>
         </section>
 
         <!-- Tasks summary -->
-        <section class="rounded-2xl bg-white p-6 shadow-card lg:col-span-2">
+        <section class="dcr-card bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:col-span-2">
             <div class="mb-5 flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 </span>
-                <h2 class="text-lg font-bold text-slate-800">งานที่ต้องทำ</h2>
+                <h2 class="text-lg font-bold text-slate-800 dark:text-white">งานที่ต้องทำ</h2>
             </div>
-            <div id="dash-tasks" class="space-y-3"></div>
-            <a href="/tasks" class="mt-4 block rounded-xl border border-brand-200 py-2.5 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50">ไปที่คิวงาน</a>
+            <div id="dash-tasks" class="space-y-3"><div class="skeleton h-14 w-full"></div><div class="skeleton h-14 w-full"></div></div>
+            <a href="/tasks" class="focus-ring dcr-press mt-4 block rounded-xl border border-brand-200 py-2.5 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ไปที่คิวงาน</a>
         </section>
     </div>
 </main>
@@ -60,7 +66,7 @@
 
         let me = null;
         function loading() {
-            document.getElementById("dash-recent").innerHTML = '<div class="h-16 animate-pulse rounded-xl bg-slate-100"></div><div class="h-16 animate-pulse rounded-xl bg-slate-100"></div>';
+            document.getElementById("dash-recent").innerHTML = DCR.skeleton("h-16 w-full") + DCR.skeleton("h-16 w-full");
         }
 
         DCR.getMe().then(function (m) {
@@ -87,11 +93,11 @@
         function countBy(list, status) { return list.filter(function (r) { return r.status === status; }).length; }
 
         function statCard(label, value, icon, tint) {
-            return '<div class="rounded-2xl bg-white p-5 shadow-card">' +
+            return '<div class="dcr-card dcr-card-hover bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
                 '<div class="flex items-center justify-between">' +
                 '<span class="flex h-11 w-11 items-center justify-center rounded-xl ' + tint + '">' + icon + '</span>' +
-                '<span class="text-3xl font-extrabold text-slate-800">' + value + '</span></div>' +
-                '<p class="mt-3 text-sm font-semibold text-slate-500">' + label + '</p></div>';
+                '<span class="text-3xl font-extrabold text-slate-800 dark:text-white">' + value + '</span></div>' +
+                '<p class="mt-3 text-sm font-semibold text-slate-500 dark:text-slate-400">' + label + '</p></div>';
         }
         const ic = {
             doc: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>',
@@ -115,13 +121,18 @@
         function renderRecent(list) {
             const host = document.getElementById("dash-recent");
             if (!list.length) {
-                host.innerHTML = '<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">ยังไม่มีคำร้อง — เริ่มสร้างคำขอแรกของคุณได้เลย</p>';
+                host.innerHTML = DCR.emptyState("ยังไม่มีคำร้อง", {
+                    icon: "📄",
+                    hint: "เริ่มสร้างคำขอแรกของคุณได้เลย",
+                    actionLabel: "สร้างคำขอใหม่",
+                    actionHref: "/requests/new"
+                });
                 return;
             }
             host.innerHTML = list.slice(0, 5).map(function (r) {
-                return '<a href="/requests/' + r.changeId + '" class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40">' +
+                return '<a href="/requests/' + r.changeId + '" class="dcr-press flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40 dark:border-slate-800 dark:hover:border-brand-800 dark:hover:bg-brand-900/20">' +
                     '<div class="min-w-0">' +
-                    '<p class="truncate text-sm font-bold text-slate-800">' + (r.changeCode || "ฉบับร่าง") + '</p>' +
+                    '<p class="truncate text-sm font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
                     '<p class="mt-0.5 truncate text-xs text-slate-400">' + DCR.escapeHtml(r.changeDetails || r.systemName || "—") + '</p>' +
                     '</div>' +
                     '<div class="flex flex-none items-center gap-2">' + DCR.statusPill(r.status) + '</div></a>';
@@ -131,16 +142,16 @@
         function renderTasks(list) {
             const host = document.getElementById("dash-tasks");
             if (!list.length) {
-                host.innerHTML = '<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">ไม่มีงานที่รอดำเนินการในขณะนี้</p>';
+                host.innerHTML = DCR.emptyState("ไม่มีงานที่รอดำเนินการในขณะนี้", { icon: "✅" });
                 return;
             }
             const byStatus = {};
             list.forEach(function (r) { byStatus[r.status] = (byStatus[r.status] || 0) + 1; });
             host.innerHTML = Object.keys(byStatus).map(function (s) {
                 const meta = DCR.statusMeta(s);
-                return '<a href="/tasks" class="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40">' +
-                    '<span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><span class="h-2 w-2 rounded-full ' + meta.dot + '"></span>' + DCR.escapeHtml(meta.label) + '</span>' +
-                    '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">' + byStatus[s] + '</span></a>';
+                return '<a href="/tasks" class="dcr-press flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40 dark:border-slate-800 dark:hover:border-brand-800 dark:hover:bg-brand-900/20">' +
+                    '<span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"><span class="h-2 w-2 rounded-full ' + meta.dot + '"></span>' + DCR.escapeHtml(meta.label) + '</span>' +
+                    '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">' + byStatus[s] + '</span></a>';
             }).join("");
         }
     });

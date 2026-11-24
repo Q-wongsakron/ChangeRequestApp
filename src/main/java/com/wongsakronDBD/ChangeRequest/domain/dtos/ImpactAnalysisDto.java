@@ -1,13 +1,19 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.SystemCategory;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 public class ImpactAnalysisDto {
+
+    // ประเภทระบบงาน — optional เพื่อไม่ให้ frontend เดิมพัง (ฟอร์มแนะนำให้ระบุ)
+    private SystemCategory systemCategory;
 
     @NotBlank(message = "กรุณาระบุระบบ/บริการที่ได้รับผลกระทบ")
     private String affectSystems;
@@ -30,5 +36,14 @@ public class ImpactAnalysisDto {
     private String chanePlanDetail;
 
     private String rollbackPlanDetail;
+
+    // รายละเอียดการสำรองข้อมูล
+    private String backupDetail;
+
+    // รายละเอียดช่อง "อื่นๆ"
+    private String otherDetail;
+
+    // ผู้รับผิดชอบ (Assignee) ที่มอบหมายพร้อมกับผลวิเคราะห์ — System Owner ทำในขั้นตอนนี้
+    private List<AssignAssigneeDto.AssigneeItem> assignees;
 
 }

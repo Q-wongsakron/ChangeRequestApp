@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('ติดตามการดำเนินงาน')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('tracking')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('tracking')}"></nav>
+
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">ติดตามการดำเนินงาน</span>
+    </nav>
+    <div class="mb-6 flex items-start gap-4">
+        <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">ติดตามการดำเนินงาน</h1>
+            <p class="mt-0.5 text-sm text-slate-400">คำร้องที่คุณเคยดำเนินการ/อนุมัติ/ลงนาม หรือเคยได้รับมอบหมาย — ดูความคืบหน้าได้ทันที (อ่านอย่างเดียว)</p>
+        </div>
+    </div>
+
+    <!-- Filter: สถานะปัจจุบัน -->
+    <div class="no-scrollbar mb-3 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" id="status-filters" role="tablist" aria-label="กรองตามสถานะ"></div>
+    <!-- Filter: บทบาทที่คุณเคยมี -->
+    <div class="no-scrollbar mb-5 -mx-4 flex flex-wrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" id="role-filters" role="tablist" aria-label="กรองตามบทบาท"></div>
+
+    <!-- Cards -->
+    <div id="tracking-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+    <div id="tracking-pager" class="mt-4"></div>
+
+    <!-- System Owner: การ์ดตามระบบ + การ์ดย่อย Hardware/Application -->
+    <div id="so-groups" class="mt-8 space-y-5"></div>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+
+        const ROLE_LABELS = {
+            ANALYZER: "ผู้วิเคราะห์",
+            REVIEWER: "ผู้ลงนามทบทวน",
+            APPROVER: "ผู้อนุมัติ",
+            EXECUTOR: "ผู้ดำเนินการ",
+            ACKNOWLEDGER: "ผู้ลงนามรับทราบ",
+            ASSIGNEE: "ผู้รับผิดชอบ"
+        };
+        const ROLE_ORDER = ["ANALYZER", "REVIEWER", "APPROVER", "EXECUTOR", "ACKNOWLEDGER", "ASSIGNEE"];
+        const PATH = DCR.HAPPY_PATH;
+
+        let ALL = [];
+        let statusFilter = "";
+        let roleFilter = "";
+        let page = 0;
+        const PAGE_SIZE = 10;
+
+        const host = document.getElementById("tracking-list");
+        host.innerHTML = DCR.skeletonCards(3, "h-48 w-full");
+
+        DCR.api("/change-requests/tracking")
+            .then(function (list) { ALL = list || []; renderFilters(); renderList(); renderSystemOwnerGroups(ALL); })
+            .catch(function (err) { host.innerHTML = DCR.emptyState(err.message, { icon: "⚠️" }); });
+
+        /* ส่วนของ System Owner: การ์ดใหญ่ตามระบบ → การ์ดย่อย Hardware / Application */
+        function renderSystemOwnerGroups(list) {
+            const hostEl = document.getElementById("so-groups");
+            if (!hostEl) return;
+            hostEl.innerHTML = "";
+            DCR.api("/system-owner-assignments/me").then(function (assignments) {
+                if (!assignments || !assignments.length) { hostEl.innerHTML = ""; return; }
+
+                // map: systemName -> { name, domains:{HARDWARE,APPLICATION} }
+                const map = {};
+                assignments.forEach(function (a) {
+                    const name = a.systemName || "ไม่ระบุระบบ";
+                    if (!map[name]) { map[name] = { name: name, domains: {} }; }
+                    map[name].domains[a.ownershipType] = true;
+                });
+                const systems = Object.keys(map).map(function (k) { return map[k]; })
+                    .sort(function (a, b) { return a.name.localeCompare(b.name, "th"); });
+
+                const items = (list || []).filter(function (r) { return (r.myRoles || []).indexOf("SYSTEM_OWNER") !== -1; });
+                const bySys = {};
+                items.forEach(function (r) {
+                    const n = r.systemName || "ไม่ระบุระบบ";
+                    (bySys[n] = bySys[n] || []).push(r);
+                });
+
+                const html = ['<h2 class="text-lg font-bold text-slate-800 dark:text-white">รายการเปลี่ยนแปลงในระบบที่ฉันดูแล (System Owner)</h2>'];
+                systems.forEach(function (s) {
+                    const rows = bySys[s.name] || [];
+                    const subs = [];
+                    ["HARDWARE", "APPLICATION"].forEach(function (dom) {
+                        if (!s.domains[dom]) return; // ซ่อนสายที่ไม่ได้ถูก assign
+                        subs.push(domainSubCard(dom, rows.filter(function (r) { return r.changeCategory === dom; })));
+                    });
+                    if (!subs.length) return;
+                    html.push(systemCard(s.name, rows.length, subs.join("")));
+                });
+                hostEl.innerHTML = html.join("");
+                wireSoCollapse();
+            }).catch(function () { hostEl.innerHTML = ""; });
+        }
+
+        function systemCard(name, total, inner) {
+            return '<section class="dcr-card bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<button type="button" data-so-collapse class="focus-ring flex w-full items-center justify-between gap-3 text-left">' +
+                '<span class="flex min-w-0 items-center gap-2">' +
+                '<svg data-so-chev class="h-4 w-4 flex-none rotate-90 text-brand-600 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>' +
+                '<span class="truncate text-lg font-extrabold text-slate-800 dark:text-white">' + DCR.escapeHtml(name) + '</span></span>' +
+                '<span class="flex-none rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">รวม ' + total + ' รายการ</span></button>' +
+                '<div data-so-body class="mt-4 grid gap-3 md:grid-cols-2">' + inner + '</div></section>';
+        }
+
+        function domainSubCard(dom, rows) {
+            const hw = dom === "HARDWARE";
+            const tone = hw ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200"
+                : "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200";
+            const body = rows.length
+                ? '<div class="space-y-2">' + rows.map(soRow).join("") + '</div>'
+                : '<p class="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-400 dark:border-slate-700">ยังไม่มีคำร้องในสายนี้</p>';
+            return '<div class="rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">' +
+                '<div class="mb-2 flex items-center gap-2"><span class="rounded-full px-3 py-1 text-xs font-bold ' + tone + '">' + (hw ? "Hardware" : "Application") + '</span>' +
+                '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">' + rows.length + ' รายการ</span></div>' +
+                body + '</div>';
+        }
+
+        function soRow(r) {
+            return '<a href="/requests/' + r.changeId + '" class="dcr-press flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-white px-4 py-2.5 transition hover:border-brand-200 hover:bg-brand-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800 dark:hover:bg-brand-900/20">' +
+                '<div class="min-w-0"><p class="truncate text-sm font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
+                '<p class="mt-0.5 truncate text-xs text-slate-400">' + DCR.escapeHtml(r.changeDetails || "—") + '</p></div>' + DCR.statusPill(r.status) + '</a>';
+        }
+
+        function wireSoCollapse() {
+            document.querySelectorAll("#so-groups [data-so-collapse]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    const body = b.parentElement.querySelector("[data-so-body]");
+                    const chev = b.querySelector("[data-so-chev]");
+                    if (!body) return;
+                    const hidden = body.classList.toggle("hidden");
+                    if (chev) chev.classList.toggle("rotate-90", !hidden);
+                });
+            });
+        }
+
+        function renderFilters() {
+            const statuses = [];
+            const roles = [];
+            ALL.forEach(function (r) {
+                if (statuses.indexOf(r.status) === -1) statuses.push(r.status);
+                (r.myRoles || []).forEach(function (role) { if (roles.indexOf(role) === -1) roles.push(role); });
+            });
+            roles.sort(function (a, b) { return ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b); });
+
+            document.getElementById("status-filters").innerHTML =
+                chip("", "ทั้งหมด", statusFilter) +
+                statuses.map(function (s) { return chip(s, DCR.statusLabel(s), statusFilter); }).join("");
+            document.getElementById("role-filters").innerHTML =
+                roleChip("", "ทุกบทบาท") +
+                roles.map(function (r) { return roleChip(r, ROLE_LABELS[r] || r); }).join("");
+
+            wire("status-filters", "data-status", function (v) { statusFilter = v; page = 0; renderFilters(); renderList(); });
+            wire("role-filters", "data-role", function (v) { roleFilter = v; page = 0; renderFilters(); renderList(); });
+        }
+
+        function chip(value, label, active) {
+            const on = active === value;
+            return '<button data-status="' + value + '" role="tab" aria-selected="' + on + '" class="dcr-press shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ' +
+                (on
+                    ? "bg-brand-gradient text-white shadow-soft"
+                    : "bg-white text-slate-600 shadow-card hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800") + '">' +
+                DCR.escapeHtml(label) + '</button>';
+        }
+
+        function roleChip(value, label) {
+            const on = roleFilter === value;
+            return '<button data-role="' + value + '" role="tab" aria-selected="' + on + '" class="dcr-press shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ' +
+                (on
+                    ? "border-brand-600 bg-brand-50 text-brand-700 dark:border-brand-500 dark:bg-brand-900/40 dark:text-brand-200"
+                    : "border-slate-200 text-slate-600 hover:border-brand-200 hover:text-brand-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-800") + '">' +
+                DCR.escapeHtml(label) + '</button>';
+        }
+
+        function wire(hostId, attr, onPick) {
+            document.querySelectorAll("#" + hostId + " [" + attr + "]").forEach(function (b) {
+                b.addEventListener("click", function () { onPick(b.getAttribute(attr)); });
+            });
+        }
+
+        function filteredList() {
+            let list = ALL;
+            if (statusFilter) list = list.filter(function (r) { return r.status === statusFilter; });
+            if (roleFilter) list = list.filter(function (r) { return (r.myRoles || []).indexOf(roleFilter) !== -1; });
+            return list;
+        }
+
+        function renderList() {
+            const list = filteredList();
+            const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+            if (page >= pages) page = pages - 1;
+            if (page < 0) page = 0;
+            const slice = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+            host.innerHTML = slice.length ? slice.map(card).join("") : emptyState();
+            renderPager(list.length, pages);
+        }
+
+        function renderPager(total, pages) {
+            const pager = document.getElementById("tracking-pager");
+            if (!pager) return;
+            if (total <= PAGE_SIZE) { pager.innerHTML = ""; return; }
+            pager.innerHTML = '<div class="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<button id="trk-prev" ' + (page <= 0 ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ก่อนหน้า</button>' +
+                '<span class="text-sm text-slate-500 dark:text-slate-400">หน้า ' + (page + 1) + ' / ' + pages + ' · ทั้งหมด ' + total + ' รายการ</span>' +
+                '<button id="trk-next" ' + (page >= pages - 1 ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ถัดไป</button></div>';
+            const prev = document.getElementById("trk-prev");
+            const next = document.getElementById("trk-next");
+            if (prev) prev.addEventListener("click", function () { if (page > 0) { page--; renderList(); } });
+            if (next) next.addEventListener("click", function () { page++; renderList(); });
+        }
+
+        function progressPct(status) {
+            const i = PATH.findIndex(function (s) { return s.status === status; });
+            if (i >= 0) return Math.round((i / (PATH.length - 1)) * 100);
+            if (["CLOSED_FAILED", "REJECTED", "CANCELLED"].indexOf(status) !== -1) return 100;
+            return 0;
+        }
+
+        function card(r) {
+            const roles = (r.myRoles || []).map(function (role) {
+                return DCR.softPill(ROLE_LABELS[role] || role, "brand");
+            }).join(" ");
+            return '<a href="/requests/' + r.changeId + '" class="dcr-card dcr-card-hover group flex flex-col bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<div class="flex items-start justify-between gap-3">' +
+                '<div class="min-w-0">' +
+                '<p class="truncate text-base font-extrabold text-slate-800 transition group-hover:text-brand-700 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
+                '<p class="mt-0.5 text-xs text-slate-400">อัปเดตล่าสุด ' + DCR.fmtDateTime(r.myLastActionAt || r.createdAt) + '</p>' +
+                '</div>' + DCR.statusPill(r.status) + '</div>' +
+                '<p class="mt-3 line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.changeDetails || "—") + '</p>' +
+                '<div class="mt-3">' +
+                '<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-full rounded-full bg-brand-gradient" style="width:' + progressPct(r.status) + '%"></div></div>' +
+                '<p class="mt-1 text-[11px] text-slate-400">ความคืบหน้า: ' + DCR.escapeHtml(DCR.statusLabel(r.status)) + '</p>' +
+                '</div>' +
+                '<div class="mt-2 flex flex-wrap items-center gap-2">' + roles + '</div>' +
+                '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">' +
+                DCR.metaChip("ระบบ", r.systemName || "—") +
+                DCR.urgencyPill(r.urgency) +
+                (r.changeType ? DCR.softPill(DCR.CHANGE_TYPE_LABELS[r.changeType] || r.changeType, "brand") : '') +
+                '</div></a>';
+        }
+
+        function emptyState() {
+            if (statusFilter || roleFilter) {
+                return DCR.emptyState("ไม่พบรายการที่ตรงกับตัวกรอง", { icon: "🔍", hint: "ลองล้างตัวกรองเพื่อดูทั้งหมด" });
+            }
+            return DCR.emptyState("ยังไม่มีรายการที่คุณเคยดำเนินการ", {
+                icon: "🕒",
+                hint: "เมื่อคุณอนุมัติ/ลงนาม/มอบหมาย หรือได้รับมอบหมายในคำร้องใด รายการจะปรากฏที่นี่"
+            });
+        }
+    });
+</script>
+</body>
+</html>

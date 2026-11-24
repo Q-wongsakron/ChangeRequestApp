@@ -35,6 +35,10 @@ public class ExecutionResults {
     @Column(name = "executed_at")
     private LocalDateTime executedAt;
 
+    // วันที่ดำเนินการ (LocalDate) สำหรับช่อง "ดำเนินการโดย ... วันที่ ..."
+    @Column(name = "execution_date")
+    private LocalDate executionDate;
+
     @Column(name = "success")
     private Boolean success;
 
@@ -47,22 +51,34 @@ public class ExecutionResults {
     @Column(name = "rollback_notes", columnDefinition = "TEXT")
     private String rollbackNotes;
 
+    // ----- เจ้าของระบบ -----
+    @Column(name = "test_by_owner_performed")
+    private Boolean testByOwnerPerformed;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "test_by_owner_test_result") // เอ่า nullable ออกก่อนเผื่อยืดหยุ่น
+    @Column(name = "test_by_owner_test_result")
     private TestResult testByOwnerTestResult;
 
     @Column(name = "test_by_owner_date")
     private LocalDate testByOwnerDate;
 
+    // ----- ผู้ใช้ -----
+    @Column(name = "test_by_user_performed")
+    private Boolean testByUserPerformed;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "test_by_user_test_result", nullable = false)
+    @Column(name = "test_by_user_test_result")
     private TestResult testByUserTestResult;
 
     @Column(name = "test_by_user_date")
     private LocalDate testByUserDate;
 
+    // ----- Security -----
+    @Column(name = "test_security_performed")
+    private Boolean testSecurityPerformed;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "test_security_test_result", nullable = false)
+    @Column(name = "test_security_test_result")
     private TestResult testSecurityTestResult;
 
     @Column(name = "test_security_date")
@@ -70,6 +86,25 @@ public class ExecutionResults {
 
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
+
+    // ----- ผู้ทำการทดสอบ + ข้อความเงื่อนไข (กรณี "ผ่านแบบมีเงื่อนไข") สำหรับแบบฟอร์ม ISMS-3FM-011 -----
+    @Column(name = "test_by_owner_tester_name", length = 150)
+    private String testByOwnerTesterName;
+
+    @Column(name = "test_by_owner_condition", columnDefinition = "TEXT")
+    private String testByOwnerCondition;
+
+    @Column(name = "test_by_user_tester_name", length = 150)
+    private String testByUserTesterName;
+
+    @Column(name = "test_by_user_condition", columnDefinition = "TEXT")
+    private String testByUserCondition;
+
+    @Column(name = "test_security_tester_name", length = 150)
+    private String testSecurityTesterName;
+
+    @Column(name = "test_security_condition", columnDefinition = "TEXT")
+    private String testSecurityCondition;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

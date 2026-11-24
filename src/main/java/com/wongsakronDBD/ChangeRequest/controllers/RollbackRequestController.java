@@ -38,7 +38,7 @@ public class RollbackRequestController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER','CHANGE_MANAGER')")
     public ResponseEntity<RollbackRequestResponseDto> create(
             @Valid @RequestBody RollbackRequestDto dto,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -46,16 +46,19 @@ public class RollbackRequestController {
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER','CHANGE_MANAGER')")
     public ResponseEntity<RollbackRequestResponseDto> updateStatus(
             @PathVariable UUID id,
             @RequestParam RollbackStatus status,
+            @RequestParam(required = false) String resultNote,
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(rollbackRequestService.updateStatus(id, status, current(userDetails)));
+        return ResponseEntity.ok(rollbackRequestService.updateStatus(id, status, resultNote, current(userDetails)));
     }
 
     @GetMapping("/by-change-request/{changeRequestId}")
-    public ResponseEntity<List<RollbackRequestResponseDto>> getByChangeRequest(@PathVariable UUID changeRequestId) {
-        return ResponseEntity.ok(rollbackRequestService.getByChangeRequest(changeRequestId));
+    public ResponseEntity<List<RollbackRequestResponseDto>> getByChangeRequest(
+            @PathVariable UUID changeRequestId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(rollbackRequestService.getByChangeRequest(changeRequestId, current(userDetails)));
     }
 }

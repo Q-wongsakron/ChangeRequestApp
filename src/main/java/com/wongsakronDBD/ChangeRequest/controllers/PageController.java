@@ -42,9 +42,26 @@ public class PageController {
         return "my-tasks";
     }
 
+    // หน้า "ติดตามการดำเนินงาน" (read-only monitoring view)
+    @GetMapping("/tracking")
+    public String tracking() {
+        return "tracking";
+    }
+
+    // หน้า "รายงานย้อนหลัง / ออดิท" (read-only) — สำหรับ 5 บทบาท (ไม่รวม Requester)
+    @GetMapping("/audit")
+    public String audit() {
+        return "audit";
+    }
+
     @GetMapping("/admin")
     public String adminConsole() {
         return "admin";
+    }
+
+    @GetMapping("/profile")
+    public String profile() {
+        return "profile";
     }
 
     @GetMapping("/requests/{id}")

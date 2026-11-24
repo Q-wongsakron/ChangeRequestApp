@@ -27,10 +27,16 @@ public interface ChangeRequestService {
             org.springframework.data.domain.Pageable pageable);
     List<ChangeRequestResponseDto> getMyTasks(User currentUser);
 
-    ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
-    ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId);
+    // หน้า "ติดตามการดำเนินงาน" (read-only): คำร้องที่เคยดำเนินการ/อนุมัติ/ลงนาม หรือเคยถูกมอบหมาย
+    List<TrackingItemDto> getMyTracking(User currentUser);
 
-    List<StatusHistoryResponseDto> getStatusHistory(UUID changeRequestId);
+    ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser);
+    ImpactAnalysisResponseDto getImpactAnalysis(UUID changeRequestId, User currentUser);
+
+    // Change Manager ลงนามทบทวนผลการวิเคราะห์ผลกระทบ (หน้า 2 ส่วน ข.)
+    ImpactAnalysisResponseDto reviewImpactAnalysis(UUID changeRequestId, ReviewImpactAnalysisDto dto, User currentUser);
+
+    List<StatusHistoryResponseDto> getStatusHistory(UUID changeRequestId, User currentUser);
 
     // ช่วงเฝ้าระวัง (MONITORING): บันทึกผลการเฝ้าระวัง / พบปัญหาแล้วส่งกลับดำเนินการใหม่
     ChangeRequestResponseDto logMonitoring(UUID id, MonitoringLogDto dto, User currentUser);
@@ -42,13 +48,32 @@ public interface ChangeRequestService {
     // ใช้ตรวจสิทธิ์การมองเห็นคำร้อง (เจ้าของ/ผู้รับผิดชอบ/เจ้าของระบบ/CAB/Change Manager/Admin)
     boolean canView(UUID changeRequestId, User user);
 
+    // ----- หน้า "รายงานย้อนหลัง / ออดิท" (read-only, ภาพรวมทั้งองค์กร; เฉพาะ 5 บทบาท ไม่รวม Requester) -----
+    org.springframework.data.domain.Page<AuditItemDto> getAuditList(AuditFilterDto filter,
+            org.springframework.data.domain.Pageable pageable, User currentUser);
+
+    List<AuditGroupDto> getAuditGroups(AuditFilterDto filter, String groupBy, User currentUser);
+
+    AuditSummaryDto getAuditSummary(AuditFilterDto filter, User currentUser);
+
+    AuditPreviewDto getAuditPreview(UUID id, User currentUser);
+
+    // รายการทั้งหมดตามตัวกรอง (ไม่แบ่งหน้า) — สำหรับ export รายงาน
+    List<AuditItemDto> getAllAuditItems(AuditFilterDto filter, User currentUser);
+
+    // รายละเอียดแบบเต็ม (สำหรับ Excel) — ข้อมูลผลวิเคราะห์/ผู้ลงนาม/วันที่แต่ละขั้น
+    List<AuditExportRow> getAuditExportRows(AuditFilterDto filter, User currentUser);
+
+    // เข้าถึงเอกสาร/รายงานย้อนหลังของ CR ใดก็ได้: 5 บทบาท (ไม่รวม Requester)
+    boolean canAccessAudit(User user);
+
     ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
 
     ApprovalResponseDto decide(UUID id, ApprovalDecisionDto dto, User currentUser);
-    List<ApprovalResponseDto> getApprovalHistory(UUID id);
+    List<ApprovalResponseDto> getApprovalHistory(UUID id, User currentUser);
 
     ExecutionResultResponseDto submitExecutionResult(UUID id, ExecutionResultDto dto, User currentUser);
-    List<ExecutionResultResponseDto> getExecutionHistory(UUID id);
+    List<ExecutionResultResponseDto> getExecutionHistory(UUID id, User currentUser);
 
     ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
     ChangeRequestResponseDto cancel(UUID id, User currentUser);

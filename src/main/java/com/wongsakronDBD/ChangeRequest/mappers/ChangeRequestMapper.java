@@ -1,5 +1,6 @@
 package com.wongsakronDBD.ChangeRequest.mappers;
 
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AssigneeInfoDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCreateDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
@@ -15,12 +16,27 @@ public class ChangeRequestMapper {
         ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
         dto.setChangeId(entity.getChangeId());
         dto.setChangeCode(entity.getChangeCode());
+        dto.setIncidentId(entity.getIncidentId());
         dto.setChangeDetails(entity.getChangeDetails());
+        dto.setChangeReason(entity.getChangeReason());
         dto.setUrgency(entity.getUrgencyLevel());
         dto.setImpactLevel(entity.getImpactLevel());
         dto.setChangeType(entity.getChangeType());
+        dto.setChangeCategory(entity.getChangeCategory());
         dto.setStatus(entity.getStatus());
         dto.setRequiresCabApproval(entity.getRequiresCabApproval());
+
+        // ผู้ร้องขอบุคคลภายนอก (ฟอร์มหน้า 1 ส่วน ก.)
+        dto.setExternalRequester(entity.getExternalRequester());
+        dto.setExternalRequesterName(entity.getExternalRequesterName());
+        dto.setExternalRequesterPosition(entity.getExternalRequesterPosition());
+        dto.setExternalRequesterPhone(entity.getExternalRequesterPhone());
+        dto.setExternalRequesterEmail(entity.getExternalRequesterEmail());
+        dto.setExternalRequesterDepartment(entity.getExternalRequesterDepartment());
+        if (entity.getSponsorSystemAdmin() != null) {
+            dto.setSponsorSystemAdminName(entity.getSponsorSystemAdmin().getFullName());
+        }
+        dto.setSponsorSignedAt(entity.getSponsorSignedAt());
 
         if (entity.getRequester() != null) {
             dto.setRequesterName(entity.getRequester().getFullName());
@@ -35,9 +51,20 @@ public class ChangeRequestMapper {
                     .toList();
             dto.setAssignees(assignees);
             dto.setAssigneeName(assignees.isEmpty() ? null : String.join(", ", assignees));
+
+            List<AssigneeInfoDto> details = entity.getChangeRequestAssignees().stream()
+                    .filter(link -> link.getUser() != null)
+                    .map(link -> new AssigneeInfoDto(
+                            link.getAssigneeId(),
+                            link.getUser().getId(),
+                            link.getUser().getFullName(),
+                            link.getDuty()))
+                    .toList();
+            dto.setAssigneeDetails(details);
         }
         if (entity.getAcknowledgedBy() != null) {
             dto.setAcknowledgedByName(entity.getAcknowledgedBy().getFullName());
+            dto.setAcknowledgedByPosition(entity.getAcknowledgedBy().getPosition());
             dto.setAcknowledgedAt(entity.getAcknowledgedAt());
         }
 
@@ -52,7 +79,16 @@ public class ChangeRequestMapper {
         ChangeRequest entity = new ChangeRequest();
         entity.setRequester(requester);
         entity.setChangeDetails(dto.getChangeDetails());
+        entity.setChangeReason(dto.getChangeReason());
+        entity.setIncidentId(dto.getIncidentId());
         entity.setUrgencyLevel(dto.getUrgency());
+        entity.setChangeCategory(dto.getChangeCategory());
+        entity.setExternalRequester(Boolean.TRUE.equals(dto.getExternalRequester()));
+        entity.setExternalRequesterName(dto.getExternalRequesterName());
+        entity.setExternalRequesterPosition(dto.getExternalRequesterPosition());
+        entity.setExternalRequesterPhone(dto.getExternalRequesterPhone());
+        entity.setExternalRequesterEmail(dto.getExternalRequesterEmail());
+        entity.setExternalRequesterDepartment(dto.getExternalRequesterDepartment());
 
         return entity;
     }

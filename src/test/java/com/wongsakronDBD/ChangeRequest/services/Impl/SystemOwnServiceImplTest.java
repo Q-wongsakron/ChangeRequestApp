@@ -78,7 +78,6 @@ class SystemOwnServiceImplTest {
     void create_throwsWhenServiceOwnerLacksRole() {
         UUID soId = UUID.randomUUID();
         UUID voId = UUID.randomUUID();
-        when(userRepository.findById(soId)).thenReturn(Optional.of(user(soId, "System Owner", Role.SYSTEM_OWNER)));
         when(userRepository.findById(voId)).thenReturn(Optional.of(user(voId, "ไม่ใช่ Service Owner", Role.REQUESTER)));
 
         assertThatThrownBy(() -> systemOwnService.create(dto(soId, voId)))

@@ -54,13 +54,15 @@ public class AttachmentController {
     }
 
     @GetMapping("/by-change-request/{id}")
-    public ResponseEntity<List<AttachmentResponseDto>> getByChangeRequest(@PathVariable UUID id) {
-        return ResponseEntity.ok(attachmentService.getByChangeRequestId(id));
+    public ResponseEntity<List<AttachmentResponseDto>> getByChangeRequest(@PathVariable UUID id,
+                                                                          @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(attachmentService.getByChangeRequestId(id, currentUser(userDetails)));
     }
 
     @GetMapping("/by-rollback-request/{id}")
-    public ResponseEntity<List<AttachmentResponseDto>> getByRollbackRequest(@PathVariable UUID id) {
-        return ResponseEntity.ok(attachmentService.getByRollbackRequest(id));
+    public ResponseEntity<List<AttachmentResponseDto>> getByRollbackRequest(@PathVariable UUID id,
+                                                                            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(attachmentService.getByRollbackRequest(id, currentUser(userDetails)));
     }
 
     @GetMapping("/{id}/download")

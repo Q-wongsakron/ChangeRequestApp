@@ -90,10 +90,13 @@ public class MonitoringAutoCloseScheduler {
     }
 
     private LocalDateTime lastMonitoringEnteredAt(ChangeRequest cr) {
+        // ใช้ "จุดที่เข้า MONITORING ครั้งแรก" เท่านั้น (oldStatus != MONITORING)
+        // เพราะการบันทึกผลเฝ้าระวังจะเพิ่ม history newStatus=MONITORING ซ้ำซึ่งไม่ควรใช้รีเซ็ตวันเริ่ม
         return statusHistoryRepository.findByChangeRequestOrderByChangedAtAsc(cr).stream()
-                .filter(h -> h.getNewStatus() == ChangeStatus.MONITORING)
-                .reduce((first, second) -> second)
+                .filter(h -> h.getNewStatus() == ChangeStatus.MONITORING
+                        && h.getOldStatus() != ChangeStatus.MONITORING)
                 .map(StatusHistory::getChangedAt)
+                .findFirst()
                 .orElse(null);
     }
 

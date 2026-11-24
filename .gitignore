@@ -4,11 +4,21 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .env
+.env.local
+.env.*.local
+
+### Project data / generated artifacts ###
+uploads/
+*.dump
+backup*.sql
+*.backup
+pgdata/
 
 ### etc ###
 .idea/
 .DS_Store
-pgdata/
+Thumbs.db
+Desktop.ini
 *.log
 
 ### STS ###

@@ -3,19 +3,25 @@
 <head th:replace="~{fragments/layout :: head('สร้างคำขอ')}"></head>
 <body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
 <header th:replace="~{fragments/layout :: topnav('create')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('create')}"></nav>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">สร้างคำขอ</span>
+    </nav>
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-start gap-4">
             <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             </span>
             <div>
-                <h1 class="text-2xl font-extrabold text-slate-800">สร้างคำร้องเปลี่ยนเปลี่ยนแปลง</h1>
+                <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">สร้างคำร้องเปลี่ยนเปลี่ยนแปลง</h1>
                 <p class="mt-0.5 text-sm text-slate-400">กรอกข้อมูลทีละขั้นตอน บันทึกเป็นร่างได้แม้ข้อมูลยังไม่ครบ</p>
             </div>
         </div>
-        <button id="save-draft-top" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 px-5 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+        <button id="save-draft-top" type="button" class="dcr-press inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 px-5 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
             บันทึกร่าง
         </button>
@@ -24,7 +30,7 @@
     <div class="grid gap-6 lg:grid-cols-12">
         <!-- Vertical step wizard -->
         <aside class="lg:col-span-4">
-            <div class="rounded-2xl bg-white p-6 shadow-card lg:sticky lg:top-24">
+            <div class="dcr-card bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:sticky lg:top-24">
                 <p class="mb-4 text-xs font-bold uppercase tracking-wide text-slate-400">ขั้นตอนการสร้างคำขอ</p>
                 <ol id="stepper" class="relative space-y-7"></ol>
 
@@ -36,7 +42,7 @@
 
         <!-- Content card -->
         <section class="lg:col-span-8">
-            <div class="rounded-2xl bg-white p-6 shadow-card sm:p-8">
+            <div class="dcr-card bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 sm:p-8">
 
                 <!-- Step 1 -->
                 <div data-panel="1" class="panel">
@@ -50,10 +56,19 @@
                         </div>
                     </div>
 
-                    <label for="changeDetails" class="mb-1.5 block text-sm font-semibold text-slate-700">รายละเอียดการเปลี่ยนแปลง <span class="text-rose-500">*</span></label>
-                    <textarea id="changeDetails" rows="6" maxlength="5000" placeholder="อธิบายเหตุผล ความจำเป็น และสิ่งที่ต้องการเปลี่ยนแปลง…"
-                              class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"></textarea>
+                    <label for="incidentId" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">เลขอ้างอิงเหตุการณ์ (Incident ID)</label>
+                    <input id="incidentId" type="text" maxlength="50" placeholder="เช่น INC-2569-0042 (ถ้ามี)"
+                           class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100"/>
+
+                    <label for="changeDetails" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">รายละเอียดการเปลี่ยนแปลง <span class="text-rose-500">*</span></label>
+                    <textarea id="changeDetails" rows="6" maxlength="5000" placeholder="อธิบายสิ่งที่ต้องการเปลี่ยนแปลง…"
+                              class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100"></textarea>
                     <p class="mt-1 text-right text-xs text-slate-400"><span id="details-count">0</span>/5000</p>
+
+                    <label for="changeReason" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">เหตุผลการเปลี่ยนแปลง <span class="text-rose-500">*</span></label>
+                    <textarea id="changeReason" rows="3" maxlength="5000" placeholder="ระบุเหตุผล/ความจำเป็นในการเปลี่ยนแปลง…"
+                              class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100"></textarea>
+                    <p class="mt-1 text-right text-xs text-slate-400"><span id="reason-count">0</span>/5000</p>
 
                     <p class="mb-2 mt-4 text-sm font-semibold text-slate-700">ระดับความเร่งด่วน <span class="text-rose-500">*</span></p>
                     <div class="grid grid-cols-2 gap-3">
@@ -79,13 +94,24 @@
                     </div>
 
                     <label for="systemId" class="mb-1.5 block text-sm font-semibold text-slate-700">ระบบที่เกี่ยวข้อง <span class="text-rose-500">*</span></label>
-                    <select id="systemId" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100">
+                    <select id="systemId" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100">
                         <option value="">กำลังโหลดรายการระบบ…</option>
                     </select>
 
+                    <p class="mb-2 mt-5 text-sm font-semibold text-slate-700">ประเภทการเปลี่ยนแปลง (Hardware / Application) <span class="text-rose-500">*</span></p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cat-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="HARDWARE">
+                            <input type="radio" name="changeCategory" value="HARDWARE" class="sr-only"/>Hardware
+                        </label>
+                        <label class="cat-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="APPLICATION">
+                            <input type="radio" name="changeCategory" value="APPLICATION" class="sr-only"/>Application
+                        </label>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-400">ใช้กำหนดเส้นทางไปยัง System Owner สาย Hardware หรือ Application</p>
+
                     <label for="expectedDate" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">วันที่คาดว่าจะดำเนินการเสร็จ (ถ้ามี)</label>
                     <input id="expectedDate" type="date"
-                           class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"/>
+                           class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100"/>
 
                     <p class="mb-2 mt-6 text-sm font-semibold text-slate-700">ไฟล์แนบ</p>
                     <div id="dropzone" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/40 px-6 py-10 text-center transition hover:bg-brand-50">
@@ -131,23 +157,23 @@
                     </div>
 
                     <div class="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                        <a id="success-view" href="#" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">ดูรายละเอียดคำขอ</a>
+                        <a id="success-view" href="#" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">ดูรายละเอียดคำขอ</a>
                         <a href="/requests" class="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 px-6 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">ไปที่คำขอของฉัน</a>
                     </div>
                 </div>
 
                 <!-- Footer -->
-                <div id="wizard-footer" class="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6">
-                    <button id="btn-back" type="button" class="hidden items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700">
+                <div id="wizard-footer" class="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6 dark:border-slate-800">
+                    <button id="btn-back" type="button" class="hidden items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>ย้อนกลับ
                     </button>
                     <div class="ml-auto flex items-center gap-3">
-                        <button id="btn-draft" type="button" class="hidden rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">บันทึกร่าง</button>
-                        <button id="btn-next" type="button" class="inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70">
+                        <button id="btn-draft" type="button" class="dcr-press hidden rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">บันทึกร่าง</button>
+                        <button id="btn-next" type="button" class="dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover disabled:cursor-not-allowed disabled:opacity-70">
                             ถัดไป
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                         </button>
-                        <button id="btn-submit" type="button" class="hidden items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-70">
+                        <button id="btn-submit" type="button" class="dcr-press hidden items-center gap-2 rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover disabled:cursor-not-allowed disabled:opacity-70">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
                             ยืนยันส่งคำขอ
                         </button>
@@ -169,15 +195,22 @@
             { n: 4, title: "ส่งสำเร็จ", sub: "changeCode" }
         ];
 
-        const state = { step: 1, changeId: null, changeCode: null, details: "", urgency: "", systemId: "", systemName: "", attachments: [], maxStep: 1 };
+        const state = { step: 1, changeId: null, changeCode: null, details: "", reason: "", incidentId: "", urgency: "", changeCategory: "", systemId: "", systemName: "", attachments: [], maxStep: 1 };
 
         const el = function (id) { return document.getElementById(id); };
         const detailsEl = el("changeDetails");
+        const reasonEl = el("changeReason");
+        const incidentEl = el("incidentId");
+        incidentEl.addEventListener("input", function () { state.incidentId = incidentEl.value; });
 
         /* textarea counter */
         detailsEl.addEventListener("input", function () {
             el("details-count").textContent = detailsEl.value.length;
             state.details = detailsEl.value;
+        });
+        reasonEl.addEventListener("input", function () {
+            el("reason-count").textContent = reasonEl.value.length;
+            state.reason = reasonEl.value;
         });
 
         /* urgency segmented */
@@ -194,8 +227,21 @@
             });
         });
 
-        /* systems */
-        DCR.api("/systems").then(function (systems) {
+        /* change category (Hardware/Application) */
+        document.querySelectorAll(".cat-opt").forEach(function (opt) {
+            opt.addEventListener("click", function () {
+                state.changeCategory = opt.getAttribute("data-value");
+                document.querySelectorAll(".cat-opt").forEach(function (o) {
+                    const on = o === opt;
+                    o.classList.toggle("border-brand-500", on);
+                    o.classList.toggle("bg-brand-50", on);
+                    o.classList.toggle("text-brand-700", on);
+                    o.classList.toggle("border-slate-200", !on);
+                });
+            });
+        });
+
+        /* systems */        DCR.api("/systems").then(function (systems) {
             const sel = el("systemId");
             sel.innerHTML = '<option value="">— เลือกระบบที่เกี่ยวข้อง —</option>' + (systems || []).map(function (s) {
                 return '<option value="' + s.systemId + '">' + DCR.escapeHtml(s.name) + '</option>';
@@ -288,9 +334,12 @@
 
         function buildReview() {
             state.details = detailsEl.value;
+            state.reason = reasonEl.value;
             const rows = [
                 ["รายละเอียดการเปลี่ยนแปลง", state.details || "—"],
+                ["เหตุผลการเปลี่ยนแปลง", state.reason || "—"],
                 ["ความเร่งด่วน", DCR.URGENCY_LABELS[state.urgency] || "—"],
+                ["ประเภทการเปลี่ยนแปลง", state.changeCategory === "HARDWARE" ? "Hardware" : (state.changeCategory === "APPLICATION" ? "Application" : "—")],
                 ["ระบบที่เกี่ยวข้อง", state.systemName || "—"],
                 ["วันที่คาดว่าจะเสร็จ", state.expectedDate ? DCR.fmtDate(state.expectedDate) : "—"],
                 ["ไฟล์แนบ", state.attachments.length ? state.attachments.map(function (a) { return a.fileName; }).join(", ") : "ไม่มี"]
@@ -303,8 +352,9 @@
 
         async function ensureDraft() {
             state.details = detailsEl.value;
+            state.reason = reasonEl.value;
             state.expectedDate = el("expectedDate").value || null;
-            const body = { changeDetails: state.details || null, urgency: state.urgency || null, expectedCompletionDate: state.expectedDate };
+            const body = { changeDetails: state.details || null, changeReason: state.reason || null, incidentId: incidentEl.value || null, urgency: state.urgency || null, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate };
             if (!state.changeId) {
                 const dto = await DCR.api("/change-requests", { method: "POST", body: body });
                 state.changeId = dto.changeId;
@@ -333,7 +383,7 @@
                     state.systemId = el("systemId").value;
                     if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
                     state.expectedDate = el("expectedDate").value || null;
-                    await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: { systemId: state.systemId, expectedCompletionDate: state.expectedDate } });
+                    await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: { systemId: state.systemId, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate } });
                 }
                 state.step++;
                 showPanel();
@@ -342,10 +392,13 @@
 
         el("btn-submit").addEventListener("click", async function () {
             state.details = detailsEl.value.trim();
+            state.reason = reasonEl.value.trim();
             state.urgency = state.urgency || (document.querySelector('input[name=urgency]:checked') || {}).value;
             state.systemId = el("systemId").value;
             if (!state.details) { DCR.toast("กรุณาระบุรายละเอียดการเปลี่ยนแปลง", "error"); return; }
+            if (!state.reason) { DCR.toast("กรุณาระบุเหตุผลการเปลี่ยนแปลง", "error"); return; }
             if (!state.urgency) { DCR.toast("กรุณาเลือกระดับความเร่งด่วน", "error"); return; }
+            if (!state.changeCategory) { DCR.toast("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)", "error"); return; }
             if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
 
             const btn = el("btn-submit");
@@ -353,7 +406,7 @@
             try {
                 const saved = await DCR.api("/change-requests/" + state.changeId + "/submit", {
                     method: "POST",
-                    body: { changeDetails: state.details, urgency: state.urgency, systemId: state.systemId }
+                    body: { changeDetails: state.details, changeReason: state.reason, incidentId: incidentEl.value || null, urgency: state.urgency, changeCategory: state.changeCategory, systemId: state.systemId }
                 });
                 el("success-code").textContent = saved.changeCode || "—";
                 el("success-status").innerHTML = DCR.statusPill(saved.status);

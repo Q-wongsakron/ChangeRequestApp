@@ -13,7 +13,9 @@ import com.wongsakronDBD.ChangeRequest.repositories.AttachmentRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.RollbackRequestRepository;
 import com.wongsakronDBD.ChangeRequest.services.AttachmentService;
+import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,29 +35,34 @@ import java.util.UUID;
 @Transactional
 public class AttachmentServiceImpl implements AttachmentService {
 
-    // รองรับเฉพาะ PDF และรูปภาพ
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "application/pdf",
-            "image/png", "image/jpeg", "image/jpg", "image/pjpeg", "image/webp", "image/gif");
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "pdf", "png", "jpg", "jpeg", "webp", "gif");
-
     private final AttachmentRepository attachmentRepository;
     private final ChangeRequestRepository changeRequestRepository;
     private final RollbackRequestRepository rollbackRequestRepository;
+    private final ChangeRequestService changeRequestService;
     private final AttachmentMapper mapper;
     private final String uploadDir;
+    private final Set<String> allowedExtensions;
+    private final long maxSizeBytes;
 
     public AttachmentServiceImpl(AttachmentRepository attachmentRepository,
                                  ChangeRequestRepository changeRequestRepository,
                                  RollbackRequestRepository rollbackRequestRepository,
+                                 ChangeRequestService changeRequestService,
                                  AttachmentMapper mapper,
-                                 @Value("${app.upload-dir:uploads/}") String uploadDir) {
+                                 @Value("${app.upload-dir:uploads/}") String uploadDir,
+                                 @Value("${app.upload.allowed-extensions:pdf,docx,xlsx,png,jpg,jpeg}") String allowedExtensions,
+                                 @Value("${app.upload.max-size-bytes:26214400}") long maxSizeBytes) {
         this.attachmentRepository = attachmentRepository;
         this.changeRequestRepository = changeRequestRepository;
         this.rollbackRequestRepository = rollbackRequestRepository;
+        this.changeRequestService = changeRequestService;
         this.mapper = mapper;
         this.uploadDir = uploadDir;
+        this.maxSizeBytes = maxSizeBytes;
+        this.allowedExtensions = java.util.Arrays.stream(allowedExtensions.split(","))
+                .map(s -> s.trim().toLowerCase(Locale.ROOT))
+                .filter(s -> !s.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     @Override
@@ -64,26 +71,29 @@ public class AttachmentServiceImpl implements AttachmentService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("กรุณาแนบไฟล์");
         }
-        validateFileType(file);
+        String ext = validateFile(file);
 
         Attachments attachment = new Attachments();
         attachment.setOwnerType(ownerType);
         attachment.setCategory(category != null ? category : AttachmentCategory.GENERAL);
 
-        // recheck
+        // recheck + ตรวจสิทธิ์การเข้าถึงคำร้องต้นทาง (กัน IDOR: อัปโหลดข้ามคำร้องของผู้อื่น)
         if (ownerType == AttachmentType.CHANGE_REQUEST) {
             ChangeRequest cr = changeRequestRepository.findById(ownerId).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+            requireCanView(cr, currentUser);
             attachment.setChangeRequest(cr);
             attachment.setRollbackRequest(null);
         } else {
             RollbackRequest rb = rollbackRequestRepository.findById(ownerId)
                     .orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง Rollback นี้"));
+            requireCanView(rb.getChangeRequest(), currentUser);
             attachment.setRollbackRequest(rb);
             attachment.setChangeRequest(null);
         }
 
         Files.createDirectories(Paths.get(uploadDir));
-        String storedName = UUID.randomUUID() + "_" + file.getOriginalFilename();
+        // ตั้งชื่อไฟล์ที่เก็บเป็น UUID ล้วน (กัน path traversal / ชื่อไฟล์ซ้ำ) แล้วเก็บชื่อเดิมไว้แสดงผล
+        String storedName = UUID.randomUUID().toString() + (ext.isEmpty() ? "" : "." + ext);
         Path path = Paths.get(uploadDir, storedName);
         Files.copy(file.getInputStream(), path, StandardCopyOption.REPLACE_EXISTING);
 
@@ -95,33 +105,45 @@ public class AttachmentServiceImpl implements AttachmentService {
         return mapper.toDto(saved);
     }
 
-    private void validateFileType(MultipartFile file) {
-        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT).trim();
+    /** ตรวจชนิด/ขนาดไฟล์ แล้วคืนนามสกุล (ตัวพิมพ์เล็ก) */
+    private String validateFile(MultipartFile file) {
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
 
-        boolean ok = ALLOWED_CONTENT_TYPES.contains(contentType) || ALLOWED_EXTENSIONS.contains(ext);
-        if (!ok) {
-            throw new IllegalArgumentException("รองรับเฉพาะไฟล์ PDF และรูปภาพ (PNG, JPG, WEBP, GIF) เท่านั้น");
+        if (ext.isEmpty() || !allowedExtensions.contains(ext)) {
+            throw new IllegalArgumentException("รองรับเฉพาะไฟล์: " + String.join(", ", allowedExtensions));
         }
+        if (file.getSize() > maxSizeBytes) {
+            throw new IllegalArgumentException("ไฟล์ใหญ่เกินกำหนด (สูงสุด " + (maxSizeBytes / (1024 * 1024)) + " MB)");
+        }
+        return ext;
     }
 
     @Override
-    public List<AttachmentResponseDto> getByChangeRequestId(UUID changeRequestId) {
+    public List<AttachmentResponseDto> getByChangeRequestId(UUID changeRequestId, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(changeRequestId)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+        requireCanView(cr, currentUser);
         return attachmentRepository.findByChangeRequestChangeId(changeRequestId).stream()
                 .map(mapper::toDto)
                 .toList();
     }
 
     @Override
-    public List<AttachmentResponseDto> getByRollbackRequest(UUID rollbackId) {
+    public List<AttachmentResponseDto> getByRollbackRequest(UUID rollbackId, User currentUser) {
         RollbackRequest rb = rollbackRequestRepository.findById(rollbackId)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง Rollback นี้"));
+        requireCanView(rb.getChangeRequest(), currentUser);
         return attachmentRepository.findByRollbackRequestRollbackId(rollbackId).stream()
                 .map(mapper::toDto)
                 .toList();
+    }
+
+    /** ตรวจสิทธิ์เข้าถึงคำร้องต้นทาง (ต้องมี CR และผู้ใช้ต้องดูได้) */
+    private void requireCanView(ChangeRequest cr, User currentUser) {
+        if (cr == null || currentUser == null || !changeRequestService.canView(cr.getChangeId(), currentUser)) {
+            throw new AccessDeniedException("คุณไม่มีสิทธิ์เข้าถึงไฟล์แนบของคำร้องนี้");
+        }
     }
 
     @Override

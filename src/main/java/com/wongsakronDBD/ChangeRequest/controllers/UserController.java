@@ -53,6 +53,21 @@ public class UserController {
         return ResponseEntity.ok(userMapper.toDto(current(userDetails.getUsername())));
     }
 
+    /** แก้ไขข้อมูลส่วนตัวของตัวเอง (ไม่แก้ role/รหัสผ่าน) */
+    @PutMapping("/me")
+    public ResponseEntity<UserResponseDto> updateMe(@RequestBody UserUpdateDto dto,
+                                                    @AuthenticationPrincipal UserDetails userDetails) {
+        User user = current(userDetails.getUsername());
+        if (dto.getFullName() != null && !dto.getFullName().isBlank()) user.setFullName(dto.getFullName().trim());
+        if (dto.getEmail() != null && !dto.getEmail().isBlank()) user.setEmail(dto.getEmail().trim());
+        if (dto.getPosition() != null) user.setPosition(dto.getPosition().trim());
+        if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment().trim());
+        if (dto.getPhone() != null) user.setPhone(dto.getPhone().trim());
+        if (dto.getLineUserId() != null) user.setLineUserId(dto.getLineUserId().isBlank() ? null : dto.getLineUserId().trim());
+        userRepository.save(user);
+        return ResponseEntity.ok(userMapper.toDto(user));
+    }
+
     /**
      * รายชื่อผู้ใช้ — จำกัดเฉพาะบทบาทที่ต้องใช้เลือกผู้รับผิดชอบ/เจ้าของระบบ
      * และปิดบัง LINE User ID หากผู้เรียกไม่ใช่ ADMIN

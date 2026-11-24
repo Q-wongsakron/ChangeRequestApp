@@ -61,14 +61,16 @@ public class SecurityConfig {
                         .requestMatchers("/auth/**", "/health").permitAll()
                         // Public page shells + static assets (data is still fetched from secured REST APIs)
                         .requestMatchers(
-                                "/", "/login", "/dashboard", "/requests", "/requests/**", "/tasks",
-                                "/admin",
+                                "/", "/login", "/dashboard", "/requests", "/requests/**", "/tasks", "/tracking",
+                                "/audit", "/admin", "/profile", "/design/**",
                                 "/css/**", "/js/**", "/images/**", "/favicon.ico", "/webjars/**"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/change-requests/**").hasAnyRole(
                                 "REQUESTER", "SYSTEM_OWNER", "CHANGE_MANAGER",
-                                "SERVICE_OWNER", "CAB", "ASSIGNEE")
+                                "SERVICE_OWNER", "CAB", "ASSIGNEE", "ADMIN")
+                        // REST กลุ่ม /api (เช่น export PDF) — ต้องล็อกอิน (ตรวจสิทธิ์รายคำร้องด้วย canView อีกชั้น)
+                        .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

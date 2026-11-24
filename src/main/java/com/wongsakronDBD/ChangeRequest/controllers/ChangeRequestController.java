@@ -4,6 +4,7 @@ import com.wongsakronDBD.ChangeRequest.domain.dtos.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
+import com.wongsakronDBD.ChangeRequest.services.ChangeMeetingService;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import jakarta.validation.Valid;
 import lombok.Getter;
@@ -24,11 +25,14 @@ public class ChangeRequestController {
     private final ChangeRequestService changeRequestService;
     // ควรแยกไหม
     private final UserRepository userRepository;
+    private final ChangeMeetingService changeMeetingService;
 
 
-    public ChangeRequestController(ChangeRequestService changeRequestService, UserRepository userRepository) {
+    public ChangeRequestController(ChangeRequestService changeRequestService, UserRepository userRepository,
+                                   ChangeMeetingService changeMeetingService) {
         this.changeRequestService = changeRequestService;
         this.userRepository = userRepository;
+        this.changeMeetingService = changeMeetingService;
 
     }
 
@@ -71,6 +75,15 @@ public class ChangeRequestController {
     ){
         User currentUser = getCurrentUser(userDetails);
         return ResponseEntity.ok(changeRequestService.getMyTasks(currentUser));
+    }
+
+    // หน้า "ติดตามการดำเนินงาน" (read-only) — คำร้องที่เคยดำเนินการ/อนุมัติ/ลงนาม หรือเคยถูกมอบหมาย
+    @GetMapping("/tracking")
+    public ResponseEntity<List<TrackingItemDto>> myTracking(
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.getMyTracking(currentUser));
     }
 
     @PutMapping("/{id}")
@@ -123,26 +136,62 @@ public class ChangeRequestController {
 
     @GetMapping("/{id}/system-analysis")
     public ResponseEntity<ImpactAnalysisResponseDto> getImpactAnalysis(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
     ){
-        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
+        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id, getCurrentUser(userDetails)));
+    }
+
+    // Change Manager ลงนามทบทวนผลการวิเคราะห์ผลกระทบ (หน้า 2 ส่วน ข.)
+    @PostMapping("/{id}/review")
+    @PreAuthorize("hasAnyRole('CHANGE_MANAGER','ADMIN')")
+    public ResponseEntity<ImpactAnalysisResponseDto> reviewImpactAnalysis(
+            @PathVariable UUID id,
+            @RequestBody ReviewImpactAnalysisDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.reviewImpactAnalysis(id, dto, currentUser));
+    }
+
+    // การจัดประชุมสรุปผล (หน้า 3 "ถ้ามี") — สร้าง/แก้ไข (1:1)
+    @PostMapping("/{id}/meeting")
+    public ResponseEntity<ChangeMeetingResponseDto> upsertMeeting(
+            @PathVariable UUID id,
+            @RequestBody ChangeMeetingDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeMeetingService.upsert(id, dto, currentUser));
+    }
+
+    @GetMapping("/{id}/meeting")
+    public ResponseEntity<ChangeMeetingResponseDto> getMeeting(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeMeetingService.get(id, currentUser));
     }
 
     // Alias used by the web UI sections
     @GetMapping("/{id}/impact-analysis")
     public ResponseEntity<ImpactAnalysisResponseDto> getImpactAnalysisAlias(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
     ){
-        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id));
+        return ResponseEntity.ok(changeRequestService.getImpactAnalysis(id, getCurrentUser(userDetails)));
     }
 
     @GetMapping("/{id}/status-history")
-    public ResponseEntity<List<StatusHistoryResponseDto>> getStatusHistory(@PathVariable UUID id) {
-        return ResponseEntity.ok(changeRequestService.getStatusHistory(id));
+    public ResponseEntity<List<StatusHistoryResponseDto>> getStatusHistory(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(changeRequestService.getStatusHistory(id, getCurrentUser(userDetails)));
     }
 
     @PostMapping("/{id}/assign")
-    @PreAuthorize("hasAnyRole('SERVICE_OWNER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<ChangeRequestResponseDto> assign(
             @PathVariable UUID id,
             @Valid @RequestBody AssignAssigneeDto dto,
@@ -164,12 +213,14 @@ public class ChangeRequestController {
     }
 
     @GetMapping("/{id}/approvals")
-    public ResponseEntity<List<ApprovalResponseDto>> getApprovalHistory(@PathVariable UUID id){
-        return ResponseEntity.ok(changeRequestService.getApprovalHistory(id));
+    public ResponseEntity<List<ApprovalResponseDto>> getApprovalHistory(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails){
+        return ResponseEntity.ok(changeRequestService.getApprovalHistory(id, getCurrentUser(userDetails)));
     }
 
     @PostMapping("/{id}/execution-result")
-    @PreAuthorize("hasRole('ASSIGNEE')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE', 'CHANGE_MANAGER')")
     public ResponseEntity<ExecutionResultResponseDto> submitExecutionResult(
             @PathVariable UUID id,
             @Valid @RequestBody ExecutionResultDto dto,
@@ -181,21 +232,23 @@ public class ChangeRequestController {
 
     @GetMapping("/{id}/execution-result")
     public ResponseEntity<List<ExecutionResultResponseDto>> getExecutionHistory(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
     ){
-        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
+        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id, getCurrentUser(userDetails)));
     }
 
     // Alias used by the web UI sections
     @GetMapping("/{id}/execution-results")
     public ResponseEntity<List<ExecutionResultResponseDto>> getExecutionHistoryAlias(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails
     ){
-        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id));
+        return ResponseEntity.ok(changeRequestService.getExecutionHistory(id, getCurrentUser(userDetails)));
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize("hasRole('SYSTEM_OWNER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE','ADMIN')")
     public ResponseEntity<ChangeRequestResponseDto> close(
             @PathVariable UUID id,
             @Valid @RequestBody ChangeRequestCloseDto dto,
@@ -206,7 +259,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/monitoring-log")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','ASSIGNEE')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','ASSIGNEE','CHANGE_MANAGER')")
     public ResponseEntity<ChangeRequestResponseDto> logMonitoring(
             @PathVariable UUID id,
             @RequestBody MonitoringLogDto dto,
@@ -217,7 +270,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/monitoring-issue")
-    @PreAuthorize("hasRole('SYSTEM_OWNER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
     public ResponseEntity<ChangeRequestResponseDto> reportMonitoringIssue(
             @PathVariable UUID id,
             @RequestBody MonitoringLogDto dto,
@@ -255,7 +308,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/retry")
-    @PreAuthorize("hasAnyRole('ASSIGNEE', 'SYSTEM_OWNER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE', 'SYSTEM_OWNER', 'CHANGE_MANAGER')")
     public ResponseEntity<ChangeRequestResponseDto> retry(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails userDetails) {

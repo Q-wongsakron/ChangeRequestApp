@@ -3,33 +3,35 @@
 <head th:replace="~{fragments/layout :: head('คำขอของฉัน')}"></head>
 <body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
 <header th:replace="~{fragments/layout :: topnav('requests')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('requests')}"></nav>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">คำขอของฉัน</span>
+    </nav>
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-start gap-4">
             <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
             </span>
             <div>
-                <h1 class="text-2xl font-extrabold text-slate-800">คำขอของฉัน</h1>
+                <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">คำขอของฉัน</h1>
                 <p class="mt-0.5 text-sm text-slate-400">รายการคำร้องเปลี่ยนแปลงที่คุณเป็นผู้ยื่นคำขอ</p>
             </div>
         </div>
-        <a href="/requests/new" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+        <a href="/requests/new" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             สร้างคำขอใหม่
         </a>
     </div>
 
-    <!-- Filter tabs -->
-    <div id="filter-tabs" class="mb-5 flex flex-wrap gap-2"></div>
+    <!-- Filter tabs (เลื่อนได้บนจอเล็ก) -->
+    <div class="no-scrollbar mb-5 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" id="filter-tabs" role="tablist" aria-label="กรองตามสถานะ"></div>
 
     <!-- Cards -->
-    <div id="request-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>
-        <div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>
-        <div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>
-    </div>
+    <div id="request-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
 
     <!-- Pager -->
     <div id="pager" class="mt-6"></div>
@@ -52,8 +54,10 @@
             const items = [["", "ทั้งหมด"]].concat(STATUS_ORDER.map(function (s) { return [s, DCR.statusLabel(s)]; }));
             document.getElementById("filter-tabs").innerHTML = items.map(function (it) {
                 const active = statusFilter === it[0];
-                return '<button data-filter="' + it[0] + '" class="rounded-full px-4 py-1.5 text-sm font-semibold transition ' +
-                    (active ? "bg-brand-gradient text-white shadow-soft" : "bg-white text-slate-600 shadow-card hover:text-brand-700") + '">' +
+                return '<button data-filter="' + it[0] + '" role="tab" aria-selected="' + active + '" class="dcr-press shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ' +
+                    (active
+                        ? "bg-brand-gradient text-white shadow-soft"
+                        : "bg-white text-slate-600 shadow-card hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800") + '">' +
                     DCR.escapeHtml(it[1]) + '</button>';
             }).join("");
             document.querySelectorAll("#filter-tabs [data-filter]").forEach(function (b) {
@@ -69,17 +73,15 @@
         function load() {
             const qs = "?page=" + page + "&size=" + SIZE + (statusFilter ? "&status=" + statusFilter : "");
             const host = document.getElementById("request-list");
-            host.innerHTML = '<div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>' +
-                '<div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>' +
-                '<div class="h-44 animate-pulse rounded-2xl bg-slate-200/60"></div>';
+            host.innerHTML = DCR.skeletonCards(3, "h-44 w-full");
             DCR.api("/change-requests" + qs).then(function (p) {
                 totalPages = p.totalPages || 0;
                 totalElements = p.totalElements || 0;
                 const list = p.content || [];
-                host.innerHTML = list.length ? list.map(card).join("") : emptyState("ไม่พบคำร้องในหมวดนี้");
+                host.innerHTML = list.length ? list.map(card).join("") : emptyState();
                 renderPager();
             }).catch(function (err) {
-                host.innerHTML = emptyState(err.message);
+                host.innerHTML = DCR.emptyState(err.message, { icon: "⚠️" });
                 document.getElementById("pager").innerHTML = "";
             });
         }
@@ -88,12 +90,12 @@
             const host = document.getElementById("pager");
             if (totalPages <= 1) { host.innerHTML = ""; return; }
             host.innerHTML =
-                '<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-card">' +
+                '<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
                 '<button id="prev-page" ' + (page <= 0 ? "disabled" : "") +
-                ' class="rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40">ก่อนหน้า</button>' +
-                '<span class="text-sm text-slate-500">หน้า ' + (page + 1) + ' / ' + totalPages + ' · ทั้งหมด ' + totalElements + ' รายการ</span>' +
+                ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ก่อนหน้า</button>' +
+                '<span class="text-sm text-slate-500 dark:text-slate-400">หน้า ' + (page + 1) + ' / ' + totalPages + ' · ทั้งหมด ' + totalElements + ' รายการ</span>' +
                 '<button id="next-page" ' + (page >= totalPages - 1 ? "disabled" : "") +
-                ' class="rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40">ถัดไป</button>' +
+                ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ถัดไป</button>' +
                 '</div>';
             const prev = document.getElementById("prev-page");
             const next = document.getElementById("next-page");
@@ -102,28 +104,31 @@
         }
 
         function card(r) {
-            return '<a href="/requests/' + r.changeId + '" class="group flex flex-col rounded-2xl bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-soft">' +
+            return '<a href="/requests/' + r.changeId + '" class="dcr-card dcr-card-hover group flex flex-col bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
                 '<div class="flex items-start justify-between gap-3">' +
                 '<div class="min-w-0">' +
-                '<p class="truncate text-base font-extrabold text-slate-800">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
+                '<p class="truncate text-base font-extrabold text-slate-800 transition group-hover:text-brand-700 dark:text-white">' + DCR.escapeHtml(r.changeCode || "ฉบับร่าง") + '</p>' +
                 '<p class="mt-0.5 text-xs text-slate-400">' + DCR.fmtDateTime(r.createdAt) + '</p>' +
                 '</div>' + DCR.statusPill(r.status) + '</div>' +
-                '<p class="mt-3 line-clamp-3 flex-1 text-sm text-slate-600">' + DCR.escapeHtml(r.changeDetails || "ยังไม่มีรายละเอียด") + '</p>' +
-                '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">' +
-                chip("ระบบ", r.systemName || "—") +
-                ' ' + DCR.urgencyPill(r.urgency) +
-                (r.changeType ? ' <span class="inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">' + DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[r.changeType] || r.changeType) + '</span>' : '') +
+                '<p class="mt-3 line-clamp-3 flex-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(r.changeDetails || "ยังไม่มีรายละเอียด") + '</p>' +
+                '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">' +
+                DCR.metaChip("ระบบ", r.systemName || "—") +
+                DCR.urgencyPill(r.urgency) +
+                (r.changeType ? DCR.softPill(DCR.CHANGE_TYPE_LABELS[r.changeType] || r.changeType, "brand") : '') +
                 '</div></a>';
         }
 
-        function chip(label, value) {
-            return '<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">' +
-                DCR.escapeHtml(label) + ': <span class="font-bold text-slate-700">' + DCR.escapeHtml(value) + '</span></span>';
-        }
-
-        function emptyState(msg) {
-            return '<div class="col-span-full rounded-2xl bg-white px-6 py-16 text-center shadow-card">' +
-                '<p class="text-sm font-medium text-slate-400">' + DCR.escapeHtml(msg) + '</p></div>';
+        function emptyState() {
+            const label = statusFilter ? DCR.statusLabel(statusFilter) : null;
+            return DCR.emptyState(
+                label ? 'ไม่พบคำร้องในสถานะ “' + label + '”' : "ยังไม่มีคำร้องของคุณ",
+                {
+                    icon: "📄",
+                    hint: "เริ่มสร้างคำขอแรกของคุณ แล้วติดตามสถานะได้ที่นี่",
+                    actionLabel: "สร้างคำขอใหม่",
+                    actionHref: "/requests/new"
+                }
+            ).replace('class="flex flex-col', 'class="col-span-full flex flex-col');
         }
     });
 </script>

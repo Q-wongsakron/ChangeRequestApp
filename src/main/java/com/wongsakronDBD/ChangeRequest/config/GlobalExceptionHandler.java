@@ -12,12 +12,16 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @Value("${spring.servlet.multipart.max-file-size:25MB}")
     private String maxFileSize;
@@ -56,6 +60,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalState(IllegalStateException ex){
+        log.error("IllegalStateException: {}", ex.getMessage(), ex);
         Map<String, String> error = new HashMap<>();
         error.put("message",ex.getMessage());
 
@@ -64,6 +69,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, String>> handleRuntimeException(RuntimeException ex){
+        log.error("RuntimeException: {}", ex.getMessage(), ex);
         Map<String, String> error = new HashMap<>();
         error.put("message",ex.getMessage());
 
@@ -72,6 +78,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex){
+        log.error("IllegalArgumentException: {}", ex.getMessage(), ex);
         Map<String, String> error = new HashMap<>();
         error.put("message",ex.getMessage());
 

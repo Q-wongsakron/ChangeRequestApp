@@ -12,8 +12,8 @@ public interface RollbackRequestService {
 
     RollbackRequestResponseDto create(RollbackRequestDto dto, User currentUser);
 
-    RollbackRequestResponseDto updateStatus(UUID rollbackId, RollbackStatus newStatus, User currentUser);
+    RollbackRequestResponseDto updateStatus(UUID rollbackId, RollbackStatus newStatus, String resultNote, User currentUser);
 
-    List<RollbackRequestResponseDto> getByChangeRequest(UUID changeRequestId);
+    List<RollbackRequestResponseDto> getByChangeRequest(UUID changeRequestId, User currentUser);
 
 }

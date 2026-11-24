@@ -5,8 +5,10 @@ package com.wongsakronDBD.ChangeRequest.domain.entities.enums;
  */
 public enum AttachmentCategory {
     GENERAL,            // เอกสารแนบทั่วไป
-    IMPACT_ANALYSIS,    // เอกสารประกอบการวิเคราะห์ผลกระทบ (แผนดำเนินงาน/แผนสำรองข้อมูล)
+    IMPACT_ANALYSIS,    // เอกสารประกอบการวิเคราะห์ผลกระทบ (ภาวะเสี่ยง/มาตรการ)
+    CHANGE_PLAN,        // เอกสารแนบแผนการดำเนินการ (Change Plan)
     ROLLBACK_PLAN,      // เอกสารแนบแผนการกู้คืน
-    EXECUTION_RESULT,   // เอกสารแนบผลการดำเนินงาน (ผลทดสอบ/หลักฐาน)
+    EXECUTION_RESULT,   // เอกสารแนบผลการดำเนินงาน (หลักฐาน)
+    TEST_RESULT,        // เอกสารแนบผลการทดสอบระบบ
     MONITORING          // เอกสารผลการเฝ้าระวังหลังดำเนินการ
 }

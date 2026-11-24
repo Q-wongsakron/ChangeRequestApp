@@ -22,9 +22,9 @@ public interface AttachmentService {
 
     Attachments getAttachment(UUID attachmentId);
 
-    List<AttachmentResponseDto> getByChangeRequestId(UUID changeRequestId);
+    List<AttachmentResponseDto> getByChangeRequestId(UUID changeRequestId, User currentUser);
 
-    List<AttachmentResponseDto> getByRollbackRequest(UUID rollbackId);
+    List<AttachmentResponseDto> getByRollbackRequest(UUID rollbackId, User currentUser);
 
     Attachments getFileForDownload(UUID attachmentId);
 

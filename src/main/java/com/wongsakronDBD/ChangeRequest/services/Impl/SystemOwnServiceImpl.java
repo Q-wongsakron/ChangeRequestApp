@@ -27,20 +27,19 @@ public class SystemOwnServiceImpl implements SystemOwnService {
 
     @Override
     public SystemsOwnResponseDto create(SystemsOwnCreateDto dto) {
-        User systemOwner = userRepository.findById(dto.getSystemOwnerId())
-                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (System Owner)"));
-
-        User serviceOwner = userRepository.findById(dto.getServiceOwnerId()).orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (Service Owner)"));
-
-        // check role
-        boolean isValidSystemOwner = systemOwner.getRoles().stream().anyMatch(r -> r.getRole() == Role.SYSTEM_OWNER);
-        boolean isValidServiceOwner = serviceOwner.getRoles().stream().anyMatch(r -> r.getRole() == Role.SERVICE_OWNER);
-
-        if(!isValidSystemOwner) {
-            throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ System Owner");
-        }
-        if (!isValidServiceOwner) {
+        User serviceOwner = userRepository.findById(dto.getServiceOwnerId())
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (Service Owner)"));
+        if (serviceOwner.getRoles().stream().noneMatch(r -> r.getRole() == Role.SERVICE_OWNER)) {
             throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ Service Owner");
+        }
+
+        User systemOwner = null;
+        if (dto.getSystemOwnerId() != null) {
+            systemOwner = userRepository.findById(dto.getSystemOwnerId())
+                    .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน (System Owner)"));
+            if (systemOwner.getRoles().stream().noneMatch(r -> r.getRole() == Role.SYSTEM_OWNER)) {
+                throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ System Owner");
+            }
         }
 
         SystemsOwn system = new SystemsOwn();
@@ -50,7 +49,6 @@ public class SystemOwnServiceImpl implements SystemOwnService {
         system.setServiceOwn(serviceOwner);
 
         SystemsOwn saved = systemsOwnRepository.save(system);
-
 
         return systemsOwnMapper.toDto(saved);
     }

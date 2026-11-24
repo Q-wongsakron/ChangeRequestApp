@@ -15,7 +15,10 @@ public class UserResponseDto {
     private String email;
     private String position;
     private String department;
+    private String phone;
     private String lineUserId;
     private Boolean active;
+    // ข้อมูลโปรไฟล์ครบถ้วนหรือยัง (ตำแหน่ง/เบอร์/หน่วยงาน)
+    private Boolean profileComplete;
     private List<String> roles;
 }

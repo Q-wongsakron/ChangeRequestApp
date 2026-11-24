@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="th" class="scroll-smooth">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Change Request Detail — Responsive Redesign (Mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: { sans: ['"Noto Sans Thai"', '"IBM Plex Sans Thai"', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+      colors: { brand: { 50:'#f5f3ff',100:'#ede9fe',200:'#ddd6fe',300:'#c4b5fd',400:'#a78bfa',500:'#8b5cf6',600:'#7c3aed',700:'#6d28d9',800:'#5b21b6',900:'#4c1d95' } },
+      boxShadow: { card: '0 4px 24px -10px rgba(30,27,75,0.12)' }
+    }
+  }
+}
+</script>
+<style>
+  html, body { overflow-x: hidden; }         /* กัน horizontal scroll */
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-size: 14px; line-height: 1.6; }
+  .focus-ring:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; border-radius: .75rem; }
+  .tab-active { color:#6d28d9; }
+  .dark .tab-active { color:#c4b5fd; }
+  dt { font-weight: 500; }
+  dd { overflow-wrap: anywhere; }
+  p { line-height: 1.6; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .tap { -webkit-tap-highlight-color: transparent; }
+  .tap:active { transform: scale(.985); }
+  .sheet { transition: transform .25s ease; }
+  /* meta rows: stack below sm, inline from sm */
+  @media (min-width: 640px) { .meta-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 1rem; } .meta-row dd { text-align: right; } }
+</style>
+</head>
+<body class="min-h-screen w-full bg-slate-50 font-sans text-slate-700 antialiased dark:bg-slate-950 dark:text-slate-300">
+
+<!-- ===================== Top bar ===================== -->
+<!-- Desktop: logo + center menu. Mobile: logo + bell + avatar (dark mode ย้ายไปในเมนูโปรไฟล์) -->
+<header class="sticky top-0 z-50 w-full border-b border-slate-100 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85">
+  <div class="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:h-16 lg:px-8">
+    <a href="#" class="flex min-w-0 items-center gap-2.5">
+      <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg>
+      </span>
+      <span class="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+        <span class="hidden [@media(min-width:360px)]:inline">Digital Change Request</span>
+        <span class="[@media(min-width:360px)]:hidden">DCR</span>
+      </span>
+    </a>
+
+    <!-- Desktop center menu (>=1024 only) -->
+    <nav class="hidden items-center gap-1 lg:flex" aria-label="เมนูหลัก">
+      <a href="#" class="focus-ring rounded-xl bg-brand-50 px-3.5 py-2 text-sm font-semibold text-brand-700">คำขอของฉัน</a>
+      <a href="#" class="focus-ring rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">สร้างคำขอ</a>
+      <a href="#" class="focus-ring rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">งานที่ต้องทำ</a>
+      <a href="#" class="focus-ring rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Dashboard</a>
+    </nav>
+
+    <div class="flex flex-none items-center gap-1.5">
+      <button type="button" data-sheet="sheet-notif" aria-label="การแจ้งเตือน (2 รายการใหม่)" class="focus-ring tap relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <span class="absolute right-1.5 top-1.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white dark:ring-slate-900">2</span>
+      </button>
+      <button type="button" data-sheet="sheet-profile" aria-label="เมนูโปรไฟล์" class="focus-ring tap flex h-11 w-11 items-center justify-center rounded-full">
+        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200">ม</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto w-full max-w-7xl px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+
+  <!-- Breadcrumb (truncate) -->
+  <nav aria-label="breadcrumb" class="mb-3 flex min-w-0 items-center gap-1.5 text-[13px] text-slate-400">
+    <a href="#" class="focus-ring flex-none hover:text-brand-700">คำขอของฉัน</a>
+    <span aria-hidden="true" class="flex-none">/</span>
+    <span class="min-w-0 truncate font-semibold text-slate-600 dark:text-slate-300">CR-2026-0015</span>
+  </nav>
+
+  <!-- ===================== Summary card ===================== -->
+  <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 lg:p-6">
+    <!-- Row 1: CR + copy (+⋯ on mobile) ... desktop buttons on the right, one row -->
+    <div class="flex min-w-0 items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2">
+        <h1 class="truncate text-[22px] font-extrabold leading-tight text-slate-900 dark:text-white lg:text-[28px]">CR-2026-0015</h1>
+        <button type="button" id="copy-cr" title="คัดลอกเลขที่ CR" aria-label="คัดลอกเลขที่ CR" class="focus-ring tap flex h-11 w-11 flex-none items-center justify-center rounded-xl text-slate-400 hover:text-brand-700">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <!-- Desktop: badges inline next to code -->
+        <span class="hidden rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200 lg:inline">● รอการอนุมัติ</span>
+      </div>
+      <!-- Mobile ⋯ -->
+      <button type="button" data-sheet="sheet-more" aria-label="ตัวเลือกเพิ่มเติม" class="focus-ring tap flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-200 text-slate-500 dark:border-slate-700 lg:hidden">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+      <!-- Desktop buttons (right, same row) -->
+      <div class="hidden flex-none items-center gap-2 lg:flex">
+        <button class="focus-ring inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-soft">พิมพ์ / PDF</button>
+        <button class="focus-ring inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ส่งคำขอใหม่ (คัดลอก)</button>
+      </div>
+    </div>
+
+    <!-- Mobile badges row -->
+    <div class="mt-2 flex flex-wrap items-center gap-2 lg:hidden">
+      <span class="rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200">● รอการอนุมัติ</span>
+      <span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">ความเสี่ยง สูง</span>
+      <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Major</span>
+    </div>
+    <!-- Desktop badges for risk/type (inline in metadata line below handled separately) -->
+    <div class="mt-2 hidden flex-wrap items-center gap-2 lg:flex">
+      <span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">ความเสี่ยง สูง</span>
+      <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">Major</span>
+    </div>
+
+    <!-- Description (2 lines on mobile) -->
+    <p class="mt-3 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">ปรับปรุงระบบทะเบียนนิติบุคคล เพื่อรองรับการยืนยันตัวตนสองขั้นตอน (2FA) และเพิ่มความปลอดภัยของข้อมูลส่วนบุคคลตามข้อกำหนด ISMS โดยมีแผนสำรองข้อมูลและแผนกู้คืนระบบ</p>
+
+    <!-- Metadata: mobile grid 2 cols / desktop one line -->
+    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 lg:hidden">
+      <div class="min-w-0"><dt class="text-xs text-slate-500">ผู้ยื่น</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">สมชาย ผู้ขอ</dd></div>
+      <div class="min-w-0"><dt class="text-xs text-slate-500">ระบบ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">ระบบทะเบียนนิติบุคคล</dd></div>
+      <div class="col-span-2 min-w-0"><dt class="text-xs text-slate-500">วันที่สร้าง</dt><dd class="font-semibold text-slate-900 dark:text-white">17 พ.ย. 2569 14:20</dd></div>
+    </dl>
+    <div class="mt-4 hidden flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-500 dark:text-slate-400 lg:flex">
+      <span>ผู้ยื่น: <b class="font-semibold text-slate-900 dark:text-white">สมชาย ผู้ขอ</b></span>
+      <span>ระบบ: <b class="font-semibold text-slate-900 dark:text-white">ระบบทะเบียนนิติบุคคล</b></span>
+      <span>วันที่สร้าง: <b class="font-semibold text-slate-900 dark:text-white">17 พ.ย. 2569 14:20</b></span>
+    </div>
+
+    <!-- Mobile action buttons (2 cols, 44px) -->
+    <div class="mt-4 grid grid-cols-2 gap-2 lg:hidden">
+      <button class="focus-ring tap flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 px-3 text-sm font-bold text-white">พิมพ์ / PDF</button>
+      <button class="focus-ring tap flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ส่งใหม่ (คัดลอก)</button>
+    </div>
+  </section>
+
+  <!-- ===================== Action card (compact, mobile/tablet) ===================== -->
+  <section class="mt-3 w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 lg:hidden">
+    <div class="mb-3 flex items-start gap-3">
+      <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span>
+      <div class="min-w-0"><p class="text-base font-bold text-slate-900 dark:text-white">การดำเนินการ</p><p class="truncate text-xs text-slate-400">สถานะปัจจุบัน: รออนุมัติ · ผู้รับผิดชอบ: มานี Service Owner</p></div>
+    </div>
+    <button class="focus-ring tap flex min-h-[44px] w-full items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-sm font-bold text-white">พิจารณาอนุมัติ</button>
+    <div class="mt-2 grid grid-cols-2 gap-2">
+      <button class="focus-ring tap flex min-h-[44px] items-center justify-center rounded-xl border border-rose-200 text-sm font-semibold text-rose-600 dark:border-rose-900">ไม่อนุมัติ</button>
+      <button data-sheet="sheet-more" class="focus-ring tap flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">เพิ่มเติม ⋯</button>
+    </div>
+  </section>
+
+  <!-- ===================== Progress Stepper ===================== -->
+  <section class="mt-3 w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 lg:mt-4 lg:p-5">
+    <!-- Mobile: collapsed card + expand to full vertical timeline -->
+    <div class="lg:hidden">
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-base font-bold text-slate-900 dark:text-white">ความคืบหน้า</p>
+          <p class="text-xs text-slate-400">ขั้นที่ <b class="font-semibold text-brand-700 dark:text-brand-300">5</b> จาก 9 · รอการอนุมัติ</p>
+        </div>
+        <button type="button" id="step-toggle" aria-expanded="false" class="focus-ring tap flex-none rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ดูทั้งหมด</button>
+      </div>
+      <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-full w-[55%] rounded-full bg-gradient-to-r from-brand-500 to-indigo-500"></div></div>
+      <ol id="steps-mobile" class="mt-3 space-y-0" role="list">
+        <li class="step-item flex gap-3 pb-4" data-idx="0"><span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-900 dark:text-white">ส่งคำขอ</p><p class="text-xs text-slate-400">17 พ.ย. 2569 14:05</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="1"><span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-900 dark:text-white">จัดประเภท & จัดระดับ</p><p class="text-xs text-slate-400">17 พ.ย. 2569 14:40</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="2"><span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-900 dark:text-white">วิเคราะห์ผลกระทบ + มอบหมาย</p><p class="text-xs text-slate-400">17 พ.ย. 2569 15:10</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="3"><span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-900 dark:text-white">ทบทวนผลวิเคราะห์ (Change Manager)</p><p class="text-xs text-slate-400">17 พ.ย. 2569 15:35</p></div></li>
+        <li class="step-item flex gap-3 rounded-xl bg-brand-50 px-2 pb-3 pt-2 dark:bg-brand-900/20" data-idx="4" aria-current="step"><span class="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">5</span><div class="min-w-0"><p class="text-[15px] font-bold text-brand-700 dark:text-brand-300">รอการอนุมัติ (Service Owner)</p><p class="text-xs text-slate-500">ขั้นปัจจุบัน · 17 พ.ย. 2569 15:35</p></div></li>
+        <li class="step-item flex gap-3 pb-4 pt-3" data-idx="5"><span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-500">อนุมัติแล้ว</p><p class="text-xs text-slate-400">ยังไม่ถึงขั้นนี้</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="6"><span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-500">ดำเนินการ + ทดสอบ</p><p class="text-xs text-slate-400">ยังไม่ถึงขั้นนี้</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="7"><span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-500">เฝ้าระวังผลกระทบ</p><p class="text-xs text-slate-400">ยังไม่ถึงขั้นนี้</p></div></li>
+        <li class="step-item flex gap-3 pb-4" data-idx="8"><span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span><div class="min-w-0"><p class="text-[15px] font-semibold text-slate-500">ปิดสำเร็จ → ลงนามรับทราบ</p><p class="text-xs text-slate-400">ยังไม่ถึงขั้นนี้</p></div></li>
+      </ol>
+    </div>
+
+    <!-- Tablet + Desktop: horizontal -->
+    <ol id="steps-h" class="no-scrollbar hidden snap-x snap-mandatory items-start gap-0 overflow-x-auto pb-1 md:flex">
+      <li class="flex min-w-[104px] snap-center flex-col items-center" title="17 พ.ย. 2569 14:05"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="mt-2 text-[11px] text-slate-400">ส่งคำขอ</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-emerald-200 dark:border-emerald-900" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center" title="17 พ.ย. 2569 14:40"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="mt-2 text-[11px] text-slate-400">จัดประเภท</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-emerald-200 dark:border-emerald-900" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center" title="17 พ.ย. 2569 15:10"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="mt-2 text-[11px] text-slate-400">วิเคราะห์+มอบหมาย</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-emerald-200 dark:border-emerald-900" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center" title="17 พ.ย. 2569 15:35"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span><span class="mt-2 text-[11px] text-slate-400">ทบทวน (CM)</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-brand-200 dark:border-brand-800" aria-hidden="true"></li>
+      <li id="step-current-h" class="flex min-w-[120px] snap-center flex-col items-center" aria-current="step"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">5</span><span class="mt-2 text-sm font-bold text-brand-700 dark:text-brand-300">รอการอนุมัติ</span><span class="text-[11px] text-slate-400">17 พ.ย. 2569 15:35</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-slate-200 dark:border-slate-800" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center"><span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span><span class="mt-2 text-[11px] text-slate-400">อนุมัติแล้ว</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-slate-200 dark:border-slate-800" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center"><span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span><span class="mt-2 text-[11px] text-slate-400">ดำเนินการ</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-slate-200 dark:border-slate-800" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center"><span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span><span class="mt-2 text-[11px] text-slate-400">เฝ้าระวัง</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-slate-200 dark:border-slate-800" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center"><span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span><span class="mt-2 text-[11px] text-slate-400">ปิดสำเร็จ</span></li>
+      <li class="mt-3 min-w-[20px] flex-1 border-t-2 border-slate-200 dark:border-slate-800" aria-hidden="true"></li>
+      <li class="flex min-w-[104px] snap-center flex-col items-center"><span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span><span class="mt-2 text-[11px] text-slate-400">ลงนามรับทราบ</span></li>
+    </ol>
+  </section>
+
+  <!-- ===================== Body: single column < lg, 2-col + sidebar at lg ===================== -->
+  <div class="mt-3 grid w-full min-w-0 gap-3 lg:mt-6 lg:grid-cols-3 lg:gap-6">
+
+    <!-- Main column -->
+    <div class="min-w-0 space-y-3 lg:col-span-2 lg:space-y-4">
+      <section class="w-full min-w-0 rounded-2xl bg-white shadow-card dark:bg-slate-900">
+        <!-- Sticky scrollable tabs (mobile/tablet) -->
+        <div class="sticky top-14 z-30 w-full rounded-t-2xl border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:static lg:bg-transparent">
+          <div class="relative w-full min-w-0">
+            <div class="no-scrollbar flex w-full max-w-full overflow-x-auto overscroll-x-contain px-1" role="tablist" aria-label="รายละเอียดคำขอ">
+              <button role="tab" aria-selected="true" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-brand-600 px-3 py-3 text-[14px] font-bold tab-active" data-tab="overview">ภาพรวม</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="impact">Impact</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="approvals">การอนุมัติ</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="execution">ผลดำเนินงาน</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="files">ไฟล์แนบ <span class="rounded-full bg-slate-100 px-1.5 text-[11px] dark:bg-slate-800">3</span></button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="rollback">กู้คืนระบบ</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="ack">รับทราบ</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="meeting">ประชุม</button>
+              <button role="tab" aria-selected="false" class="tab-btn focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="history">ประวัติ</button>
+            </div>
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent dark:from-slate-900" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Skeleton (demo) -->
+        <div id="tabs-skeleton" class="hidden space-y-3 p-4 sm:p-6" aria-hidden="true">
+          <div class="h-4 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-4 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-28 w-full animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800"></div>
+        </div>
+
+        <!-- ภาพรวม -->
+        <div class="tab-panel w-full min-w-0 p-4 sm:p-6" data-panel="overview">
+          <!-- tablet: 2 cols, mobile: 1 col -->
+          <dl class="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">เลขที่คำขอ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">CR-2026-0015</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">Incident ID</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">INC-2569-0042</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ความเร่งด่วน</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">เร่งด่วน</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">แนวทางอนุมัติ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">CAB (Major/Emergency)</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ประเภทการเปลี่ยนแปลง</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">Major</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ระดับผลกระทบ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">สูง</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ระบบที่เกี่ยวข้อง</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">ระบบทะเบียนนิติบุคคล</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ผู้รับผิดชอบ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">สมปอง ผู้ดำเนินการ (วิศวกรระบบ), สมหญิง (DBA)</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">วันที่คาดว่าจะเสร็จ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">22 พ.ย. 2569</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">วันที่ส่งคำขอ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">17 พ.ย. 2569 14:20</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ลงนามรับทราบโดย</dt><dd class="break-words font-semibold text-slate-400">—</dd></div>
+          </dl>
+          <div class="mt-4 space-y-3">
+            <div><p class="mb-1 text-[13px] font-semibold text-slate-500">รายละเอียดการเปลี่ยนแปลง</p><p class="break-words rounded-xl bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700 dark:bg-slate-800 dark:text-slate-200">ปรับปรุงระบบทะเบียนนิติบุคคล เพื่อรองรับการยืนยันตัวตนสองขั้นตอน (2FA) และเพิ่มความปลอดภัยของข้อมูลส่วนบุคคลตามข้อกำหนด ISMS โดยมีแผนสำรองข้อมูลและแผนกู้คืนระบบ</p></div>
+            <div><p class="mb-1 text-[13px] font-semibold text-slate-500">เหตุผลการเปลี่ยนแปลง</p><p class="break-words rounded-xl bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700 dark:bg-slate-800 dark:text-slate-200">เพื่อยกระดับความปลอดภัยของข้อมูลผู้ใช้งาน และปฏิบัติตามข้อกำหนดการคุ้มครองข้อมูลส่วนบุคคล</p></div>
+          </div>
+        </div>
+
+        <!-- Impact -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="impact">
+          <dl class="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">ประเภทระบบงาน</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">Application</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">มีแผนดำเนินงาน</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">มี</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">มีแผนสำรองข้อมูล</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">มี</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">มีแผนกู้คืนระบบ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">มี</dd></div>
+          </dl>
+          <div class="mt-4 space-y-3">
+            <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p class="text-[13px] font-semibold text-slate-500">ระบบ/บริการที่ได้รับผลกระทบ</p><p class="mt-1 break-words text-sm">ระบบทะเบียนนิติบุคคล, ระบบยืนยันตัวตนกลาง</p></div>
+            <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p class="text-[13px] font-semibold text-slate-500">ความเสี่ยง/จุดอ่อน</p><p class="mt-1 break-words text-sm">ข้อมูลส่วนบุคคลรั่วไหลระหว่างเปลี่ยน / ระบบล่มช่วงเปลี่ยน</p></div>
+            <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p class="text-[13px] font-semibold text-slate-500">มาตรการป้องกันผลกระทบ</p><p class="mt-1 break-words text-sm">สำรองข้อมูลก่อนเปลี่ยน, ทดสอบใน staging, มีแผน rollback</p></div>
+            <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p class="text-[13px] font-semibold text-slate-500">รายละเอียดแผนดำเนินงาน/กู้คืน/สำรองข้อมูล</p><p class="mt-1 break-words text-sm">เตรียมสคริปต์, สำรองข้อมูล, เปลี่ยนช่วง 22:00–24:00 · กู้คืนจาก snapshot ล่าสุด</p></div>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-100 p-4 dark:border-slate-800"><p class="text-xs text-slate-400">วิเคราะห์โดย</p><p class="text-sm font-semibold text-slate-900 dark:text-white">วิชัย System Owner · 17 พ.ย. 2569 15:10</p></div>
+            <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 dark:border-emerald-900/40 dark:bg-emerald-900/10"><p class="text-xs text-emerald-700 dark:text-emerald-300">ลงนามทบทวนโดย (Change Manager)</p><p class="text-sm font-semibold text-slate-900 dark:text-white">ประธาน Change Manager · 17 พ.ย. 2569 15:35</p><p class="text-xs text-slate-500">บันทึก: เห็นชอบตามแผน</p></div>
+          </div>
+        </div>
+
+        <!-- Approvals -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="approvals">
+          <ol class="relative space-y-6 border-l border-slate-200 pl-5 dark:border-slate-800">
+            <li class="relative">
+              <span class="absolute -left-[30px] flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>
+              <div class="flex flex-wrap items-center gap-2"><span class="h-8 w-8 flex-none rounded-full bg-brand-100 text-center text-xs font-bold leading-8 text-brand-700 dark:bg-brand-900 dark:text-brand-200">ป</span><p class="text-sm font-bold text-slate-900 dark:text-white">ประธาน Change Manager</p><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800">Change Manager</span><span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">อนุมัติ</span></div>
+              <p class="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">“เห็นชอบตามแผนที่เสนอ”</p>
+              <p class="text-xs text-slate-400">17 พ.ย. 2569 15:35</p>
+            </li>
+            <li class="relative">
+              <span class="absolute -left-[30px] flex h-6 w-6 items-center justify-center rounded-full border-2 border-brand-500 bg-white dark:bg-slate-900"></span>
+              <div class="flex flex-wrap items-center gap-2"><span class="h-8 w-8 flex-none rounded-full bg-slate-100 text-center text-xs font-bold leading-8 text-slate-500 dark:bg-slate-800">ม</span><p class="text-sm font-bold text-slate-900 dark:text-white">มานี Service Owner</p><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800">Service Owner</span><span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">รอดำเนินการ</span></div>
+              <p class="mt-1 text-xs text-slate-400">รอพิจารณาอนุมัติ</p>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Execution -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="execution">
+          <div class="break-words rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-bold text-slate-900 dark:text-white">✅ ดำเนินการสำเร็จ</span><span class="text-xs text-slate-400">18 พ.ย. 2569 22:30</span></div>
+            <p class="mt-1 text-xs text-slate-500">โดย สมปอง ผู้ดำเนินการ · วันที่ดำเนินการ 18 พ.ย. 2569</p>
+            <div class="mt-3 space-y-2">
+              <div class="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800"><p class="font-semibold text-slate-700 dark:text-slate-200">เจ้าของระบบ: ผ่าน</p><p class="text-slate-500">ผู้ทดสอบ: วิชัย · 18 พ.ย. 2569</p></div>
+              <div class="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800"><p class="font-semibold text-slate-700 dark:text-slate-200">ผู้ใช้: ผ่านแบบมีเงื่อนไข</p><p class="text-slate-500">ผู้ทดสอบ: สมชาย · 18 พ.ย. 2569</p><p class="text-slate-500">เงื่อนไข: เฝ้าดู log 3 วัน</p></div>
+              <div class="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800"><p class="font-semibold text-slate-700 dark:text-slate-200">Security: ไม่มีการทดสอบ</p></div>
+            </div>
+            <p class="mt-3 break-words text-sm text-slate-600 dark:text-slate-300">บันทึกผล/ข้อเสนอแนะ: ระบบทำงานปกติ ไม่พบผลกระทบ</p>
+          </div>
+        </div>
+
+        <!-- Files -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="files">
+          <div class="space-y-5">
+            <div>
+              <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">เอกสารแผนการดำเนินการ</p>
+              <ul class="space-y-2">
+                <li class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800"><span class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-900/40">PDF</span><div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white" title="change-plan.pdf">change-plan.pdf</p><p class="text-xs text-slate-400">1.2 MB · 17 พ.ย. 2569</p></div><a href="#" aria-label="ดาวน์โหลด change-plan.pdf" class="focus-ring tap flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a></li>
+              </ul>
+            </div>
+            <div>
+              <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">เอกสารแนบผลการดำเนินงาน</p>
+              <ul class="space-y-2">
+                <li class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800"><span class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-900/40">PDF</span><div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white" title="execution-result.pdf">execution-result.pdf</p><p class="text-xs text-slate-400">480 KB · 18 พ.ย. 2569</p></div><a href="#" aria-label="ดาวน์โหลด execution-result.pdf" class="focus-ring tap flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a></li>
+                <li class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800"><span class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40">IMG</span><div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white" title="test-result.png">test-result.png</p><p class="text-xs text-slate-400">220 KB · 18 พ.ย. 2569</p></div><a href="#" aria-label="ดาวน์โหลด test-result.png" class="focus-ring tap flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rollback -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="rollback">
+          <div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-10 text-center dark:border-slate-700">
+            <span class="text-3xl">↩️</span>
+            <p class="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300">ยังไม่มีคำร้องกู้คืนระบบ</p>
+            <p class="text-xs text-slate-400">เปิดได้เมื่อคำร้องอยู่ในสถานะอนุมัติแล้ว/กำลังเฝ้าระวัง</p>
+          </div>
+        </div>
+
+        <!-- Ack -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="ack">
+          <p class="text-sm text-slate-400">ยังไม่ได้ลงนามรับทราบ (ขั้นสุดท้าย โดย Service Owner)</p>
+        </div>
+
+        <!-- Meeting -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="meeting">
+          <dl class="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">วันที่ประชุม</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">17 พ.ย. 2569</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">เวลา</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">14:00 น.</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">สถานที่</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">ห้องประชุมชั้น 8</dd></div>
+            <div class="meta-row flex flex-col border-b border-slate-100 py-2.5 dark:border-slate-800"><dt class="text-[13px] text-slate-500">อื่นๆ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">ผู้เข้าร่วม: ฝ่าย IT, เจ้าของระบบ</dd></div>
+          </dl>
+        </div>
+
+        <!-- History -->
+        <div class="tab-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="history">
+          <ol class="space-y-4">
+            <li class="flex gap-3"><span class="mt-1 h-2.5 w-2.5 flex-none rounded-full bg-slate-300 dark:bg-slate-600"></span><div class="min-w-0"><p class="break-words text-sm text-slate-700 dark:text-slate-200">สร้างคำร้อง</p><p class="text-xs text-slate-400">สมชาย ผู้ขอ · 17 พ.ย. 2569 14:05</p></div></li>
+            <li class="flex gap-3"><span class="mt-1 h-2.5 w-2.5 flex-none rounded-full bg-slate-300 dark:bg-slate-600"></span><div class="min-w-0"><p class="break-words text-sm text-slate-700 dark:text-slate-200">ส่งให้ Change Manager ลงนามทบทวน</p><p class="text-xs text-slate-400">วิชัย System Owner · 17 พ.ย. 2569 15:10</p></div></li>
+            <li class="flex gap-3"><span class="mt-1 h-2.5 w-2.5 flex-none rounded-full bg-brand-500"></span><div class="min-w-0"><p class="break-words text-sm font-semibold text-slate-900 dark:text-white">Change Manager ลงนามทบทวน — ส่งเข้าสู่การอนุมัติ</p><p class="text-xs text-slate-400">ประธาน Change Manager · 17 พ.ย. 2569 15:35</p></div></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- PDF card -->
+      <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-base font-bold text-slate-900 dark:text-white">เอกสารที่สร้าง (PDF)</p>
+          <p class="text-xs text-slate-400">แบบฟอร์ม ISMS-3FM-011</p>
+        </div>
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button class="focus-ring tap flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 px-4 text-sm font-bold text-white sm:flex-none">ดาวน์โหลด PDF</button>
+          <button class="focus-ring tap flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300 sm:flex-none">เปิดในแท็บใหม่</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Sidebar (desktop only sticky; stacks last on mobile) -->
+    <aside class="w-full min-w-0 space-y-3 lg:sticky lg:top-24 lg:space-y-6 lg:self-start">
+      <!-- Action (desktop) -->
+      <section class="hidden rounded-2xl bg-white p-5 shadow-card dark:bg-slate-900 lg:block">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">สถานะปัจจุบัน</p>
+        <p class="mt-1 text-lg font-extrabold text-brand-700 dark:text-brand-300">รอการอนุมัติ</p>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">ผู้รับผิดชอบถัดไป: <b class="font-semibold text-slate-900 dark:text-white">มานี Service Owner</b></p>
+        <div class="mt-4 space-y-2">
+          <button class="focus-ring w-full rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white">พิจารณาอนุมัติ</button>
+          <button class="focus-ring w-full rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 dark:border-rose-900">ไม่อนุมัติ</button>
+        </div>
+      </section>
+
+      <!-- Schedule -->
+      <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 sm:p-5">
+        <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">กำหนดการสำคัญ</p>
+        <ul class="space-y-2 text-sm">
+          <li class="flex justify-between gap-4"><span class="text-slate-500">วันที่ขอ</span><span class="font-semibold text-slate-900 dark:text-white">17/11/2569</span></li>
+          <li class="flex justify-between gap-4"><span class="text-slate-500">วันที่อนุมัติ</span><span class="text-slate-400">—</span></li>
+          <li class="flex justify-between gap-4"><span class="text-slate-500">วันที่มีผล</span><span class="font-semibold text-slate-900 dark:text-white">22/11/2569</span></li>
+          <li class="flex justify-between gap-4"><span class="text-slate-500">วันที่ปิด</span><span class="text-slate-400">—</span></li>
+        </ul>
+      </section>
+
+      <!-- People -->
+      <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 sm:p-5">
+        <p class="mb-3 text-sm font-bold text-slate-900 dark:text-white">ผู้เกี่ยวข้อง</p>
+        <ul class="space-y-3">
+          <li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-brand-100 text-center text-xs font-bold leading-8 text-brand-700 dark:bg-brand-900 dark:text-brand-200">ส</span><div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">สมชาย ผู้ขอ</p><p class="text-xs text-slate-400">Requester</p></div></li>
+          <li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-amber-100 text-center text-xs font-bold leading-8 text-amber-700 dark:bg-amber-900 dark:text-amber-200">ว</span><div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">วิชัย System Owner</p><p class="text-xs text-slate-400">ผู้ดูแลระบบ</p></div></li>
+          <li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-violet-100 text-center text-xs font-bold leading-8 text-violet-700 dark:bg-violet-900 dark:text-violet-200">ป</span><div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">ประธาน Change Manager</p><p class="text-xs text-slate-400">Change Manager</p></div></li>
+          <li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-emerald-100 text-center text-xs font-bold leading-8 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">ม</span><div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">มานี Service Owner</p><p class="text-xs text-slate-400">Service Owner</p></div></li>
+          <li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-cyan-100 text-center text-xs font-bold leading-8 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-200">ส</span><div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">สมปอง ผู้ดำเนินการ</p><p class="text-xs text-slate-400">Assignee</p></div></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <div class="mt-8 flex flex-col items-center gap-2">
+    <button id="skeleton-demo" class="focus-ring tap min-h-[44px] rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ทดสอบ Skeleton loading</button>
+  </div>
+</main>
+
+<!-- ===================== Bottom Navigation (< lg) ===================== -->
+<nav class="fixed inset-x-0 bottom-0 z-50 w-full border-t border-slate-200 bg-white/95 backdrop-blur pb-safe dark:border-slate-800 dark:bg-slate-900/95 lg:hidden" aria-label="เมนูล่าง">
+  <div class="mx-auto grid w-full max-w-lg grid-cols-4">
+    <a href="#" class="focus-ring tap flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500" aria-label="สร้างคำขอ"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>สร้าง</a>
+    <a href="#" aria-current="page" class="focus-ring tap flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-brand-700 dark:text-brand-300" aria-label="คำขอของฉัน"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>คำขอ</a>
+    <a href="#" class="focus-ring tap flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500" aria-label="งานที่ต้องทำ"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>งาน</a>
+    <a href="#" class="focus-ring tap flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500" aria-label="Dashboard"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+  </div>
+</nav>
+
+<!-- ===================== Bottom Sheets ===================== -->
+<div id="sheet-backdrop" class="fixed inset-0 z-[60] hidden bg-slate-900/40 backdrop-blur-sm"></div>
+
+<div id="sheet-profile" class="sheet fixed inset-x-0 bottom-0 z-[61] hidden translate-y-full w-full rounded-t-2xl bg-white p-4 shadow-card pb-safe dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="เมนูโปรไฟล์">
+  <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+  <div class="mb-3 flex items-center gap-3 border-b border-slate-100 pb-3 dark:border-slate-800"><span class="flex h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200">ม</span><div class="min-w-0"><p class="truncate text-sm font-bold text-slate-900 dark:text-white">มานี Service Owner</p><p class="truncate text-xs text-slate-400">svc@test.local</p></div></div>
+  <a href="/profile" class="focus-ring tap flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">ข้อมูลส่วนตัว</a>
+  <a href="#" class="focus-ring tap flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">Dashboard</a>
+  <a href="#" class="focus-ring tap flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">ผู้ดูแลระบบ</a>
+  <!-- dark mode อยู่ในเมนูโปรไฟล์ -->
+  <button id="dark-toggle" class="focus-ring tap flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">สลับโหมดมืด/สว่าง</button>
+  <button class="focus-ring tap flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20">ออกจากระบบ</button>
+  <button data-sheet-close class="focus-ring tap mt-2 min-h-[44px] w-full rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ปิด</button>
+</div>
+
+<div id="sheet-more" class="sheet fixed inset-x-0 bottom-0 z-[61] hidden translate-y-full w-full rounded-t-2xl bg-white p-4 shadow-card pb-safe dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="ตัวเลือกเพิ่มเติม">
+  <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+  <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">ตัวเลือกเพิ่มเติม</p>
+  <button class="focus-ring tap flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">พิมพ์ / PDF (ISMS-3FM-011)</button>
+  <button class="focus-ring tap flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">ส่งคำขอใหม่ (คัดลอก)</button>
+  <button class="focus-ring tap flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">เปิดคำร้องกู้คืนระบบ</button>
+  <button data-sheet-close class="focus-ring tap mt-2 min-h-[44px] w-full rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ปิด</button>
+</div>
+
+<div id="sheet-notif" class="sheet fixed inset-x-0 bottom-0 z-[61] hidden translate-y-full w-full rounded-t-2xl bg-white p-4 shadow-card pb-safe dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="การแจ้งเตือน">
+  <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+  <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">การแจ้งเตือน</p>
+  <div class="space-y-2">
+    <div class="rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">คำร้อง CR-2026-0015 รอการอนุมัติจากคุณ</div>
+    <div class="rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">มีคำร้องใหม่ 1 รายการในระบบของคุณ</div>
+  </div>
+  <button data-sheet-close class="focus-ring tap mt-3 min-h-[44px] w-full rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ปิด</button>
+</div>
+
+<script>
+  /* Tabs */
+  document.querySelectorAll('.tab-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tab-btn').forEach(function (b) {
+        b.setAttribute('aria-selected', 'false');
+        b.classList.remove('border-brand-600', 'tab-active');
+        b.classList.add('border-transparent');
+      });
+      btn.setAttribute('aria-selected', 'true');
+      btn.classList.add('border-brand-600', 'tab-active');
+      btn.classList.remove('border-transparent');
+      document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.toggle('hidden', p.dataset.panel !== btn.dataset.tab); });
+      btn.scrollIntoView({ inline: 'center', block: 'nearest' });
+    });
+  });
+
+  /* Dark mode (toggle in profile sheet) */
+  document.getElementById('dark-toggle').addEventListener('click', function () {
+    document.documentElement.classList.toggle('dark');
+  });
+
+  /* Copy CR */
+  document.getElementById('copy-cr').addEventListener('click', function () {
+    if (navigator.clipboard) navigator.clipboard.writeText('CR-2026-0015');
+    const info = document.createElement('span');
+    info.className = 'text-xs font-semibold text-emerald-600';
+    info.textContent = 'คัดลอกแล้ว';
+    this.after(info);
+    setTimeout(function () { info.remove(); }, 1500);
+  });
+
+  /* Bottom sheets */
+  const backdrop = document.getElementById('sheet-backdrop');
+  function openSheet(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    backdrop.classList.remove('hidden');
+    el.classList.remove('hidden');
+    requestAnimationFrame(function () { el.classList.remove('translate-y-full'); });
+    el.dataset.open = '1';
+  }
+  function closeSheets() {
+    document.querySelectorAll('.sheet').forEach(function (el) {
+      if (el.dataset.open !== '1') return;
+      el.classList.add('translate-y-full');
+      setTimeout(function () { el.classList.add('hidden'); el.dataset.open = '0'; }, 220);
+    });
+    backdrop.classList.add('hidden');
+  }
+  document.querySelectorAll('[data-sheet]').forEach(function (b) { b.addEventListener('click', function () { openSheet(b.dataset.sheet); }); });
+  document.querySelectorAll('[data-sheet-close]').forEach(function (b) { b.addEventListener('click', closeSheets); });
+  backdrop.addEventListener('click', closeSheets);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheets(); });
+
+  /* Mobile stepper: collapsed by default -> expand to full 9 */
+  const toggle = document.getElementById('step-toggle');
+  const items = Array.prototype.slice.call(document.querySelectorAll('#steps-mobile .step-item'));
+  const CURRENT = 4;
+  function applyCollapsed(collapsed) {
+    items.forEach(function (li, i) { li.classList.toggle('hidden', collapsed && Math.abs(i - CURRENT) > 1); });
+    toggle.textContent = collapsed ? 'ดูทั้งหมด' : 'ย่อ';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+  }
+  applyCollapsed(true);
+  toggle.addEventListener('click', function () { applyCollapsed(toggle.getAttribute('aria-expanded') === 'true'); });
+
+  /* Tablet: auto-scroll horizontal stepper to current */
+  const cur = document.getElementById('step-current-h');
+  if (cur && window.matchMedia('(min-width: 640px) and (max-width: 1023px)').matches) {
+    cur.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+
+  /* Skeleton demo */
+  const skelBtn = document.getElementById('skeleton-demo');
+  const skel = document.getElementById('tabs-skeleton');
+  if (skelBtn) skelBtn.addEventListener('click', function () {
+    skel.classList.remove('hidden');
+    const panels = document.querySelectorAll('.tab-panel');
+    panels.forEach(function (p) { p.dataset.prev = p.classList.contains('hidden') ? '1' : '0'; p.classList.add('hidden'); });
+    setTimeout(function () {
+      skel.classList.add('hidden');
+      panels.forEach(function (p) { if (p.dataset.prev === '0') p.classList.remove('hidden'); });
+    }, 1200);
+  });
+</script>
+</body>
+</html>

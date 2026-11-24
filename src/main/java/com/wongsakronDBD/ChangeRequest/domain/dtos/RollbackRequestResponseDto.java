@@ -22,4 +22,9 @@ public class RollbackRequestResponseDto {
     private String requestedByName;
     private LocalDateTime createdAt;
     private LocalDateTime closedAt;
+
+    // ผลการดำเนินการกู้คืน
+    private String resultNote;
+    private String resultRecordedByName;
+    private LocalDateTime resultRecordedAt;
 }

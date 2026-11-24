@@ -3,38 +3,47 @@
 <head th:replace="~{fragments/layout :: head('ผู้ดูแลระบบ')}"></head>
 <body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
 <header th:replace="~{fragments/layout :: topnav('admin')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('admin')}"></nav>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">ผู้ดูแลระบบ</span>
+    </nav>
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-start gap-4">
             <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             </span>
             <div>
-                <h1 class="text-2xl font-extrabold text-slate-800">ผู้ดูแลระบบ</h1>
+                <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">ผู้ดูแลระบบ</h1>
                 <p class="mt-0.5 text-sm text-slate-400">จัดการผู้ใช้งาน บทบาท และระบบที่เกี่ยวข้อง</p>
             </div>
         </div>
     </div>
 
-    <div id="admin-guard" class="hidden rounded-2xl bg-white px-6 py-16 text-center shadow-card">
-        <p class="text-lg font-bold text-slate-700">ไม่มีสิทธิ์เข้าถึง</p>
+    <div id="admin-guard" class="dcr-card hidden bg-white px-6 py-16 text-center dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <p class="text-lg font-bold text-slate-700 dark:text-slate-200">ไม่มีสิทธิ์เข้าถึง</p>
         <p class="mt-1 text-sm text-slate-400">หน้านี้สำหรับผู้ใช้ที่มีบทบาท ADMIN เท่านั้น</p>
-        <a href="/dashboard" class="mt-5 inline-block rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft">กลับ Dashboard</a>
+        <a href="/dashboard" class="focus-ring dcr-press mt-5 inline-block rounded-xl bg-brand-gradient px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">กลับ Dashboard</a>
     </div>
 
     <div id="admin-body" class="hidden">
         <!-- stat cards -->
-        <div id="admin-stats" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+        <div id="admin-stats" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="skeleton h-28 w-full"></div>
+            <div class="skeleton h-28 w-full"></div>
+        </div>
 
         <!-- tabs -->
         <div class="mt-6 flex gap-2">
-            <button data-tab="users" class="admin-tab rounded-full px-5 py-2 text-sm font-semibold transition">ผู้ใช้งาน</button>
-            <button data-tab="systems" class="admin-tab rounded-full px-5 py-2 text-sm font-semibold transition">ระบบ</button>
+            <button data-tab="users" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ผู้ใช้งาน</button>
+            <button data-tab="systems" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ระบบ</button>
         </div>
 
         <!-- Users panel -->
-        <section data-panel="users" class="mt-4 rounded-2xl bg-white p-6 shadow-card">
+        <section data-panel="users" class="dcr-card mt-4 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
             <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
@@ -42,21 +51,21 @@
                     </span>
                     <h2 class="text-lg font-bold text-slate-800">รายชื่อผู้ใช้งาน</h2>
                 </div>
-                <button id="add-user-btn" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+                <button id="add-user-btn" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     เพิ่มผู้ใช้
                 </button>
             </div>
             <div class="mb-4 flex flex-col gap-3 sm:flex-row">
                 <input id="user-search" type="text" placeholder="ค้นหาชื่อ / username / อีเมล…"
-                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100"/>
+                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:focus:bg-slate-800"/>
                 <select id="user-role-filter"
-                        class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-700 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 sm:w-56"></select>
+                        class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-700 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:focus:bg-slate-800 sm:w-56"></select>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[720px] border-collapse text-left text-sm">
                     <thead>
-                    <tr class="border-b border-slate-100 text-xs font-bold uppercase tracking-wide text-slate-400">
+                    <tr class="border-b border-slate-100 text-xs font-bold uppercase tracking-wide text-slate-400 dark:border-slate-800">
                         <th class="px-3 py-2.5">ชื่อ-นามสกุล</th>
                         <th class="px-3 py-2.5">Username</th>
                         <th class="px-3 py-2.5">อีเมล</th>
@@ -72,15 +81,15 @@
         </section>
 
         <!-- Systems panel -->
-        <section data-panel="systems" class="mt-4 rounded-2xl bg-white p-6 shadow-card hidden">
+        <section data-panel="systems" class="dcr-card mt-4 hidden bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
             <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
                     </span>
-                    <h2 class="text-lg font-bold text-slate-800">รายการระบบ</h2>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white">รายการระบบ</h2>
                 </div>
-                <button id="add-system-btn" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+                <button id="add-system-btn" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     เพิ่มระบบ
                 </button>
@@ -98,7 +107,7 @@
 
         const E = function (i) { return document.getElementById(i); };
         const ALL_ROLES = ["REQUESTER", "SYSTEM_OWNER", "CHANGE_MANAGER", "SERVICE_OWNER", "CAB", "ASSIGNEE", "ADMIN"];
-        const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100';
+        const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:focus:bg-slate-800';
 
         let USERS = [];
         let SYSTEMS = [];
@@ -118,8 +127,8 @@
             function activate(name) {
                 tabs.forEach(function (t) {
                     const on = t.getAttribute("data-tab") === name;
-                    t.className = "admin-tab rounded-full px-5 py-2 text-sm font-semibold transition " +
-                        (on ? "bg-brand-gradient text-white shadow-soft" : "bg-white text-slate-600 shadow-card hover:text-brand-700");
+                    t.className = "admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition " +
+                        (on ? "bg-brand-gradient text-white shadow-soft" : "bg-white text-slate-600 shadow-card hover:text-brand-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-brand-300");
                 });
                 document.querySelectorAll("[data-panel]").forEach(function (p) {
                     if (p.id === "admin-body") return;
@@ -137,10 +146,10 @@
                 statCard("ระบบทั้งหมด", SYSTEMS.length, "bg-amber-100 text-amber-600");
         }
         function statCard(label, value, tint) {
-            return '<div class="rounded-2xl bg-white p-5 shadow-card"><div class="flex items-center justify-between">' +
+            return '<div class="dcr-card dcr-card-hover bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800"><div class="flex items-center justify-between">' +
                 '<span class="flex h-11 w-11 items-center justify-center rounded-xl ' + tint + ' text-lg font-bold">' + value + '</span>' +
-                '<span class="text-3xl font-extrabold text-slate-800">' + value + '</span></div>' +
-                '<p class="mt-3 text-sm font-semibold text-slate-500">' + label + '</p></div>';
+                '<span class="text-3xl font-extrabold text-slate-800 dark:text-white">' + value + '</span></div>' +
+                '<p class="mt-3 text-sm font-semibold text-slate-500 dark:text-slate-400">' + label + '</p></div>';
         }
 
         /* ---------- users (paged + filter) ---------- */
@@ -158,7 +167,9 @@
             const qs = "?page=" + USER_PAGE + "&size=" + USER_SIZE
                 + (USER_ROLE ? "&role=" + USER_ROLE : "")
                 + (USER_Q ? "&q=" + encodeURIComponent(USER_Q) : "");
-            E("user-rows").innerHTML = '<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-slate-400">กำลังโหลด…</td></tr>';
+            E("user-rows").innerHTML = '<tr><td colspan="6" class="px-3 py-4"><div class="space-y-2">' +
+                DCR.skeleton("h-10 w-full") + DCR.skeleton("h-10 w-full") + DCR.skeleton("h-10 w-full") +
+                '</div></td></tr>';
             DCR.api("/users" + qs).then(function (p) {
                 USERS = p.content || [];
                 USER_TOTAL = p.totalElements || 0;
@@ -171,32 +182,33 @@
 
         function renderUserRows() {
             if (!USERS.length) {
-                E("user-rows").innerHTML = '<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-slate-400">ไม่พบผู้ใช้งาน</td></tr>';
+                E("user-rows").innerHTML = '<tr><td colspan="6" class="px-3 py-4">' +
+                    DCR.emptyState("ไม่พบผู้ใช้งาน", { icon: "🔍", hint: "ลองปรับคำค้นหาหรือตัวกรองบทบาท" }) + '</td></tr>';
                 return;
             }
             E("user-rows").innerHTML = USERS.map(function (u) {
                 const initials = DCR.avatarInitials(u.fullName || u.username);
                 const roles = (u.roles || []).map(function (r) {
-                    return '<span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">' + DCR.escapeHtml(DCR.roleLabel(r)) + '</span>';
+                    return '<span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' + DCR.escapeHtml(DCR.roleLabel(r)) + '</span>';
                 }).join(" ");
                 const active = u.active !== false;
                 const statusBadge = active
-                    ? '<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600">ใช้งาน</span>'
-                    : '<span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">ปิดใช้งาน</span>';
-                return '<tr class="border-b border-slate-50 hover:bg-slate-50/60">' +
+                    ? '<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">ใช้งาน</span>'
+                    : '<span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>';
+                return '<tr class="border-b border-slate-50 transition hover:bg-slate-50/60 dark:border-slate-800 dark:hover:bg-slate-800/50">' +
                     '<td class="px-3 py-3"><div class="flex items-center gap-3">' +
-                    '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">' + DCR.escapeHtml(initials) + '</span>' +
-                    '<span class="font-semibold text-slate-800">' + DCR.escapeHtml(u.fullName || "—") + '</span>' +
-                    (u.lineUserId ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600">LINE</span>' : '') +
+                    '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' + DCR.escapeHtml(initials) + '</span>' +
+                    '<span class="font-semibold text-slate-800 dark:text-white">' + DCR.escapeHtml(u.fullName || "—") + '</span>' +
+                    (u.lineUserId ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">LINE</span>' : '') +
                     '</div></td>' +
-                    '<td class="px-3 py-3 text-slate-600">' + DCR.escapeHtml(u.username) + '</td>' +
-                    '<td class="px-3 py-3 text-slate-600">' + DCR.escapeHtml(u.email || "—") + '</td>' +
+                    '<td class="px-3 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(u.username) + '</td>' +
+                    '<td class="px-3 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(u.email || "—") + '</td>' +
                     '<td class="px-3 py-3"><div class="flex flex-wrap gap-1">' + roles + '</div></td>' +
                     '<td class="px-3 py-3">' + statusBadge + '</td>' +
                     '<td class="px-3 py-3 text-right"><div class="flex justify-end gap-2">' +
-                    '<button data-edit-user="' + u.id + '" class="rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50">แก้ไข</button>' +
-                    '<button data-toggle-user="' + u.id + '" data-active="' + active + '" class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition ' +
-                    (active ? "border-red-200 text-red-600 hover:bg-red-50" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50") + '">' +
+                    '<button data-edit-user="' + u.id + '" class="dcr-press rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">แก้ไข</button>' +
+                    '<button data-toggle-user="' + u.id + '" data-active="' + active + '" class="dcr-press rounded-lg border px-3 py-1.5 text-xs font-semibold transition ' +
+                    (active ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-300 dark:hover:bg-emerald-900/20") + '">' +
                     (active ? "ปิดใช้งาน" : "เปิดใช้งาน") + '</button>' +
                     '</div></td></tr>';
             }).join("");
@@ -222,9 +234,9 @@
             const host = E("user-pager");
             if (USER_PAGES <= 1) { host.innerHTML = ""; return; }
             host.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-3">' +
-                '<button id="user-prev" ' + (USER_PAGE <= 0 ? "disabled" : "") + ' class="rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40">ก่อนหน้า</button>' +
-                '<span class="text-sm text-slate-500">หน้า ' + (USER_PAGE + 1) + ' / ' + USER_PAGES + ' · ทั้งหมด ' + USER_TOTAL + ' คน</span>' +
-                '<button id="user-next" ' + (USER_PAGE >= USER_PAGES - 1 ? "disabled" : "") + ' class="rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40">ถัดไป</button></div>';
+                '<button id="user-prev" ' + (USER_PAGE <= 0 ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ก่อนหน้า</button>' +
+                '<span class="text-sm text-slate-500 dark:text-slate-400">หน้า ' + (USER_PAGE + 1) + ' / ' + USER_PAGES + ' · ทั้งหมด ' + USER_TOTAL + ' คน</span>' +
+                '<button id="user-next" ' + (USER_PAGE >= USER_PAGES - 1 ? "disabled" : "") + ' class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">ถัดไป</button></div>';
             const prev = document.getElementById("user-prev");
             const next = document.getElementById("user-next");
             if (prev) prev.addEventListener("click", function () { if (USER_PAGE > 0) { USER_PAGE--; loadUsers(); } });
@@ -250,9 +262,9 @@
                     fld("ชื่อ-นามสกุล", '<input name="fullName" class="' + inputCls + '" required/>', true) +
                     fld("อีเมล", '<input name="email" type="email" class="' + inputCls + '" required/>', true) +
                     fld("LINE User ID (ถ้ามี)", '<input name="lineUserId" class="' + inputCls + '" placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/>', false) +
-                    '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700">บทบาท <span class="text-rose-500">*</span></label>' +
+                    '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">บทบาท <span class="text-rose-500">*</span></label>' +
                     '<div class="grid grid-cols-2 gap-2">' + ALL_ROLES.map(function (r) {
-                        return '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">' +
+                        return '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">' +
                             '<input type="checkbox" name="roles" value="' + r + '" class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
                             DCR.escapeHtml(DCR.roleLabel(r)) + '</label>';
                     }).join("") + '</div></div>',
@@ -280,19 +292,19 @@
         }
         function renderSystems() {
             const host = E("system-list");
-            if (!SYSTEMS.length) { host.innerHTML = '<p class="col-span-full rounded-xl bg-slate-50 px-4 py-10 text-center text-sm text-slate-400">ยังไม่มีระบบ — เพิ่มระบบแรกได้เลย</p>'; return; }
+            if (!SYSTEMS.length) { host.innerHTML = '<div class="col-span-full">' + DCR.emptyState("ยังไม่มีระบบในระบบ", { icon: "🗄️", hint: "เพิ่มระบบแรกได้เลย", actionLabel: "เพิ่มระบบ", actionHref: "#add-system" }) + '</div>'; return; }
             host.innerHTML = SYSTEMS.map(function (s) {
-                return '<div class="rounded-2xl border border-slate-100 p-5 transition hover:border-brand-200 hover:shadow-soft">' +
+                return '<div class="dcr-card dcr-card-hover border border-slate-100 p-5 dark:border-slate-800 dark:bg-slate-900">' +
                     '<div class="flex items-center gap-3">' +
-                    '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">' +
+                    '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' +
                     '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>' +
-                    '<p class="text-base font-extrabold text-slate-800">' + DCR.escapeHtml(s.name) + '</p></div>' +
-                    '<p class="mt-3 line-clamp-2 text-sm text-slate-500">' + DCR.escapeHtml(s.description || "—") + '</p>' +
-                    '<div class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs">' +
-                    '<p class="text-slate-500">System Owner: <span class="font-semibold text-slate-700">' + DCR.escapeHtml(s.systemOwnerName || "—") + '</span></p>' +
-                    '<p class="text-slate-500">Service Owner: <span class="font-semibold text-slate-700">' + DCR.escapeHtml(s.serviceOwnerName || "—") + '</span></p>' +
+                    '<p class="text-base font-extrabold text-slate-800 dark:text-white">' + DCR.escapeHtml(s.name) + '</p></div>' +
+                    '<p class="mt-3 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">' + DCR.escapeHtml(s.description || "—") + '</p>' +
+                    '<div class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">' +
+                    '<p class="text-slate-500 dark:text-slate-400">System Owner: <span class="font-semibold text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(s.systemOwnerName || "—") + '</span></p>' +
+                    '<p class="text-slate-500 dark:text-slate-400">Service Owner: <span class="font-semibold text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(s.serviceOwnerName || "—") + '</span></p>' +
                     '</div>' +
-                    '<button data-edit-system="' + s.systemId + '" class="mt-4 w-full rounded-xl border border-brand-200 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-50">แก้ไขระบบ</button>' +
+                    '<button data-edit-system="' + s.systemId + '" class="dcr-press mt-4 w-full rounded-xl border border-brand-200 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">แก้ไขระบบ</button>' +
                     '</div>';
             }).join("");
             document.querySelectorAll("#system-list [data-edit-system]").forEach(function (b) {
@@ -310,13 +322,13 @@
                 title: "เพิ่มระบบใหม่", submitLabel: "สร้างระบบ",
                 body: fld("ชื่อระบบ", '<input name="name" class="' + inputCls + '" required/>', true) +
                     fld("คำอธิบาย", '<textarea name="description" rows="3" class="' + inputCls + '"></textarea>', false) +
-                    fld("System Owner", userSelect("systemOwnerId", so), true) +
+                    fld("System Owner (เดิม — ถ้ามี)", userSelect("systemOwnerId", so, null, false), false) +
                     fld("Service Owner", userSelect("serviceOwnerId", vo), true),
                 onSubmit: async function (form, close) {
                     await DCR.api("/systems", {
                         method: "POST", body: {
                             name: form.name.value.trim(), description: form.description.value,
-                            systemOwnerId: form.systemOwnerId.value, serviceOwnerId: form.serviceOwnerId.value
+                            systemOwnerId: form.systemOwnerId.value || null, serviceOwnerId: form.serviceOwnerId.value
                         }
                     });
                     close(); DCR.toast("สร้างระบบสำเร็จ", "success"); loadSystems();
@@ -324,9 +336,11 @@
             });
         });
 
-        function userSelect(name, users, selectedName) {
-            if (!users.length) return '<select name="' + name + '" class="' + inputCls + '" required><option value="">ไม่พบผู้ใช้ที่มีบทบาทนี้</option></select>';
-            return '<select name="' + name + '" class="' + inputCls + '" required><option value="">— เลือก —</option>' +
+        function userSelect(name, users, selectedName, required) {
+            const reqAttr = required === false ? "" : " required";
+            const placeholder = required === false ? "— ไม่ระบุ —" : "— เลือก —";
+            if (!users.length) return '<select name="' + name + '" class="' + inputCls + '"' + reqAttr + '><option value="">ไม่พบผู้ใช้ที่มีบทบาทนี้</option></select>';
+            return '<select name="' + name + '" class="' + inputCls + '"' + reqAttr + '><option value="">' + placeholder + '</option>' +
                 users.map(u => '<option value="' + u.id + '"' + (selectedName && u.fullName === selectedName ? " selected" : "") + '>' +
                     DCR.escapeHtml(u.fullName) + ' (' + DCR.escapeHtml(u.username) + ')</option>').join("") + '</select>';
         }
@@ -334,7 +348,7 @@
         function roleCheckboxes(selected) {
             return ALL_ROLES.map(function (r) {
                 const checked = (selected || []).includes(r) ? " checked" : "";
-                return '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">' +
+                return '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">' +
                     '<input type="checkbox" name="roles" value="' + r + '"' + checked + ' class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
                     DCR.escapeHtml(DCR.roleLabel(r)) + '</label>';
             }).join("");
@@ -372,38 +386,90 @@
                 title: "แก้ไขระบบ: " + s.name, submitLabel: "บันทึก",
                 body: fld("ชื่อระบบ", '<input name="name" class="' + inputCls + '" value="' + DCR.escapeHtml(s.name || "") + '"/>', true) +
                     fld("คำอธิบาย", '<textarea name="description" rows="3" class="' + inputCls + '">' + DCR.escapeHtml(s.description || "") + '</textarea>', false) +
-                    fld("System Owner", userSelect("systemOwnerId", so, s.systemOwnerName), true) +
-                    fld("Service Owner", userSelect("serviceOwnerId", vo, s.serviceOwnerName), true),
+                    fld("System Owner (เดิม — ถ้ามี)", userSelect("systemOwnerId", so, s.systemOwnerName, false), false) +
+                    fld("Service Owner", userSelect("serviceOwnerId", vo, s.serviceOwnerName), true) +
+                    '<div class="rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                    '<p class="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">การมอบหมาย System Owner (ระบบนี้ + สาย)</p>' +
+                    '<div id="soa-list" class="mb-3 space-y-1 text-sm text-slate-500 dark:text-slate-400">กำลังโหลด…</div>' +
+                    '<div class="flex flex-col gap-2 sm:flex-row">' +
+                    '<select name="soaUser" class="' + inputCls + '">' +
+                    (so.length ? '<option value="">— เลือกผู้ใช้ (SYSTEM_OWNER) —</option>' + so.map(u => '<option value="' + u.id + '">' + DCR.escapeHtml(u.fullName) + ' (' + DCR.escapeHtml(u.username) + ')</option>').join("")
+                        : '<option value="">ไม่พบผู้ใช้ที่มีบทบาท SYSTEM_OWNER</option>') +
+                    '</select>' +
+                    '<select name="soaType" class="' + inputCls + '"><option value="HARDWARE">Hardware</option><option value="APPLICATION">Application</option></select>' +
+                    '<button type="button" data-soa-add class="' + B.primary + ' whitespace-nowrap">เพิ่ม</button>' +
+                    '</div>' +
+                    '<p class="mt-1 text-xs text-slate-400">เฉพาะผู้ใช้ที่มีบทบาท SYSTEM_OWNER · 1 ระบบต่อ 1 สาย มีได้หลายคน</p>' +
+                    '</div>',
                 onSubmit: async function (form, close) {
                     await DCR.api("/systems/" + s.systemId, {
                         method: "PUT", body: {
                             name: form.name.value.trim(), description: form.description.value,
-                            systemOwnerId: form.systemOwnerId.value, serviceOwnerId: form.serviceOwnerId.value
+                            systemOwnerId: form.systemOwnerId.value || null, serviceOwnerId: form.serviceOwnerId.value
                         }
                     });
                     close(); DCR.toast("บันทึกระบบสำเร็จ", "success"); loadSystems();
                 }
             });
+            wireSoa(s.systemId);
+        }
+
+        function wireSoa(systemId) {
+            const list = document.getElementById("soa-list");
+            if (!list) return;
+            function load() {
+                list.innerHTML = "กำลังโหลด…";
+                DCR.api("/system-owner-assignments?systemId=" + systemId).then(function (rows) {
+                    if (!rows || !rows.length) { list.innerHTML = '<span class="text-slate-400">ยังไม่มีการมอบหมาย</span>'; return; }
+                    list.innerHTML = rows.map(function (a) {
+                        const badgeTone = a.ownershipType === "HARDWARE" ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200" : "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200";
+                        return '<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 dark:border-slate-800">' +
+                            '<span class="truncate text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(a.userName || "—") +
+                            ' <span class="ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold ' + badgeTone + '">' + (a.ownershipType === "HARDWARE" ? "Hardware" : "Application") + '</span></span>' +
+                            '<button type="button" data-soa-del="' + a.assignmentId + '" class="rounded-md border border-red-200 px-2 py-0.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300">ลบ</button></div>';
+                    }).join("");
+                    list.querySelectorAll("[data-soa-del]").forEach(function (b) {
+                        b.addEventListener("click", async function () {
+                            try { await DCR.api("/system-owner-assignments/" + b.getAttribute("data-soa-del"), { method: "DELETE" }); DCR.toast("ลบการมอบหมายแล้ว", "success"); load(); }
+                            catch (err) { DCR.toast(err.message, "error"); }
+                        });
+                    });
+                }).catch(function () { list.innerHTML = '<span class="text-rose-500">โหลดไม่สำเร็จ</span>'; });
+            }
+            const addBtn = document.querySelector("#modal-root [data-soa-add]");
+            if (addBtn) {
+                addBtn.addEventListener("click", async function () {
+                    const form = addBtn.closest("form");
+                    const userId = form.soaUser.value;
+                    const ownershipType = form.soaType.value;
+                    if (!userId) { DCR.toast("กรุณาเลือกผู้ใช้", "error"); return; }
+                    try {
+                        await DCR.api("/system-owner-assignments", { method: "POST", body: { userId: userId, systemId: systemId, ownershipType: ownershipType } });
+                        DCR.toast("เพิ่มการมอบหมายแล้ว", "success"); load();
+                    } catch (err) { DCR.toast(err.message, "error"); }
+                });
+            }
+            load();
         }
 
         /* ---------- modal infra ---------- */
         const B = {
-            primary: 'rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg'
+            primary: 'dcr-press rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover'
         };
         function fld(label, inner, required) {
-            return '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700">' + label + (required ? ' <span class="text-rose-500">*</span>' : '') + '</label>' + inner + '</div>';
+            return '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">' + label + (required ? ' <span class="text-rose-500">*</span>' : '') + '</label>' + inner + '</div>';
         }
         function modal(config) {
             const root = E("modal-root");
             root.innerHTML =
                 '<div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">' +
-                '<div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-soft">' +
-                '<div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">' +
-                '<h3 class="text-lg font-bold text-slate-800">' + DCR.escapeHtml(config.title) + '</h3>' +
-                '<button type="button" data-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">✕</button></div>' +
+                '<div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-soft dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-800">' +
+                '<h3 class="text-lg font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(config.title) + '</h3>' +
+                '<button type="button" data-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">✕</button></div>' +
                 '<form data-form class="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">' + config.body + '</form>' +
-                '<div class="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">' +
-                '<button type="button" data-close class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white">ยกเลิก</button>' +
+                '<div class="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40">' +
+                '<button type="button" data-close class="dcr-press rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ยกเลิก</button>' +
                 '<button type="submit" data-submit class="' + B.primary + '">' + DCR.escapeHtml(config.submitLabel || "ยืนยัน") + '</button>' +
                 '</div></div></div>';
 

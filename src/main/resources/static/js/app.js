@@ -7,6 +7,23 @@
 
     const TOKEN_KEY = "dcr_token";
     const API = "";
+    const THEME_KEY = "dcr_theme";
+
+    /* ---------------- Theme (light/dark) ---------------- */
+    function applyTheme(theme) {
+        document.documentElement.classList.toggle("dark", theme === "dark");
+    }
+    function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved) { applyTheme(saved); }
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) { applyTheme("dark"); }
+        document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
+            b.addEventListener("click", function () {
+                const dark = document.documentElement.classList.toggle("dark");
+                localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+            });
+        });
+    }
 
     /* ---------------- Auth / token ---------------- */
     function getToken() {
@@ -73,7 +90,17 @@
         const res = await fetch(API + path, { headers: token ? { Authorization: "Bearer " + token } : {} });
         if (res.status === 401) { throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่"); }
         if (res.status === 403) { throw new Error("คุณไม่มีสิทธิ์เข้าถึงไฟล์นี้"); }
-        if (!res.ok) { throw new Error("ไม่สามารถเปิดไฟล์ได้ (" + res.status + ")"); }
+        if (!res.ok) {
+            let msg = "ไม่สามารถเปิดไฟล์ได้ (" + res.status + ")";
+            try {
+                const ct = res.headers.get("content-type") || "";
+                if (ct.indexOf("json") !== -1) {
+                    const body = await res.json();
+                    if (body && body.message) { msg = body.message; }
+                }
+            } catch (e) { /* ignore */ }
+            throw new Error(msg);
+        }
         return URL.createObjectURL(await res.blob());
     }
 
@@ -131,38 +158,42 @@
     }
 
     const STATUS_META = {
-        DRAFT:            { label: "ร่าง",                  badge: "bg-slate-100 text-slate-600",   dot: "bg-slate-400" },
-        SUBMITTED:        { label: "ส่งคำขอแล้ว",           badge: "bg-blue-50 text-blue-700",      dot: "bg-blue-500" },
-        SCREENING:        { label: "กำลังจัดประเภท",         badge: "bg-amber-50 text-amber-700",    dot: "bg-amber-500" },
-        PENDING_APPROVAL: { label: "รอการอนุมัติ",            badge: "bg-brand-100 text-brand-700",   dot: "bg-brand-600" },
-        APPROVED:         { label: "อนุมัติแล้ว",            badge: "bg-emerald-50 text-emerald-700",dot: "bg-emerald-500" },
-        IN_PROGRESS:      { label: "กำลังดำเนินการ",         badge: "bg-violet-100 text-violet-700", dot: "bg-violet-500" },
-        EXECUTION_FAILED: { label: "ดำเนินการไม่สำเร็จ",      badge: "bg-orange-50 text-orange-700",  dot: "bg-orange-500" },
-        MONITORING:       { label: "เฝ้าระวังผลกระทบ",         badge: "bg-cyan-50 text-cyan-700",      dot: "bg-cyan-500" },
-        CLOSED_SUCCESS:   { label: "ปิดคำขอสำเร็จ",          badge: "bg-emerald-100 text-emerald-800",dot: "bg-emerald-600" },
-        CLOSED_FAILED:    { label: "ยุติโดยไม่สำเร็จ",         badge: "bg-rose-100 text-rose-700",     dot: "bg-rose-600" },
-        REJECTED:         { label: "ไม่อนุมัติ",              badge: "bg-red-50 text-red-700",        dot: "bg-red-500" },
-        CANCELLED:        { label: "ยกเลิกแล้ว",             badge: "bg-slate-200 text-slate-600",   dot: "bg-slate-500" }
+        DRAFT:            { label: "ร่าง",                  badge: "bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-200",   dot: "bg-slate-400" },
+        SUBMITTED:        { label: "ส่งคำขอแล้ว",           badge: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200",      dot: "bg-blue-500" },
+        SCREENING:        { label: "กำลังจัดประเภท",         badge: "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200",    dot: "bg-amber-500" },
+        PENDING_REVIEW:   { label: "รอทบทวนผลวิเคราะห์",     badge: "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-200",  dot: "bg-orange-500" },
+        PENDING_APPROVAL: { label: "รอการอนุมัติ",            badge: "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200",   dot: "bg-brand-600" },
+        APPROVED:         { label: "อนุมัติแล้ว",            badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200",dot: "bg-emerald-500" },
+        IN_PROGRESS:      { label: "กำลังดำเนินการ",         badge: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200", dot: "bg-violet-500" },
+        EXECUTION_FAILED: { label: "ดำเนินการไม่สำเร็จ",      badge: "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-200",  dot: "bg-orange-500" },
+        MONITORING:       { label: "เฝ้าระวังผลกระทบ",         badge: "bg-cyan-50 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200",      dot: "bg-cyan-500" },
+        CLOSED_SUCCESS:   { label: "ปิดคำขอสำเร็จ",          badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",dot: "bg-emerald-600" },
+        CLOSED_FAILED:    { label: "ยุติโดยไม่สำเร็จ",         badge: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200",     dot: "bg-rose-600" },
+        ACKNOWLEDGED:     { label: "ลงนามรับทราบ",            badge: "bg-teal-50 text-teal-700 dark:bg-teal-900/40 dark:text-teal-200",       dot: "bg-teal-500" },
+        REJECTED:         { label: "ไม่อนุมัติ",              badge: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200",        dot: "bg-red-500" },
+        CANCELLED:        { label: "ยกเลิกแล้ว",             badge: "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200",   dot: "bg-slate-500" }
     };
     function statusMeta(status) {
-        return STATUS_META[status] || { label: status || "—", badge: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
+        return STATUS_META[status] || { label: status || "—", badge: "bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-200", dot: "bg-slate-400" };
     }
     function statusLabel(status) { return statusMeta(status).label; }
 
     const URGENCY_LABELS = { URGENT: "เร่งด่วน", NON_URGENT: "ไม่เร่งด่วน" };
     const CHANGE_TYPE_LABELS = { EMERGENCY: "ฉุกเฉิน", MAJOR: "ใหญ่", MINOR: "เล็กน้อย", STANDARD: "มาตรฐาน" };
     const IMPACT_LABELS = { HIGH: "สูง", MEDIUM: "ปานกลาง", LOW: "ต่ำ" };
-    const TEST_RESULT_LABELS = { PASS: "ผ่าน", FAIL: "ไม่ผ่าน", NOT_TESTED: "ยังไม่ทดสอบ", CONDITIONAL_PASS: "ผ่านแบบมีเงื่อนไข" };
+    const TEST_RESULT_LABELS = { PASSED: "ผ่าน", FAILED: "ไม่ผ่าน", NOT_TESTED: "ไม่มีการทดสอบ", PASSED_WITH_CONDITIONS: "ผ่านแบบมีเงื่อนไข" };
     const DECISION_LABELS = { APPROVED: "อนุมัติ", REJECTED: "ไม่อนุมัติ" };
 
     const HAPPY_PATH = [
         { status: "DRAFT",            label: "ร่าง" },
         { status: "SUBMITTED",        label: "ส่งคำขอแล้ว" },
         { status: "SCREENING",        label: "กำลังจัดประเภท" },
+        { status: "PENDING_REVIEW",   label: "รอทบทวนผลวิเคราะห์" },
         { status: "PENDING_APPROVAL", label: "รอการอนุมัติ" },
         { status: "APPROVED",         label: "อนุมัติแล้ว" },
         { status: "MONITORING",       label: "เฝ้าระวังผลกระทบ" },
-        { status: "CLOSED_SUCCESS",   label: "ปิดคำขอสำเร็จ" }
+        { status: "CLOSED_SUCCESS",   label: "ปิดคำขอสำเร็จ" },
+        { status: "ACKNOWLEDGED",     label: "ลงนามรับทราบ" }
     ];
     const BRANCH_STATUSES = ["REJECTED", "CANCELLED", "EXECUTION_FAILED", "IN_PROGRESS", "CLOSED_FAILED"];
 
@@ -193,9 +224,54 @@
             '<span class="h-1.5 w-1.5 rounded-full ' + m.dot + '"></span>' + escapeHtml(m.label) + '</span>';
     }
     function urgencyPill(urgency) {
-        if (urgency === "URGENT") return '<span class="inline-flex rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">เร่งด่วน</span>';
-        if (urgency === "NON_URGENT") return '<span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">ไม่เร่งด่วน</span>';
-        return '<span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">—</span>';
+        if (urgency === "URGENT") return '<span class="inline-flex rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600 dark:bg-rose-900/40 dark:text-rose-200">เร่งด่วน</span>';
+        if (urgency === "NON_URGENT") return '<span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">ไม่เร่งด่วน</span>';
+        return '<span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>';
+    }
+
+    /* ---------------- shared builders (empty state / skeleton / chips) ---------------- */
+    /** empty state ที่เป็นมิตร: ไอคอน + ข้อความ + คำใบ้ + ปุ่ม (ถ้ามี) */
+    function emptyState(message, opts) {
+        opts = opts || {};
+        const icon = opts.icon || "📭";
+        const hint = opts.hint ? '<p class="mt-1 text-xs text-slate-400">' + escapeHtml(opts.hint) + '</p>' : "";
+        const action = (opts.actionLabel && opts.actionHref)
+            ? '<a href="' + opts.actionHref + '" class="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">' + escapeHtml(opts.actionLabel) + '</a>'
+            : "";
+        return '<div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-6 py-12 text-center dark:border-slate-700">' +
+            '<span class="dcr-empty-icon">' + icon + '</span>' +
+            '<p class="mt-3 text-sm font-semibold text-slate-600 dark:text-slate-300">' + escapeHtml(message) + '</p>' +
+            hint + action + '</div>';
+    }
+
+    /** แท่ง skeleton (shimmer) กำหนดขนาดผ่านคลาสได้ */
+    function skeleton(cls) {
+        return '<div class="skeleton ' + (cls || "h-16 w-full") + '"></div>';
+    }
+
+    /** skeleton การ์ดหลายใบ */
+    function skeletonCards(n, cls) {
+        let out = "";
+        for (let i = 0; i < (n || 3); i++) out += '<div class="skeleton ' + (cls || "h-44 w-full") + '"></div>';
+        return out;
+    }
+
+    /** chip กลางสำหรับจัดกลุ่ม tag/meta ให้อ่านง่าย */
+    function metaChip(label, value) {
+        return '<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">' +
+            escapeHtml(label) + (value ? ': <span class="font-bold text-slate-700 dark:text-slate-100">' + escapeHtml(value) + '</span>' : "") + '</span>';
+    }
+
+    /** pill กลาง (พื้นอ่อน + ตัวอักษรเข้ม) สำหรับ tag ทั่วไป */
+    function softPill(text, tone) {
+        const tones = {
+            brand: "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200",
+            amber: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200",
+            rose: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-200",
+            emerald: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200",
+            slate: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+        };
+        return '<span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' + (tones[tone] || tones.slate) + '">' + escapeHtml(text) + '</span>';
     }
 
     /* ---------------- toast ---------------- */
@@ -221,12 +297,16 @@
     }
 
     /* ---------------- timeline (Step Wizard แบบที่ 2) ---------------- */
-    function renderTimeline(container, status, history) {
+    function renderTimeline(container, status, history, opts) {
         if (!container) return;
         const reached = {};
         (history || []).forEach(h => {
             if (h && h.newStatus) reached[h.newStatus] = h.changedAt;
         });
+        // ขั้น "ลงนามรับทราบ" เป็น pseudo-step (ไม่ได้เปลี่ยน ChangeStatus) — ใช้ acknowledgedAt จาก opts
+        if (opts && opts.acknowledgedAt) {
+            reached["ACKNOWLEDGED"] = opts.acknowledgedAt;
+        }
 
         const idx = HAPPY_PATH.findIndex(s => s.status === status);
         const isBranch = BRANCH_STATUSES.indexOf(status) !== -1 || idx === -1;
@@ -297,6 +377,7 @@
     }
 
     function initNav() {
+        initTheme();
         if (!getToken()) { window.location.href = "/login"; return; }
 
         const btn = document.getElementById("nav-user-btn");
@@ -316,9 +397,11 @@
             });
             document.addEventListener("click", function () { mobileMenu.classList.add("hidden"); });
         }
+        wireDrawer();
         const out = document.getElementById("logout-btn");
         if (out) out.addEventListener("click", logout);
 
+        initSheets();
         initNotifications();
 
         getMe().then(me => {
@@ -329,6 +412,7 @@
             setText("menu-user-name", name);
             setText("menu-user-email", me.email || me.username || "");
             setText("nav-user-avatar", avatarInitials(name));
+            setText("nav-user-avatar-2", avatarInitials(name));
 
             const rolesHost = document.getElementById("menu-user-roles");
             if (rolesHost) {
@@ -342,6 +426,21 @@
                 if (isAdmin) { el.classList.remove("hidden"); el.classList.add("flex"); }
                 else { el.classList.add("hidden"); el.classList.remove("flex"); }
             });
+
+            // แสดงเมื่อผู้ใช้มีบทบาทใดบทบาทหนึ่งใน data-role-any (คั่นด้วย comma)
+            document.querySelectorAll("[data-role-any]").forEach(function (el) {
+                const allowed = (el.getAttribute("data-role-any") || "").split(",").map(function (s) { return s.trim(); });
+                const ok = Array.isArray(me.roles) && me.roles.some(function (r) { return allowed.indexOf(r) !== -1; });
+                if (ok) { el.classList.remove("hidden"); el.classList.add("flex"); }
+                else { el.classList.add("hidden"); el.classList.remove("flex"); }
+            });
+
+            // บังคับกรอกข้อมูลส่วนตัวเมื่อเข้าสู่ระบบครั้งแรก (โปรไฟล์ยังไม่ครบ: ตำแหน่ง/เบอร์/หน่วยงาน)
+            const here = window.location.pathname;
+            if (me.profileComplete === false && here !== "/profile" && here !== "/login") {
+                window.location.href = "/profile?first=1";
+                return;
+            }
 
             document.dispatchEvent(new CustomEvent("dcr:me", { detail: me }));
         }).catch(() => { /* 401 handled by api() */ });
@@ -360,13 +459,74 @@
         });
     }
 
+    /* ---------------- hamburger drawer (จอเล็ก/แท็บเล็ต) ---------------- */
+    function wireDrawer() {
+        const hamburger = document.getElementById("nav-hamburger-btn");
+        const drawer = document.getElementById("nav-drawer");
+        if (!hamburger || !drawer) return;
+        const backdrop = document.getElementById("nav-drawer-backdrop");
+        let opened = false;
+
+        function openDrawer() {
+            opened = true;
+            if (backdrop) backdrop.classList.remove("hidden");
+            drawer.classList.remove("hidden");
+            requestAnimationFrame(function () { drawer.classList.remove("-translate-x-full"); });
+            hamburger.setAttribute("aria-expanded", "true");
+        }
+        function closeDrawer() {
+            if (!opened) return;
+            opened = false;
+            drawer.classList.add("-translate-x-full");
+            hamburger.setAttribute("aria-expanded", "false");
+            setTimeout(function () {
+                if (!opened) drawer.classList.add("hidden");
+                if (backdrop) backdrop.classList.add("hidden");
+            }, 200);
+        }
+
+        hamburger.addEventListener("click", function (e) { e.stopPropagation(); opened ? closeDrawer() : openDrawer(); });
+        const closeBtn = document.getElementById("nav-drawer-close");
+        if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+        if (backdrop) backdrop.addEventListener("click", closeDrawer);
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+        // ปิดอัตโนมัติเมื่อกดลิงก์ในเมนู
+        drawer.querySelectorAll("a").forEach(function (a) { a.addEventListener("click", closeDrawer); });
+    }
+
+    /* ---------------- bottom sheets ---------------- */
+    function initSheets() {
+        const backdrop = document.getElementById("sheet-backdrop");
+        function open(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (backdrop) backdrop.classList.remove("hidden");
+            el.classList.remove("hidden");
+            requestAnimationFrame(function () { el.classList.remove("translate-y-full"); });
+            el.dataset.open = "1";
+        }
+        function closeAll() {
+            document.querySelectorAll(".sheet").forEach(function (el) {
+                if (el.dataset.open !== "1") return;
+                el.classList.add("translate-y-full");
+                setTimeout(function () { el.classList.add("hidden"); el.dataset.open = "0"; }, 220);
+            });
+            if (backdrop) backdrop.classList.add("hidden");
+        }
+        document.querySelectorAll("[data-sheet]").forEach(function (b) {
+            b.addEventListener("click", function (e) { e.stopPropagation(); open(b.getAttribute("data-sheet")); });
+        });
+        document.querySelectorAll("[data-sheet-close]").forEach(function (b) { b.addEventListener("click", closeAll); });
+        if (backdrop) backdrop.addEventListener("click", closeAll);
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+    }
+
     /* ---------------- notifications ---------------- */
     function initNotifications() {
         const btn = document.getElementById("nav-notif-btn");
-        const menu = document.getElementById("nav-notif-menu");
         const list = document.getElementById("nav-notif-list");
         const badge = document.getElementById("nav-notif-dot");
-        if (!btn || !menu || !list) return;
+        if (!btn || !list) return;
 
         function refreshCount() {
             api("/notifications/unread-count").then(function (r) {
@@ -404,14 +564,8 @@
             }).catch(function () { list.innerHTML = ""; });
         }
 
-        btn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            closeNavMenus("nav-notif-menu");
-            const hidden = menu.classList.toggle("hidden");
-            if (!hidden) loadList();
-        });
-        menu.addEventListener("click", function (e) { e.stopPropagation(); });
-        document.addEventListener("click", function () { menu.classList.add("hidden"); });
+        // เปิด sheet แจ้งเตือน (ปุ่มมี data-sheet แล้ว) → โหลดรายการล่าสุด
+        btn.addEventListener("click", function () { loadList(); });
 
         const readAll = document.getElementById("nav-notif-readall");
         if (readAll) readAll.addEventListener("click", function (e) {
@@ -420,6 +574,7 @@
         });
 
         refreshCount();
+        loadList();
     }
 
     /* ---------------- expose ---------------- */
@@ -428,8 +583,9 @@
         getMe, hasRole, initNav,
         roleLabel, statusMeta, statusLabel, statusPill, urgencyPill,
         renderTimeline, wireAccordion, toast,
+        emptyState, skeleton, skeletonCards, metaChip, softPill,
         escapeHtml, fmtDate, fmtDateTime, avatarInitials,
-        openFile, downloadFile, loadThumb,
+        openFile, downloadFile, loadThumb, fetchBlobUrl,
         ROLE_LABELS, STATUS_META, URGENCY_LABELS, CHANGE_TYPE_LABELS, IMPACT_LABELS,
         TEST_RESULT_LABELS, DECISION_LABELS, HAPPY_PATH, BRANCH_STATUSES
     };

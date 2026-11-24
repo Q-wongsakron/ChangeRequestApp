@@ -3,139 +3,152 @@
 <head th:replace="~{fragments/layout :: head('รายละเอียดคำร้อง')}"></head>
 <body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
 <header th:replace="~{fragments/layout :: topnav('requests')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('requests')}"></nav>
 
-<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+<main class="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6">
 
-    <!-- ============ Step Wizard แบบที่ 2 : Status Timeline ============ -->
-    <section class="mb-6 rounded-2xl bg-white p-6 shadow-card">
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-start gap-4">
-                <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-                </span>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h1 id="req-code" class="text-2xl font-extrabold text-slate-800">กำลังโหลด…</h1>
-                        <span id="req-status"></span>
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3 flex min-w-0 items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/requests" class="focus-ring flex-none hover:text-brand-700">คำขอของฉัน</a>
+        <span aria-hidden="true" class="flex-none">/</span>
+        <span class="min-w-0 truncate font-semibold text-slate-600 dark:text-slate-300">รายละเอียดคำขอ</span>
+    </nav>
+
+    <!-- ===================== Summary ===================== -->
+    <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:p-6">
+        <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <h1 id="req-code" class="truncate text-[22px] font-extrabold leading-tight text-slate-900 dark:text-white lg:text-[28px]">กำลังโหลด…</h1>
+                <button type="button" id="copy-cr" title="คัดลอกเลขที่คำขอ" aria-label="คัดลอกเลขที่คำขอ" class="focus-ring flex h-11 w-11 flex-none items-center justify-center rounded-xl text-slate-400 hover:text-brand-700">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+                <span id="req-status"></span>
+            </div>
+            <button type="button" data-sheet="sheet-more" aria-label="ตัวเลือกเพิ่มเติม" class="focus-ring flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-200 text-slate-500 dark:border-slate-700 lg:hidden">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+            <div class="hidden flex-none items-center gap-2 lg:flex">
+                <a id="print-link" href="#" class="focus-ring dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">พิมพ์ / PDF (ฟอร์ม ISMS-3FM-011)</a>
+            </div>
+        </div>
+        <p id="req-sub" class="mt-3 text-sm text-slate-500 dark:text-slate-400">—</p>
+        <div class="mt-4 grid grid-cols-2 gap-2 lg:hidden">
+            <a id="print-link-m" href="#" class="focus-ring dcr-press flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-gradient px-3 text-sm font-bold text-white transition hover:shadow-hover">พิมพ์ / PDF</a>
+            <button type="button" id="clone-m" class="focus-ring hidden min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ส่งคำขอใหม่ (คัดลอก)</button>
+        </div>
+    </section>
+
+    <!-- ===================== Progress Stepper ===================== -->
+    <section class="mt-3 w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:mt-4 lg:p-5">
+        <!-- Mobile: compact + collapse -->
+        <div class="lg:hidden">
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-base font-bold text-slate-900 dark:text-white">ความคืบหน้า</p>
+                    <p id="step-caption" class="text-xs text-slate-400">—</p>
+                </div>
+                <button type="button" id="step-toggle" aria-expanded="false" class="focus-ring flex-none rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ดูทั้งหมด</button>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div id="step-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-brand-500 to-indigo-500"></div></div>
+            <ol id="steps-mobile" class="mt-3 space-y-0" role="list"></ol>
+        </div>
+        <!-- Tablet + Desktop: horizontal -->
+        <ol id="steps-h" class="no-scrollbar hidden snap-x snap-mandatory items-start gap-0 overflow-x-auto pb-1 md:flex"></ol>
+        <p id="monitoring-hint" class="mt-3 hidden rounded-xl bg-cyan-50 px-4 py-2 text-xs font-medium text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-200"></p>
+        <div id="timeline" class="hidden"></div>
+    </section>
+
+    <!-- ===================== Action card (mobile/tablet) ===================== -->
+    <section class="mt-3 w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:hidden">
+        <div class="mb-3 flex items-start gap-3">
+            <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-brand-gradient text-white"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span>
+            <div class="min-w-0"><p class="text-base font-bold text-slate-900 dark:text-white">การดำเนินการ</p><p id="action-status-m" class="text-xs text-slate-400">—</p></div>
+        </div>
+        <div id="action-list-m" class="space-y-4"></div>
+    </section>
+
+    <!-- ===================== Body ===================== -->
+    <div class="mt-3 grid w-full min-w-0 gap-3 lg:mt-6 lg:grid-cols-3 lg:gap-6">
+
+        <!-- Main column -->
+        <div class="min-w-0 space-y-3 lg:col-span-2 lg:space-y-4">
+            <section id="sections" class="w-full min-w-0 rounded-2xl bg-white shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+                <!-- Sticky tabs -->
+                <div class="sticky top-14 z-30 w-full rounded-t-2xl border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:static lg:bg-transparent">
+                    <div class="relative w-full min-w-0">
+                        <div class="no-scrollbar flex w-full max-w-full overflow-x-auto overscroll-x-contain px-1" role="tablist" aria-label="รายละเอียดคำขอ">
+                            <button role="tab" aria-selected="true" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-brand-600 px-3 py-3 text-[14px] font-bold text-brand-700 dark:text-brand-300" data-tab="overview">ภาพรวม</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="impact">Impact</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="approvals">การอนุมัติ</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="execution">ผลดำเนินงาน</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="files">ไฟล์แนบ <span id="files-count" class="rounded-full bg-slate-100 px-1.5 text-[11px] dark:bg-slate-800">0</span></button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="rollback">กู้คืนระบบ</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="ack">รับทราบ</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="meeting">ประชุม</button>
+                            <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="history">ประวัติ</button>
+                        </div>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent dark:from-slate-900" aria-hidden="true"></div>
                     </div>
-                    <p id="req-sub" class="mt-0.5 text-sm text-slate-400">—</p>
                 </div>
-            </div>
-            <a id="print-link" href="#" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">พิมพ์ / PDF</a>
-        </div>
-        <div id="timeline" class="overflow-x-auto pb-2">
-            <div class="h-24 animate-pulse rounded-2xl bg-slate-100"></div>
-        </div>
-        <p id="monitoring-hint" class="mt-3 hidden rounded-xl bg-cyan-50 px-4 py-2 text-xs font-medium text-cyan-700"></p>
-    </section>
 
-    <!-- ============ Action panel ============ -->
-    <section class="mb-6 rounded-2xl bg-white p-6 shadow-card">
-        <div class="mb-4 flex items-center gap-3">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-gradient text-white">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-            </span>
-            <div>
-                <h2 class="text-lg font-bold text-slate-800">การดำเนินการ</h2>
-                <p class="text-xs text-slate-400">ปุ่มที่คุณทำได้ในสถานะปัจจุบัน เรียงตามความสำคัญ (ขั้นตอนถัดไป → ตัวเลือก → ระวัง)</p>
-            </div>
-        </div>
-        <div id="action-list" class="space-y-5"></div>
-    </section>
+                <div class="dt-panel w-full min-w-0 p-4 sm:p-6" data-panel="overview"><div id="general" class="skeleton h-24 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="impact"><div id="impact" class="skeleton h-20 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="approvals"><div id="approvals" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="execution"><div id="execution" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="files"><div id="attachment-groups" class="space-y-5"><div class="skeleton h-24 w-full"></div></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="rollback"><div id="rollbacks" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="ack"><div id="acknowledge" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="meeting"><div id="meeting" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="history"><div id="history" class="skeleton h-16 w-full"></div></div>
+            </section>
 
-    <!-- ============ Sections ============ -->
-    <div class="space-y-4" id="sections">
-
-        <!-- ข้อมูลทั่วไป -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">ข้อมูลทั่วไป</span>
-                <svg data-accordion-chevron style="transform: rotate(180deg)" class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="border-t border-slate-100 px-6 py-5"><div id="general" class="h-24 animate-pulse rounded-xl bg-slate-100"></div></div>
-        </section>
-
-        <!-- Impact Analysis -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.3 1.8 19a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">Impact Analysis</span>
-                <span id="impact-action"></span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5"><div id="impact" class="h-20 animate-pulse rounded-xl bg-slate-100"></div></div>
-        </section>
-
-        <!-- ประวัติการอนุมัติ -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">ประวัติการอนุมัติ</span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5"><div id="approvals" class="h-16 animate-pulse rounded-xl bg-slate-100"></div></div>
-        </section>
-
-        <!-- ผลการดำเนินงาน -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">ผลการดำเนินงาน</span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5"><div id="execution" class="h-16 animate-pulse rounded-xl bg-slate-100"></div></div>
-        </section>
-
-        <!-- ไฟล์แนบ -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-cyan-600">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05 12.25 20.2a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">ไฟล์แนบ</span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5">
-                <div id="attachment-groups" class="space-y-5">
-                    <div class="h-24 animate-pulse rounded-xl bg-slate-100"></div>
+            <!-- เอกสารที่สร้าง (PDF) -->
+            <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 sm:p-5">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-base font-bold text-slate-900 dark:text-white">เอกสารที่สร้าง (PDF)</p>
+                    <p class="text-xs text-slate-400">แบบฟอร์ม ISMS-3FM-011</p>
                 </div>
-            </div>
-        </section>
+                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <button id="pdf-download" type="button" class="focus-ring dcr-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:shadow-hover sm:flex-none">ดาวน์โหลด PDF</button>
+                    <button id="pdf-open" type="button" class="focus-ring dcr-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:flex-none">เปิดในแท็บใหม่</button>
+                    <button id="pdf-refresh" type="button" class="focus-ring dcr-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:flex-none">รีเฟรช</button>
+                    <span id="pdf-status" class="self-center text-xs text-slate-400"></span>
+                </div>
+                <div id="pdf-embed" class="mt-3 hidden w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40"></div>
+            </section>
+        </div>
 
-        <!-- คำร้องกู้คืน (Rollback) -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">คำร้องกู้คืน (Rollback)</span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5">
-                <div id="rollbacks" class="h-16 animate-pulse rounded-xl bg-slate-100"></div>
-            </div>
-        </section>
+        <!-- Sidebar (desktop) -->
+        <aside class="w-full min-w-0 space-y-3 lg:sticky lg:top-24 lg:space-y-6 lg:self-start">
+            <section class="hidden w-full rounded-2xl bg-white p-5 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 lg:block">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">สถานะปัจจุบัน</p>
+                <p id="sidebar-status" class="mt-1 text-lg font-extrabold text-brand-700 dark:text-brand-300">—</p>
+                <p id="sidebar-responsible" class="mt-1 text-sm text-slate-500 dark:text-slate-400">—</p>
+                <div id="action-list" class="mt-4 space-y-4"></div>
+            </section>
 
-        <!-- ประวัติสถานะ -->
-        <section class="rounded-2xl bg-white shadow-card" data-accordion>
-            <button type="button" data-accordion-header class="flex w-full items-center gap-3 px-6 py-4 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
-                </span>
-                <span class="flex-1 text-lg font-bold text-slate-800">ประวัติสถานะ</span>
-                <svg data-accordion-chevron class="h-5 w-5 text-slate-400 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div data-accordion-body class="hidden border-t border-slate-100 px-6 py-5"><div id="history" class="h-16 animate-pulse rounded-xl bg-slate-100"></div></div>
-        </section>
+            <!-- กำหนดการสำคัญ -->
+            <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 sm:p-5">
+                <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">กำหนดการสำคัญ</p>
+                <dl id="sidebar-schedule" class="space-y-2 text-sm"></dl>
+            </section>
+
+            <!-- ผู้เกี่ยวข้อง -->
+            <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 sm:p-5">
+                <p class="mb-3 text-sm font-bold text-slate-900 dark:text-white">ผู้เกี่ยวข้อง</p>
+                <ul id="sidebar-people" class="space-y-3"></ul>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Bottom sheet: ตัวเลือกเพิ่มเติม (มือถือ) -->
+    <div id="sheet-more" class="sheet fixed inset-x-0 bottom-0 z-[61] hidden w-full translate-y-full rounded-t-2xl bg-white p-4 shadow-card pb-safe dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="ตัวเลือกเพิ่มเติม">
+        <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+        <p class="mb-2 text-sm font-bold text-slate-900 dark:text-white">ตัวเลือกเพิ่มเติม</p>
+        <button type="button" id="more-pdf" class="focus-ring flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">พิมพ์ / PDF (ISMS-3FM-011)</button>
+        <button type="button" id="more-clone" class="focus-ring hidden min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">ส่งคำขอใหม่ (คัดลอก)</button>
+        <button type="button" id="more-rollback" class="focus-ring hidden min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">เปิดคำร้องกู้คืนระบบ</button>
+        <button type="button" data-sheet-close class="focus-ring mt-2 min-h-[44px] w-full rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ปิด</button>
     </div>
 </main>
 
@@ -147,6 +160,37 @@
         DCR.initNav();
         DCR.wireAccordion(document.getElementById("sections"));
 
+        /* ---------- Tabs (ภาพรวม / Impact / ...) ---------- */
+        document.querySelectorAll(".dt-tab").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                document.querySelectorAll(".dt-tab").forEach(function (b) {
+                    b.setAttribute("aria-selected", "false");
+                    b.classList.remove("border-brand-600", "text-brand-700", "dark:text-brand-300", "font-bold");
+                    b.classList.add("border-transparent", "text-slate-500", "font-semibold");
+                });
+                btn.setAttribute("aria-selected", "true");
+                btn.classList.add("border-brand-600", "text-brand-700", "dark:text-brand-300", "font-bold");
+                btn.classList.remove("border-transparent", "text-slate-500", "font-semibold");
+                document.querySelectorAll(".dt-panel").forEach(function (p) {
+                    p.classList.toggle("hidden", p.dataset.panel !== btn.dataset.tab);
+                });
+                btn.scrollIntoView({ inline: "center", block: "nearest" });
+            });
+        });
+
+        /* ---------- Copy CR ---------- */
+        const copyBtn = document.getElementById("copy-cr");
+        if (copyBtn) copyBtn.addEventListener("click", function () {
+            const codeEl = document.getElementById("req-code");
+            const code = codeEl ? codeEl.textContent.trim() : "";
+            if (navigator.clipboard && code) navigator.clipboard.writeText(code);
+            const info = document.createElement("span");
+            info.className = "text-xs font-semibold text-emerald-600";
+            info.textContent = "คัดลอกแล้ว";
+            copyBtn.after(info);
+            setTimeout(function () { info.remove(); }, 1500);
+        });
+
         const id = window.location.pathname.split("/").filter(Boolean).pop();
         let ME = null;
         let REQ = null;
@@ -155,11 +199,15 @@
 
         /* ---------- helpers ---------- */
         function infoRow(label, value) {
-            return '<div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center"><dt class="w-52 flex-none text-sm font-semibold text-slate-500">' + label + '</dt>' +
-                '<dd class="text-sm text-slate-800">' + (value === null || value === undefined || value === "" ? "—" : value) + '</dd></div>';
+            return '<div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center"><dt class="w-52 flex-none text-sm font-semibold text-slate-500 dark:text-slate-400">' + label + '</dt>' +
+                '<dd class="text-sm text-slate-800 dark:text-slate-100">' + (value === null || value === undefined || value === "" ? "—" : value) + '</dd></div>';
         }
-        function empty(msg) { return '<p class="rounded-xl bg-slate-50 px-4 py-5 text-center text-sm text-slate-400">' + DCR.escapeHtml(msg) + '</p>'; }
-        function loadingBlock() { return '<div class="h-16 animate-pulse rounded-xl bg-slate-100"></div>'; }
+        function empty(msg) {
+            return '<div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center dark:border-slate-700">' +
+                '<span class="dcr-empty-icon">🗂️</span>' +
+                '<p class="mt-2 text-sm font-medium text-slate-400">' + DCR.escapeHtml(msg) + '</p></div>';
+        }
+        function loadingBlock() { return '<div class="skeleton h-16 w-full"></div>'; }
 
         /* ---------- load ---------- */
         DCR.getMe().then(function (me) {
@@ -170,12 +218,16 @@
             renderHeader(req);
             renderGeneral(req);
             renderActions(req, ME);
+            loadSidebar(req);
             loadHistory();
             loadImpact();
             loadApprovals();
             loadExecution();
             loadAttachments();
             loadRollbacks();
+            loadMeeting();
+            renderAcknowledge();
+            loadPdfPreview();
         }).catch(function (err) {
             E("req-code").textContent = "ไม่พบคำร้อง";
             E("req-sub").textContent = err.message;
@@ -187,43 +239,214 @@
         function renderHeader(req) {
             E("req-code").textContent = req.changeCode || "ฉบับร่าง";
             E("req-status").innerHTML = DCR.statusPill(req.status) +
-                (req.requiresCabApproval ? ' <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">ต้องอนุมัติโดย CAB</span>' : "");
-            E("req-sub").innerHTML = "ผู้ยื่น: " + DCR.escapeHtml(req.requesterName || "—") +
-                " · ระบบ: " + DCR.escapeHtml(req.systemName || "—") +
-                " · สร้างเมื่อ " + DCR.fmtDateTime(req.createdAt);
+                (req.changeCategory ? ' <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">ประเภท: ' + (req.changeCategory === "HARDWARE" ? "Hardware" : "Application") + '</span>' : "") +
+                (req.requiresCabApproval ? ' <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-200">ต้องอนุมัติโดย CAB</span>' : "");
+            E("req-sub").innerHTML =
+                '<dl class="grid grid-cols-2 gap-x-4 gap-y-2 lg:hidden">' +
+                    '<div class="min-w-0"><dt class="text-xs text-slate-500">ผู้ยื่น</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(req.requesterName || "—") + '</dd></div>' +
+                    '<div class="min-w-0"><dt class="text-xs text-slate-500">ระบบ</dt><dd class="break-words font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(req.systemName || "—") + '</dd></div>' +
+                    '<div class="col-span-2 min-w-0"><dt class="text-xs text-slate-500">วันที่สร้าง</dt><dd class="font-semibold text-slate-900 dark:text-white">' + DCR.fmtDateTime(req.createdAt) + '</dd></div>' +
+                '</dl>' +
+                '<div class="hidden flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-500 dark:text-slate-400 lg:flex">' +
+                    '<span>ผู้ยื่น: <b class="font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(req.requesterName || "—") + '</b></span>' +
+                    '<span>ระบบ: <b class="font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(req.systemName || "—") + '</b></span>' +
+                    '<span>วันที่สร้าง: <b class="font-semibold text-slate-900 dark:text-white">' + DCR.fmtDateTime(req.createdAt) + '</b></span>' +
+                '</div>';
+            const pdfHandler = function () {
+                DCR.downloadFile("/api/change-requests/" + id + "/export/pdf", (req.changeCode || "draft") + ".pdf");
+                return false;
+            };
             const pl = E("print-link");
-            if (pl) pl.setAttribute("href", "/requests/" + id + "/print");
+            if (pl) { pl.setAttribute("href", "#"); pl.onclick = pdfHandler; }
+            const plm = E("print-link-m");
+            if (plm) { plm.setAttribute("href", "#"); plm.onclick = pdfHandler; }
         }
 
         function renderGeneral(req) {
+            const assigneeText = (req.assigneeDetails && req.assigneeDetails.length)
+                ? req.assigneeDetails.map(function (a) { return DCR.escapeHtml(a.name || "—") + (a.duty ? " (" + DCR.escapeHtml(a.duty) + ")" : ""); }).join(", ")
+                : ((req.assignees && req.assignees.length) ? DCR.escapeHtml(req.assignees.join(", ")) : "—");
+            const externalBlock = req.externalRequester
+                ? infoRow("ผู้ร้องขอ (บุคคลภายนอก)", DCR.escapeHtml(req.externalRequesterName || "—") +
+                        (req.externalRequesterPosition ? " · " + DCR.escapeHtml(req.externalRequesterPosition) : "")) +
+                  infoRow("ติดต่อ (ภายนอก)", DCR.escapeHtml(req.externalRequesterPhone || "—") + " · " + DCR.escapeHtml(req.externalRequesterEmail || "—")) +
+                  infoRow("หน่วยงาน (ภายนอก)", DCR.escapeHtml(req.externalRequesterDepartment || "—")) +
+                  infoRow("ผู้ดูแลระบบ จนท. DBD ที่ลงนามกำกับ", DCR.escapeHtml(req.sponsorSystemAdminName || "—") + (req.sponsorSignedAt ? " · " + DCR.fmtDateTime(req.sponsorSignedAt) : ""))
+                : "";
             E("general").outerHTML = '<div id="general"><dl class="divide-y divide-slate-100">' +
                 infoRow("เลขที่คำขอ", DCR.escapeHtml(req.changeCode || "—")) +
+                infoRow("เลขอ้างอิงเหตุการณ์ (Incident ID)", DCR.escapeHtml(req.incidentId || "—")) +
                 infoRow("สถานะ", DCR.statusPill(req.status)) +
                 infoRow("ความเร่งด่วน", DCR.urgencyPill(req.urgency)) +
                 infoRow("ประเภทการเปลี่ยนแปลง", req.changeType ? DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[req.changeType] || req.changeType) : "—") +
+                infoRow("หมวดการเปลี่ยนแปลง", req.changeCategory ? (req.changeCategory === "HARDWARE" ? "Hardware" : "Application") : "—") +
                 infoRow("ระดับผลกระทบ", req.impactLevel ? DCR.escapeHtml(DCR.IMPACT_LABELS[req.impactLevel] || req.impactLevel) : "—") +
                 infoRow("แนวทางอนุมัติ", req.requiresCabApproval ? "CAB (Major/Emergency)" : "Service Owner (Minor)") +
                 infoRow("ผู้ยื่นคำขอ", DCR.escapeHtml(req.requesterName || "—")) +
                 infoRow("ระบบที่เกี่ยวข้อง", DCR.escapeHtml(req.systemName || "—")) +
-                infoRow("ผู้รับผิดชอบ (Assignee)", (req.assignees && req.assignees.length) ? DCR.escapeHtml(req.assignees.join(", ")) : "—") +
+                infoRow("ผู้รับผิดชอบ (Assignee)", assigneeText) +
                 infoRow("วันที่คาดว่าจะเสร็จ", DCR.fmtDate(req.expectedCompletionDate)) +
                 infoRow("วันที่ส่งคำขอ", DCR.fmtDateTime(req.submittedAt)) +
+                externalBlock +
                 (req.acknowledgedByName ? infoRow("ลงนามรับทราบโดย", DCR.escapeHtml(req.acknowledgedByName) + (req.acknowledgedAt ? " · " + DCR.fmtDateTime(req.acknowledgedAt) : "")) : "") +
                 '<div class="py-3"><dt class="mb-1 text-sm font-semibold text-slate-500">รายละเอียดการเปลี่ยนแปลง</dt>' +
-                '<dd class="whitespace-pre-line rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">' + DCR.escapeHtml(req.changeDetails || "—") + '</dd></div></dl></div>';
+                '<dd class="whitespace-pre-line rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">' + DCR.escapeHtml(req.changeDetails || "—") + '</dd></div>' +
+                '<div class="py-3"><dt class="mb-1 text-sm font-semibold text-slate-500">เหตุผลการเปลี่ยนแปลง</dt>' +
+                '<dd class="whitespace-pre-line rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">' + DCR.escapeHtml(req.changeReason || "—") + '</dd></div></dl></div>';
         }
 
         /* ---------- sections ---------- */
         function loadHistory() {
             DCR.api("/change-requests/" + id + "/status-history").then(function (hist) {
-                DCR.renderTimeline(E("timeline"), REQ ? REQ.status : null, hist || []);
+                renderStepper(REQ ? REQ.status : null, hist || [], REQ ? REQ.acknowledgedAt : null);
                 renderHistory(hist || []);
                 renderMonitoringHint(hist || []);
             }).catch(function () {
-                DCR.renderTimeline(E("timeline"), REQ ? REQ.status : null, []);
+                renderStepper(REQ ? REQ.status : null, [], REQ ? REQ.acknowledgedAt : null);
                 E("history").outerHTML = '<div id="history">' + empty("ไม่มีประวัติสถานะ") + '</div>';
                 renderMonitoringHint([]);
             });
+        }
+
+        /* ---------- Progress stepper (mobile vertical + desktop horizontal) ---------- */
+        const STEP_DEFS = [
+            ["SUBMITTED", "ส่งคำขอ"],
+            ["SCREENING", "จัดประเภท & จัดระดับ"],
+            ["PENDING_REVIEW", "วิเคราะห์ผลกระทบ + มอบหมาย"],
+            ["PENDING_APPROVAL", "รอการอนุมัติ"],
+            ["APPROVED", "อนุมัติแล้ว"],
+            ["IN_PROGRESS", "ดำเนินการ + ทดสอบ"],
+            ["MONITORING", "เฝ้าระวังผลกระทบ"],
+            ["CLOSED_SUCCESS", "ปิดสำเร็จ"],
+            ["ACKNOWLEDGED", "ลงนามรับทราบ"]
+        ];
+        let STEP_COLLAPSED = true;
+        let LAST_HIST = [];
+
+        function renderStepper(status, hist, acknowledgedAt) {
+            LAST_HIST = hist || [];
+            const reached = {};
+            LAST_HIST.forEach(function (h) { if (h && h.newStatus) reached[h.newStatus] = h.changedAt; });
+            if (acknowledgedAt) reached["ACKNOWLEDGED"] = acknowledgedAt;
+
+            let current = STEP_DEFS.findIndex(function (s) { return s[0] === status; });
+            if (current < 0) {
+                // สถานะสาขา (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) — หา index จากสถานะที่เคยถึง
+                current = STEP_DEFS.length - 1;
+                for (let i = STEP_DEFS.length - 1; i >= 0; i--) { if (reached[STEP_DEFS[i][0]]) { current = i; break; } }
+            }
+            const n = STEP_DEFS.length;
+            const caption = E("step-caption");
+            if (caption) caption.textContent = "ขั้นที่ " + (current + 1) + " จาก " + n + " · " + STEP_DEFS[current][1];
+            const bar = E("step-bar");
+            if (bar) bar.style.width = Math.round((current / (n - 1)) * 100) + "%";
+
+            const mobile = E("steps-mobile");
+            if (mobile) {
+                mobile.innerHTML = STEP_DEFS.map(function (s, i) {
+                    const done = i < current || reached[s[0]];
+                    const isCur = i === current && !reached[s[0]] ? true : (i === current);
+                    const when = reached[s[0]] ? DCR.fmtDateTime(reached[s[0]]) : (i <= current ? "" : "ยังไม่ถึงขั้นนี้");
+                    let circle;
+                    if (isCur) {
+                        circle = '<span class="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">' + (i + 1) + '</span>';
+                    } else if (done) {
+                        circle = '<span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>';
+                    } else {
+                        circle = '<span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span>';
+                    }
+                    const nameCls = isCur ? "font-bold text-brand-700 dark:text-brand-300" : (done ? "font-semibold text-slate-900 dark:text-white" : "font-semibold text-slate-500 dark:text-slate-400");
+                    const wrapCls = isCur ? "-mx-2 rounded-xl bg-brand-50 px-2 py-2 dark:bg-brand-900/20" : "pb-4";
+                    return '<li class="step-item flex gap-3 ' + wrapCls + '" data-idx="' + i + '">' + circle +
+                        '<div class="min-w-0"><p class="text-[15px] ' + nameCls + '">' + DCR.escapeHtml(s[1]) + '</p>' +
+                        '<p class="text-xs text-slate-400">' + DCR.escapeHtml(when) + '</p></div></li>';
+                }).join("");
+                applyStepCollapse();
+            }
+
+            const horiz = E("steps-h");
+            if (horiz) {
+                let html = "";
+                STEP_DEFS.forEach(function (s, i) {
+                    if (i > 0) {
+                        const lineCls = i <= current ? "border-emerald-200 dark:border-emerald-900" : "border-slate-200 dark:border-slate-800";
+                        html += '<li class="mt-3 min-w-[20px] flex-1 border-t-2 ' + lineCls + '" aria-hidden="true"></li>';
+                    }
+                    const done = i < current;
+                    const isCur = i === current;
+                    const head = isCur
+                        ? '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">' + (i + 1) + '</span>'
+                        : done
+                            ? '<span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>'
+                            : '<span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span>';
+                    const nameCls = isCur ? "text-sm font-bold text-brand-700 dark:text-brand-300" : "text-[11px] text-slate-400";
+                    const when = reached[s[0]] ? '<span class="text-[11px] text-slate-400">' + DCR.escapeHtml(DCR.fmtDateTime(reached[s[0]])) + '</span>' : '';
+                    html += '<li class="flex min-w-[104px] snap-center flex-col items-center"' + (isCur ? ' aria-current="step" id="step-current-h"' : '') + '>' + head +
+                        '<span class="mt-2 ' + nameCls + '">' + DCR.escapeHtml(s[1]) + '</span>' + when + '</li>';
+                });
+                horiz.innerHTML = html;
+                const cur = E("step-current-h");
+                if (cur && window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) {
+                    cur.scrollIntoView({ inline: "center", block: "nearest" });
+                }
+            }
+        }
+
+        function applyStepCollapse() {
+            const items = document.querySelectorAll("#steps-mobile .step-item");
+            const toggle = E("step-toggle");
+            const cap = E("step-caption") ? E("step-caption").textContent : "";
+            const mm = cap.match(/ขั้นที่\s*(\d+)/);
+            const idx = mm ? (parseInt(mm[1], 10) - 1) : -1;
+            items.forEach(function (li, i) {
+                li.classList.toggle("hidden", STEP_COLLAPSED && Math.abs(i - idx) > 1);
+            });
+            if (toggle) {
+                toggle.textContent = STEP_COLLAPSED ? "ดูทั้งหมด" : "ย่อ";
+                toggle.setAttribute("aria-expanded", String(!STEP_COLLAPSED));
+            }
+        }
+
+        // ปุ่มขยาย/ย่อ stepper (มือถือ)
+        (function () {
+            const toggle = E("step-toggle");
+            if (toggle) toggle.addEventListener("click", function () {
+                STEP_COLLAPSED = !STEP_COLLAPSED;
+                applyStepCollapse();
+            });
+        })();
+
+        /* ---------- Sidebar: กำหนดการสำคัญ + ผู้เกี่ยวข้อง ---------- */
+        function loadSidebar(req) {
+            const sched = E("sidebar-schedule");
+            if (sched) {
+                const rows = [
+                    ["วันที่สร้าง", DCR.fmtDateTime(req.createdAt)],
+                    ["วันที่ส่งคำขอ", req.submittedAt ? DCR.fmtDateTime(req.submittedAt) : "—"],
+                    ["วันที่คาดว่าจะเสร็จ", req.expectedCompletionDate ? DCR.fmtDate(req.expectedCompletionDate) : "—"],
+                    ["ลงนามรับทราบ", req.acknowledgedAt ? DCR.fmtDateTime(req.acknowledgedAt) : "—"]
+                ];
+                sched.innerHTML = rows.map(function (r) {
+                    return '<div class="flex justify-between gap-4"><dt class="text-slate-500 dark:text-slate-400">' + r[0] + '</dt><dd class="font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(r[1]) + '</dd></div>';
+                }).join("");
+            }
+            const people = E("sidebar-people");
+            if (people) {
+                const list = [];
+                if (req.requesterName) list.push([req.requesterName, "ผู้ยื่นคำขอ"]);
+                if (req.assigneeDetails && req.assigneeDetails.length) {
+                    req.assigneeDetails.forEach(function (a) { list.push([a.name, a.duty || "ผู้รับผิดชอบ"]); });
+                } else if (req.assignees && req.assignees.length) {
+                    req.assignees.forEach(function (n) { list.push([n, "ผู้รับผิดชอบ"]); });
+                }
+                if (req.sponsorSystemAdminName) list.push([req.sponsorSystemAdminName, "ผู้ดูแลระบบ (ผู้ร้องภายนอก)"]);
+                if (req.acknowledgedByName) list.push([req.acknowledgedByName, "ผู้ลงนามรับทราบ"]);
+                people.innerHTML = list.length ? list.map(function (p) {
+                    const initial = (p[0] || "?").trim().charAt(0);
+                    return '<li class="flex items-center gap-3"><span class="h-8 w-8 flex-none rounded-full bg-brand-100 text-center text-xs font-bold leading-8 text-brand-700 dark:bg-brand-900 dark:text-brand-200">' + DCR.escapeHtml(initial) + '</span>' +
+                        '<div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(p[0]) + '</p><p class="text-xs text-slate-400">' + DCR.escapeHtml(p[1]) + '</p></div></li>';
+                }).join("") : empty("ไม่มีข้อมูลผู้เกี่ยวข้อง");
+            }
         }
 
         function businessDaysBetween(startISO) {
@@ -245,7 +468,7 @@
             const hint = E("monitoring-hint");
             if (!hint) return;
             if (!REQ || REQ.status !== "MONITORING") { hint.classList.add("hidden"); return; }
-            const entered = hist.filter(function (h) { return h.newStatus === "MONITORING"; }).pop();
+            const entered = hist.filter(function (h) { return h.newStatus === "MONITORING" && h.oldStatus !== "MONITORING"; })[0];
             const passed = entered ? businessDaysBetween(entered.changedAt) : 0;
             const need = 3;
             hint.classList.remove("hidden");
@@ -267,6 +490,7 @@
         function loadImpact() {
             DCR.api("/change-requests/" + id + "/impact-analysis").then(function (d) {
                 E("impact").outerHTML = '<div id="impact"><dl class="divide-y divide-slate-100">' +
+                    infoRow("ประเภทระบบงาน", d.systemCategory ? (d.systemCategory === "HARDWARE" ? "Hardware" : "Application") : "—") +
                     infoRow("ระบบ/บริการที่ได้รับผลกระทบ", DCR.escapeHtml(d.affectedSystems || "—")) +
                     infoRow("ความเสี่ยง/จุดอ่อน", DCR.escapeHtml(d.risks || "—")) +
                     infoRow("มาตรการป้องกันผลกระทบ", DCR.escapeHtml(d.mitigationMeasures || "—")) +
@@ -275,11 +499,49 @@
                     infoRow("มีแผนกู้คืนระบบ", yesNo(d.hasRollbackPlan)) +
                     infoRow("รายละเอียดแผนดำเนินงาน", DCR.escapeHtml(d.changePlanDetail || "—")) +
                     infoRow("รายละเอียดแผนกู้คืน", DCR.escapeHtml(d.rollbackPlanDetail || "—")) +
+                    infoRow("รายละเอียดการสำรองข้อมูล", DCR.escapeHtml(d.backupDetail || "—")) +
+                    infoRow("รายละเอียดอื่นๆ", DCR.escapeHtml(d.otherDetail || "—")) +
                     infoRow("วิเคราะห์โดย", DCR.escapeHtml(d.analyzedByName || "—") + (d.analyzedAt ? " · " + DCR.fmtDateTime(d.analyzedAt) : "")) +
+                    infoRow("ลงนามทบทวนโดย (Change Manager)", d.reviewedByName ? DCR.escapeHtml(d.reviewedByName) + (d.reviewedAt ? " · " + DCR.fmtDateTime(d.reviewedAt) : "") : "—") +
+                    (d.reviewNote ? infoRow("บันทึกการทบทวน", DCR.escapeHtml(d.reviewNote)) : "") +
                     '</dl></div>';
             }).catch(function () { E("impact").outerHTML = '<div id="impact">' + empty("ยังไม่มีการวิเคราะห์ผลกระทบ") + '</div>'; });
         }
         function yesNo(v) { return v === true ? '<span class="font-semibold text-emerald-600">มี</span>' : (v === false ? '<span class="font-semibold text-slate-500">ไม่มี</span>' : "—"); }
+
+        function loadMeeting() {
+            DCR.api("/change-requests/" + id + "/meeting").then(function (m) {
+                E("meeting").outerHTML = '<div id="meeting"><dl class="divide-y divide-slate-100">' +
+                    infoRow("วันที่ประชุม", DCR.fmtDate(m.meetingDate)) +
+                    infoRow("เวลา", m.meetingTime ? DCR.escapeHtml(m.meetingTime) : "—") +
+                    infoRow("สถานที่", DCR.escapeHtml(m.location || "—")) +
+                    infoRow("อื่นๆ", DCR.escapeHtml(m.otherNote || "—")) +
+                    '</dl></div>';
+            }).catch(function () { E("meeting").outerHTML = '<div id="meeting">' + empty("ไม่มีการจัดประชุม") + '</div>'; });
+        }
+
+        function loadPdfPreview() {
+            const path = "/api/change-requests/" + id + "/export/pdf";
+            const embed = E("pdf-embed");
+            const status = E("pdf-status");
+            const open = E("pdf-open");
+            if (open) open.onclick = function () { DCR.openFile(path); };
+            const dl = E("pdf-download");
+            if (dl) dl.onclick = function () { DCR.downloadFile(path, (REQ && REQ.changeCode ? REQ.changeCode : "draft") + ".pdf"); };
+            const rf = E("pdf-refresh");
+            if (rf) rf.onclick = function () {
+                if (status) status.textContent = "กำลังสร้างเอกสาร…";
+                if (embed) { embed.classList.remove("hidden"); embed.innerHTML = '<div class="skeleton h-[600px] w-full"></div>'; }
+                DCR.fetchBlobUrl(path).then(function (url) {
+                    if (embed) embed.innerHTML = '<iframe src="' + url + '" title="ISMS-3FM-011" class="h-[600px] w-full"></iframe>';
+                    if (status) status.textContent = "แสดงตัวอย่างเอกสารที่สร้างจากระบบ (ISMS-3FM-011)";
+                }).catch(function () {
+                    if (embed) embed.innerHTML = '<p class="p-6 text-sm text-slate-400">ไม่สามารถแสดงตัวอย่างได้ — ใช้ปุ่ม “เปิดในแท็บใหม่” หรือ “ดาวน์โหลด PDF”</p>';
+                    if (status) status.textContent = "";
+                });
+            };
+            if (status) status.textContent = "พร้อมดาวน์โหลด";
+        }
 
         function loadApprovals() {
             DCR.api("/change-requests/" + id + "/approvals").then(function (list) {
@@ -296,18 +558,31 @@
         }
 
         function loadExecution() {
+            const testLine = function (label, performed, result, tester, date, condition) {
+                const resLabel = DCR.TEST_RESULT_LABELS[result] || "—";
+                const used = performed === true ? "ใช่" : (performed === false ? "ไม่ใช่" : "—");
+                let html = '<div class="rounded-lg bg-slate-50 px-3 py-2">' +
+                    '<p class="text-xs font-semibold text-slate-600">' + label + ': ' + DCR.escapeHtml(resLabel) +
+                    ' <span class="font-normal text-slate-400">(มีการทดสอบ: ' + used + ')</span></p>';
+                if (performed !== false) {
+                    html += '<p class="text-[11px] text-slate-500">ผู้ทำการทดสอบ: ' + DCR.escapeHtml(tester || "—") + (date ? " · " + DCR.fmtDate(date) : "") + '</p>';
+                    if (condition) html += '<p class="text-[11px] text-slate-500">เงื่อนไข: ' + DCR.escapeHtml(condition) + '</p>';
+                }
+                return html + '</div>';
+            };
             DCR.api("/change-requests/" + id + "/execution-results").then(function (list) {
                 if (!list || !list.length) { E("execution").outerHTML = '<div id="execution">' + empty("ยังไม่มีผลการดำเนินงาน") + '</div>'; return; }
                 E("execution").outerHTML = '<div id="execution" class="space-y-3">' + list.map(function (x) {
-                    return '<div class="rounded-xl border border-slate-100 px-4 py-3">' +
-                        '<div class="flex items-center justify-between gap-2"><span class="font-semibold text-slate-800">' + (x.success ? "✅ ดำเนินการสำเร็จ" : "⚠️ ดำเนินการไม่สำเร็จ") + '</span>' +
+                    return '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
+                        '<div class="flex items-center justify-between gap-2"><span class="font-semibold text-slate-800 dark:text-white">' + (x.success ? "✅ ดำเนินการสำเร็จ" : "⚠️ ดำเนินการไม่สำเร็จ") + '</span>' +
                         '<span class="text-xs text-slate-400">' + DCR.fmtDateTime(x.executedAt) + '</span></div>' +
-                        '<p class="mt-1 text-xs text-slate-500">โดย ' + DCR.escapeHtml(x.executionByName || "—") + '</p>' +
+                        '<p class="mt-1 text-xs text-slate-500">โดย ' + DCR.escapeHtml(x.executionByName || "—") + (x.executionDate ? " · วันที่ดำเนินการ " + DCR.fmtDate(x.executionDate) : "") + '</p>' +
                         (x.failureReason ? '<p class="mt-1 text-sm text-rose-600">สาเหตุ: ' + DCR.escapeHtml(x.failureReason) + '</p>' : '') +
-                        '<div class="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-600 sm:grid-cols-3">' +
-                        '<span>ทดสอบโดยเจ้าของระบบ: <b>' + DCR.escapeHtml(DCR.TEST_RESULT_LABELS[x.testByOwnerTestResult] || "—") + '</b></span>' +
-                        '<span>ทดสอบโดยผู้ใช้: <b>' + DCR.escapeHtml(DCR.TEST_RESULT_LABELS[x.testByUserTestResult] || "—") + '</b></span>' +
-                        '<span>ทดสอบความปลอดภัย: <b>' + DCR.escapeHtml(DCR.TEST_RESULT_LABELS[x.testSecurityTestResult] || "—") + '</b></span></div>' +
+                        '<div class="mt-2 space-y-1">' +
+                        testLine("ทดสอบโดยเจ้าของระบบ", x.testByOwnerPerformed, x.testByOwnerTestResult, x.testByOwnerTesterName, x.testByOwnerTestDate, x.testByOwnerCondition) +
+                        testLine("ทดสอบโดยผู้ใช้", x.testByUserPerformed, x.testByUserTestResult, x.testByUserTesterName, x.testByUserTestDate, x.testByUserCondition) +
+                        testLine("ทดสอบด้าน Security", x.testSecurityPerformed, x.testSecurityTestResult, x.testSecurityTesterName, x.testSecurityTestDate, x.testSecurityCondition) +
+                        '</div>' +
                         (x.rollbackPerformed ? '<p class="mt-1 text-xs text-slate-500">กู้คืนระบบแล้ว' + (x.rollbackNotes ? ": " + DCR.escapeHtml(x.rollbackNotes) : "") + '</p>' : '') +
                         (x.notes ? '<p class="mt-1 text-sm text-slate-600">' + DCR.escapeHtml(x.notes) + '</p>' : '') + '</div>';
                 }).join("") + '</div>';
@@ -320,8 +595,10 @@
         const ATT_CATEGORIES = [
             { key: "GENERAL",          label: "เอกสารแนบ",                        hint: "เอกสารประกอบคำร้องทั่วไป" },
             { key: "IMPACT_ANALYSIS",  label: "เอกสารประกอบการวิเคราะห์ผลกระทบ",    hint: "แผนดำเนินงาน / แผนสำรองข้อมูล" },
+            { key: "CHANGE_PLAN",      label: "เอกสารแนบแผนการดำเนินการ",           hint: "แผนดำเนินการ (Change plan)" },
             { key: "ROLLBACK_PLAN",    label: "เอกสารแนบแผนการกู้คืน",              hint: "แผนกู้คืนระบบ (Rollback plan)" },
             { key: "EXECUTION_RESULT", label: "เอกสารแนบผลการดำเนินงาน",            hint: "ผลทดสอบ / หลักฐานการดำเนินงาน" },
+            { key: "TEST_RESULT",      label: "เอกสารแนบผลการทดสอบระบบ",            hint: "ผลการทดสอบระบบ" },
             { key: "MONITORING",       label: "เอกสารผลการเฝ้าระวัง",               hint: "หลักฐานหลังดำเนินการ / เฝ้าระวังผลกระทบ" }
         ];
         let ATTACHMENTS = [];
@@ -331,8 +608,15 @@
         function loadAttachments() {
             DCR.api("/attachments/by-change-request/" + id).then(function (list) {
                 ATTACHMENTS = list || [];
+                updateFilesCount();
                 renderAttachmentGroups();
-            }).catch(function () { ATTACHMENTS = []; renderAttachmentGroups(); });
+                renderAcknowledge();
+            }).catch(function () { ATTACHMENTS = []; updateFilesCount(); renderAttachmentGroups(); renderAcknowledge(); });
+        }
+
+        function updateFilesCount() {
+            const fc = E("files-count");
+            if (fc) fc.textContent = (ATTACHMENTS || []).length;
         }
 
         function renderAttachmentGroups() {
@@ -343,11 +627,11 @@
                 const rows = items.length
                     ? '<div class="mt-3 space-y-2">' + items.map(fileRow).join("") + '</div>'
                     : '<p class="mt-2 text-xs text-slate-400">ยังไม่มีไฟล์ในหมวดนี้</p>';
-                return '<div class="rounded-xl border border-slate-100 px-4 py-3">' +
+                return '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
                     '<div class="flex flex-wrap items-start justify-between gap-2">' +
-                    '<div><p class="text-sm font-bold text-slate-700">' + DCR.escapeHtml(c.label) + '</p>' +
+                    '<div><p class="text-sm font-bold text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(c.label) + '</p>' +
                     '<p class="text-[11px] text-slate-400">' + DCR.escapeHtml(c.hint) + ' · รับเฉพาะ PDF/รูปภาพ · ไม่เกิน 25MB</p></div>' +
-                    '<button data-att-upload="' + c.key + '" class="rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50">แนบไฟล์</button>' +
+                    '<button data-att-upload="' + c.key + '" class="dcr-press rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30">แนบไฟล์</button>' +
                     '</div>' + rows + '</div>';
             }).join("");
 
@@ -365,8 +649,8 @@
             const preview = isImageFile(a.fileName)
                 ? '<img data-att-thumb="' + viewPath + '" data-att-view="' + viewPath + '" alt="" class="h-10 w-10 shrink-0 cursor-pointer rounded-lg object-cover ring-1 ring-slate-200"/>'
                 : '<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600">PDF</span>';
-            return '<div class="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2">' + preview +
-                '<div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-700">' + DCR.escapeHtml(a.fileName) + '</p>' +
+            return '<div class="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 transition hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800">' + preview +
+                '<div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(a.fileName) + '</p>' +
                 '<p class="text-[11px] text-slate-400">' + DCR.escapeHtml(a.uploadedByName || "—") + ' · ' + DCR.fmtDateTime(a.uploadedAt) + '</p></div>' +
                 '<div class="flex shrink-0 gap-3">' +
                 '<button type="button" data-att-view="' + viewPath + '" class="text-xs font-semibold text-brand-700 hover:underline">ดู</button>' +
@@ -466,7 +750,7 @@
         }
 
         /* ---------- rollback workflow ---------- */
-        function canRollback() { return has("ASSIGNEE") || has("SYSTEM_OWNER"); }
+        function canRollback() { return !!(REQ && REQ.canRollback); }
 
         function loadRollbacks() {
             DCR.api("/rollback-requests/by-change-request/" + id)
@@ -486,16 +770,21 @@
                 ? '<select data-rb-status="' + rb.rollbackId + '" class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">' +
                     statuses.map(function (s) { return '<option value="' + s + '"' + (rb.status === s ? " selected" : "") + '>' + s + '</option>'; }).join("") + '</select>'
                 : '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">' + DCR.escapeHtml(rb.status) + '</span>';
-            return '<div class="rounded-xl border border-slate-100 px-4 py-3">' +
+            return '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                '<span class="font-bold text-slate-800">' + DCR.escapeHtml(rb.rollbackCode || "—") + '</span>' + statusCtl + '</div>' +
+                '<span class="font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(rb.rollbackCode || "—") + '</span>' + statusCtl + '</div>' +
                 '<p class="mt-1 text-xs text-slate-400">โดย ' + DCR.escapeHtml(rb.requestedByName || "—") + ' · ' + DCR.fmtDateTime(rb.createdAt) + '</p>' +
                 '<p class="mt-1 text-sm text-slate-600">เหตุผล: ' + DCR.escapeHtml(rb.reason || "—") + '</p>' +
                 (rb.schedule ? '<p class="text-xs text-slate-500">กำหนดการ: ' + DCR.escapeHtml(rb.schedule) + '</p>' : '') +
                 (rb.responsiblePerson ? '<p class="text-xs text-slate-500">ผู้รับผิดชอบ: ' + DCR.escapeHtml(rb.responsiblePerson) + '</p>' : '') +
                 (rb.procedureSteps ? '<p class="text-xs text-slate-500">ขั้นตอน: ' + DCR.escapeHtml(rb.procedureSteps) + '</p>' : '') +
                 (rb.requiredResources ? '<p class="text-xs text-slate-500">ทรัพยากร: ' + DCR.escapeHtml(rb.requiredResources) + '</p>' : '') +
+                (rb.resultNote ? '<p class="text-xs text-slate-600"><span class="font-semibold">ผลการกู้คืน:</span> ' + DCR.escapeHtml(rb.resultNote) + (rb.resultRecordedByName ? ' <span class="text-slate-400">(โดย ' + DCR.escapeHtml(rb.resultRecordedByName) + (rb.resultRecordedAt ? ' · ' + DCR.fmtDateTime(rb.resultRecordedAt) : '') + ')</span>' : '') + '</p>' : '') +
                 (rb.closedAt ? '<p class="text-xs text-slate-400">ปิดเมื่อ ' + DCR.fmtDateTime(rb.closedAt) + '</p>' : '') +
+                (canRollback()
+                    ? '<div class="mt-2 flex gap-2"><input data-rb-result="' + rb.rollbackId + '" placeholder="บันทึกผลการดำเนินการกู้คืน…" class="' + inputCls + '"/>' +
+                      '<button type="button" data-rb-save="' + rb.rollbackId + '" class="shrink-0 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700">บันทึกผล</button></div>'
+                    : '') +
                 '<div class="mt-3 border-t border-slate-100 pt-3">' +
                 '<div class="flex items-center justify-between"><p class="text-xs font-semibold text-slate-500">ไฟล์แนบของคำร้องกู้คืน</p>' +
                 '<button data-rb-attach="' + rb.rollbackId + '" class="rounded-lg border border-brand-200 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">แนบไฟล์</button></div>' +
@@ -505,6 +794,14 @@
         function wireRollbackCards(list) {
             document.querySelectorAll("#rollbacks [data-rb-status]").forEach(function (sel) {
                 sel.addEventListener("change", function () { updateRollbackStatus(sel.getAttribute("data-rb-status"), sel.value); });
+            });
+            document.querySelectorAll("#rollbacks [data-rb-save]").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    const rbId = btn.getAttribute("data-rb-save");
+                    const sel = document.querySelector('#rollbacks [data-rb-status="' + rbId + '"]');
+                    const inp = document.querySelector('#rollbacks [data-rb-result="' + rbId + '"]');
+                    updateRollbackStatus(rbId, sel ? sel.value : "IN_PROGRESS", inp ? inp.value.trim() : "");
+                });
             });
             document.querySelectorAll("#rollbacks [data-rb-attach]").forEach(function (btn) {
                 btn.addEventListener("click", function (e) {
@@ -537,17 +834,20 @@
             }).catch(function () { });
         }
 
-        async function updateRollbackStatus(rbId, status) {
+        async function updateRollbackStatus(rbId, status, resultNote) {
             try {
-                await DCR.api("/rollback-requests/" + rbId + "/status?status=" + encodeURIComponent(status), { method: "PUT" });
-                DCR.toast("อัปเดตสถานะกู้คืนแล้ว", "success"); loadRollbacks();
+                let url = "/rollback-requests/" + rbId + "/status?status=" + encodeURIComponent(status);
+                if (resultNote) url += "&resultNote=" + encodeURIComponent(resultNote);
+                await DCR.api(url, { method: "PUT" });
+                DCR.toast("อัปเดตสถานะ/ผลการกู้คืนแล้ว", "success");
+                reload(); loadRollbacks();
             } catch (err) { DCR.toast(err.message, "error"); loadRollbacks(); }
         }
 
         function modalRollback() {
             modal({
                 title: "เปิดคำร้องกู้คืน (Rollback)", submitLabel: "สร้างคำร้องกู้คืน",
-                body: fld("เหตุผลในการกู้คืน", textarea("reason", "อธิบายปัญหาที่พบ (ระหว่างเฝ้าระวัง หรือหลังปิดคำร้อง)"), true) +
+                body: fld("เหตุผลในการกู้คืน", textarea("reason", "อธิบายปัญหาที่พบ (ระหว่างดำเนินการ/เฝ้าระวัง)"), true) +
                     fld("กำหนดการ", textarea("schedule"), false) +
                     fld("ผู้รับผิดชอบ", '<input name="responsiblePerson" class="' + inputCls + '"/>', false) +
                     fld("ขั้นตอนดำเนินการ", textarea("procedureSteps"), false) +
@@ -562,61 +862,50 @@
                             requiredResource: form.requiredResource.value
                         }
                     });
-                    close(); DCR.toast("เปิดคำร้องกู้คืนสำเร็จ", "success"); loadRollbacks();
+                    close(); DCR.toast("เปิดคำร้องกู้คืนแล้ว — ปิดคำร้องเดิมว่าไม่สำเร็จ", "success"); reload(); loadRollbacks();
                 }
             });
         }
 
         /* ---------- actions ---------- */
         const B = {
-            primary: 'rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg',
-            secondary: 'rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50',
-            danger: 'rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50'
+            primary: 'dcr-press rounded-xl bg-brand-gradient px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover',
+            secondary: 'rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30',
+            danger: 'rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20'
         };
 
         function renderActions(req, me) {
             const s = req.status;
-            const owner = isOwner(req);
-            const sysOwner = has("SYSTEM_OWNER");
-            const changeManager = has("CHANGE_MANAGER");
-            const svcOwner = has("SERVICE_OWNER");
-            const cab = has("CAB");
-            const assignee = has("ASSIGNEE");
-            const needsCab = !!req.requiresCabApproval;
-            const assignedToMe = (req.assignees && req.assignees.length)
-                ? req.assignees.indexOf(ME && ME.fullName) !== -1
-                : assignee;
-            const rollbackAllowed = (s === "MONITORING" || s === "CLOSED_SUCCESS") && (assignee || sysOwner);
-
             const primary = [], secondary = [], danger = [];
             const add = function (bucket, action, label, hint) { bucket.push({ action: action, label: label, hint: hint }); };
 
+            // ใช้สิทธิ์ที่ backend คำนวณมาให้ (source of truth) แทนการเดาจาก role ฝั่ง client
             // ขั้นตอนถัดไป (primary)
-            if (s === "SUBMITTED" && (sysOwner || changeManager)) add(primary, "classify", "จัดประเภท & วิเคราะห์", "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
-            if (s === "SCREENING" && svcOwner) add(primary, "assign", "มอบหมายผู้ดำเนินการ", "เลือกผู้รับผิดชอบ (Assignee) เพื่อเข้าสู่การอนุมัติ");
-            if (s === "PENDING_APPROVAL" && (needsCab ? cab : svcOwner)) add(primary, "decide", needsCab ? "พิจารณาอนุมัติ (CAB)" : "พิจารณาอนุมัติ", "อนุมัติหรือไม่อนุมัติคำร้อง");
-            if ((s === "APPROVED" || s === "IN_PROGRESS") && assignedToMe) add(primary, "execution", "บันทึกผลการดำเนินงาน", "บันทึกผล + แนบหลักฐานผลทดสอบ");
-            if ((s === "MONITORING" || s === "EXECUTION_FAILED") && sysOwner) add(primary, "close", "ปิดคำร้อง", s === "MONITORING" ? "ปิดหลังเฝ้าระวังครบกำหนด" : "ยุติ/ปิดคำร้องที่ไม่สำเร็จ");
-            if (s === "REJECTED" && owner) add(primary, "resubmit", "แก้ไขและส่งใหม่", "แก้ข้อมูลแล้วส่งคำร้องอีกครั้ง");
-            if (s === "DRAFT" && owner) add(primary, "submit-draft", "ส่งคำขอ", "ตรวจสอบ/กรอกข้อมูลให้ครบแล้วยืนยันส่ง");
+            if (req.canClassify) add(primary, "classify", "จัดประเภท & วิเคราะห์", "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
+            if (req.canAnalyze && s === "SCREENING") add(primary, "impact", "บันทึกผลวิเคราะห์ + มอบหมาย", "กรอกผลกระทบ/แผน และเลือกผู้รับผิดชอบ (Assignee)");
+            if (req.canReview) add(primary, "review", "ลงนามทบทวน (Change Manager)", "ลงนามทบทวนผลวิเคราะห์ แล้วส่งให้ Service Owner อนุมัติ");
+            if (req.canApprove) add(primary, "decide", req.requiresCabApproval ? "พิจารณาอนุมัติ (CAB)" : "พิจารณาอนุมัติ", "อนุมัติหรือไม่อนุมัติคำร้อง");
+            if (req.canExecute) add(primary, "execution", "บันทึกผลการดำเนินงาน", "บันทึกผล + แนบหลักฐานผลทดสอบ");
+            if (req.canClose && s === "MONITORING") add(primary, "close", "ปิดงานทันที", "ปิดคำร้องได้ทันทีโดยไม่ต้องรอเฝ้าระวังครบกำหนด");
+            if (req.canClose && s === "EXECUTION_FAILED") add(primary, "close", "ปิดคำร้อง", "ยุติ/ปิดคำร้องที่ไม่สำเร็จ");
+            if (req.canResubmit) add(primary, "resubmit", "แก้ไขและส่งใหม่", "แก้ข้อมูลแล้วส่งคำร้องอีกครั้ง");
+            if (req.canSubmit) add(primary, "submit-draft", "ส่งคำขอ", "ตรวจสอบ/กรอกข้อมูลให้ครบแล้วยืนยันส่ง");
 
             // ตัวเลือกเพิ่มเติม (secondary)
-            if (s === "SCREENING" && (sysOwner || changeManager)) add(secondary, "impact", "บันทึกผลวิเคราะห์ผลกระทบ", "กรอกผลกระทบ/แผนดำเนินงานและแผนกู้คืน");
-            if (s === "MONITORING" && (sysOwner || assignee)) add(secondary, "monitor-log", "บันทึกผลการเฝ้าระวัง", "บันทึกความคืบหน้า (ไม่เปลี่ยนสถานะ)");
-            if (s === "EXECUTION_FAILED" && (assignedToMe || sysOwner)) add(secondary, "retry", "ลองดำเนินการใหม่", "กลับไปสถานะกำลังดำเนินการ");
-            if (rollbackAllowed) add(secondary, "rollback", "เปิดคำร้องกู้คืนระบบ", "พบปัญหา ต้องกู้คืนระบบ (Rollback)");
-            if ((s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED") && svcOwner && !req.acknowledgedByName) add(secondary, "acknowledge", "ลงนามรับทราบ", "รับทราบผลการปิดคำร้อง (Service Owner)");
-
-            //DRAFT: แก้ไขร่าง (ยังไม่ส่ง) / คำร้องที่จบแล้ว: คัดลอกมาทำใหม่
-            if (s === "DRAFT" && owner) add(secondary, "edit-draft", "แก้ไขร่าง", "แก้รายละเอียด/ระบบ/วันที่ (ยังไม่ส่ง)");
+            if (req.canAnalyze && s === "PENDING_REVIEW") add(secondary, "impact", "แก้ไขผลวิเคราะห์ + มอบหมาย", "ปรับผลกระทบ/ผู้รับผิดชอบเพิ่มเติม");
+            if (req.canMonitorLog) add(secondary, "monitor-log", "บันทึกผลการเฝ้าระวัง", "บันทึกความคืบหน้า (ไม่เปลี่ยนสถานะ)");
+            if (req.canRetry) add(secondary, "retry", "ลองดำเนินการใหม่", "กลับไปสถานะกำลังดำเนินการ");
+            if (req.canRollback) add(secondary, "rollback", "เปิดคำร้องกู้คืนระบบ", "พบปัญหา ต้องกู้คืนระบบ (Rollback)");
+            if (req.canAcknowledge) add(secondary, "acknowledge", "ลงนามรับทราบ", "รับทราบผลการปิดคำร้อง (Service Owner)");
+            if (req.canEditDraft) add(secondary, "edit-draft", "แก้ไขร่าง", "แก้รายละเอียด/ระบบ/วันที่ (ยังไม่ส่ง)");
             if (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED" || s === "CANCELLED") add(secondary, "clone", "ส่งคำขอใหม่ (คัดลอก)", "สร้างคำร้องใหม่จากคำร้องนี้");
 
             // ดำเนินการด้วยความระมัดระวัง (danger)
-            if (s === "MONITORING" && sysOwner) add(danger, "monitor-issue", "พบปัญหา – ส่งกลับดำเนินการใหม่", "ให้ทีมแก้ไขก่อนปิดคำร้อง");
-            if ((s === "DRAFT" || s === "SUBMITTED") && owner) add(danger, "cancel", "ยกเลิกคำร้อง", "ยกเลิกก่อนเริ่มดำเนินการ");
+            if (req.canMonitorIssue) add(danger, "monitor-issue", "พบปัญหา – ส่งกลับดำเนินการใหม่", "ให้ทีมแก้ไขก่อนปิดคำร้อง");
+            if (req.canCancel) add(danger, "cancel", "ยกเลิกคำร้อง", "ยกเลิกก่อนเริ่มดำเนินการ");
 
-            const list = E("action-list");
-            if (!list) return;
+            const lists = [E("action-list"), E("action-list-m")].filter(Boolean);
+            if (!lists.length) return;
             const groups = [
                 { key: "primary", title: "ขั้นตอนถัดไป", items: primary },
                 { key: "secondary", title: "ตัวเลือกเพิ่มเติม", items: secondary },
@@ -624,31 +913,73 @@
             ].filter(function (g) { return g.items.length; });
 
             if (!groups.length) {
-                list.innerHTML = '<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">' +
-                    'ไม่มีปุ่มดำเนินการสำหรับบทบาทของคุณในสถานะนี้</p>';
-                return;
+                lists.forEach(function (list) {
+                    list.innerHTML = '<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">' +
+                        'ไม่มีปุ่มดำเนินการสำหรับบทบาทของคุณในสถานะนี้</p>';
+                });
+            } else {
+                const html = groups.map(function (g) {
+                    return '<div><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">' + g.title + '</p>' +
+                        '<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">' +
+                        g.items.map(function (it) { return actionCard(it.action, it.label, it.hint, g.key); }).join("") +
+                        '</div></div>';
+                }).join("");
+                lists.forEach(function (list) {
+                    list.innerHTML = html;
+                    list.querySelectorAll("[data-action]").forEach(function (b) {
+                        b.addEventListener("click", function () { runAction(b.getAttribute("data-action")); });
+                    });
+                });
             }
 
-            list.innerHTML = groups.map(function (g) {
-                return '<div><p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">' + g.title + '</p>' +
-                    '<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">' +
-                    g.items.map(function (it) { return actionCard(it.action, it.label, it.hint, g.key); }).join("") +
-                    '</div></div>';
-            }).join("");
+            // ปุ่ม "ส่งคำขอใหม่ (คัดลอก)" บนมือถือ — ให้ตรงกับ action clone
+            const cm = E("clone-m");
+            if (cm) {
+                const hasClone = primary.concat(secondary, danger).some(function (it) { return it.action === "clone"; });
+                if (hasClone) { cm.classList.remove("hidden"); cm.classList.add("flex"); cm.onclick = function () { runAction("clone"); }; }
+                else { cm.classList.add("hidden"); cm.classList.remove("flex"); }
+            }
 
-            list.querySelectorAll("[data-action]").forEach(function (b) {
-                b.addEventListener("click", function () { runAction(b.getAttribute("data-action")); });
-            });
+            // สถานะปัจจุบัน + ผู้รับผิดชอบถัดไป (sidebar เดสก์ท็อป / การ์ดมือถือ)
+            const responsibleByStatus = {
+                DRAFT: "ผู้ยื่นคำขอ", SUBMITTED: "System Owner", SCREENING: "System Owner",
+                PENDING_REVIEW: "Change Manager", PENDING_APPROVAL: "Service Owner",
+                APPROVED: "ผู้รับผิดชอบ (Assignee)", IN_PROGRESS: "ผู้รับผิดชอบ (Assignee)",
+                MONITORING: "System Owner", EXECUTION_FAILED: "ผู้รับผิดชอบ (Assignee)",
+                CLOSED_SUCCESS: "Service Owner (ลงนามรับทราบ)", CLOSED_FAILED: "Service Owner (ลงนามรับทราบ)",
+                REJECTED: "ผู้ยื่นคำขอ", CANCELLED: "—"
+            };
+            const nextOwner = responsibleByStatus[s] || "—";
+            if (E("sidebar-status")) E("sidebar-status").textContent = DCR.statusLabel(s);
+            if (E("sidebar-responsible")) E("sidebar-responsible").textContent = "ผู้รับผิดชอบถัดไป: " + nextOwner;
+            if (E("action-status-m")) E("action-status-m").textContent = "สถานะปัจจุบัน: " + DCR.statusLabel(s) + " · " + nextOwner;
+
+            // ปุ่มใน sheet "⋯" (มือถือ)
+            const closeSheet = function () { const bd = E("sheet-backdrop"); if (bd) bd.click(); };
+            const hasClone2 = primary.concat(secondary, danger).some(function (it) { return it.action === "clone"; });
+            const hasRollback = primary.concat(secondary, danger).some(function (it) { return it.action === "rollback"; });
+            const mp = E("more-pdf");
+            if (mp) mp.onclick = function () { const pl = E("print-link-m") || E("print-link"); if (pl && pl.onclick) pl.onclick(); closeSheet(); };
+            const mc = E("more-clone");
+            if (mc) {
+                mc.classList.toggle("hidden", !hasClone2); mc.classList.toggle("flex", hasClone2);
+                mc.onclick = function () { closeSheet(); runAction("clone"); };
+            }
+            const mr = E("more-rollback");
+            if (mr) {
+                mr.classList.toggle("hidden", !hasRollback); mr.classList.toggle("flex", hasRollback);
+                mr.onclick = function () { closeSheet(); runAction("rollback"); };
+            }
         }
 
         function actionCard(action, label, hint, style) {
             const cls = style === "primary"
-                ? "border-transparent bg-brand-gradient text-white shadow-soft hover:-translate-y-0.5 hover:shadow-lg"
+                ? "border-transparent bg-brand-gradient text-white shadow-soft hover:-translate-y-0.5 hover:shadow-hover"
                 : style === "danger"
-                    ? "border-red-200 text-red-600 hover:bg-red-50"
-                    : "border-brand-200 text-brand-700 hover:bg-brand-50";
+                    ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20"
+                    : "border-brand-200 text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-900/30";
             const hintCls = style === "primary" ? "text-white/80" : "text-slate-400";
-            return '<button type="button" data-action="' + action + '" class="flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition ' + cls + '">' +
+            return '<button type="button" data-action="' + action + '" class="dcr-press flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition ' + cls + '">' +
                 '<span class="text-sm font-bold">' + DCR.escapeHtml(label) + '</span>' +
                 '<span class="text-[11px] ' + hintCls + '">' + DCR.escapeHtml(hint) + '</span></button>';
         }
@@ -659,9 +990,44 @@
             try {
                 REQ = await DCR.api("/change-requests/" + id);
                 renderHeader(REQ); renderGeneral(REQ); renderActions(REQ, ME);
+                loadSidebar(REQ);
                 loadHistory();
                 loadRollbacks();
+                loadMeeting();
+                renderAcknowledge();
             } catch (e) { /* ignore */ }
+        }
+
+        /* ---------- ลงนามผู้รับทราบ (ขั้นตอนสุดท้าย) ---------- */
+        function renderAcknowledge() {
+            const host = E("acknowledge");
+            if (!host || !REQ) return;
+            const atts = ATTACHMENTS || [];
+            const hasExec = atts.some(function (a) { return (a.category || "GENERAL") === "EXECUTION_RESULT"; });
+            const hasTest = atts.some(function (a) { return (a.category || "GENERAL") === "TEST_RESULT"; });
+            const mark = function (ok) { return ok ? '<span class="font-semibold text-emerald-600">✓ มี</span>' : '<span class="text-slate-400">— ไม่มี</span>'; };
+            const done = !!REQ.acknowledgedByName;
+            const canSign = !!REQ.canAcknowledge;
+            const sig = done
+                ? '<p class="text-sm text-slate-700">ลงชื่อ <span class="font-semibold">' + DCR.escapeHtml(REQ.acknowledgedByName) + '</span></p>' +
+                  '<p class="text-sm text-slate-700">(' + DCR.escapeHtml(REQ.acknowledgedByName) + ')</p>' +
+                  '<p class="text-sm text-slate-700">ตำแหน่ง ' + DCR.escapeHtml(REQ.acknowledgedByPosition || "—") + '</p>' +
+                  '<p class="text-sm text-slate-700">วันที่ ' + DCR.escapeHtml(REQ.acknowledgedAt ? DCR.fmtDate(REQ.acknowledgedAt) : "—") + '</p>'
+                : '<p class="text-sm text-slate-400">ยังไม่ได้ลงนามรับทราบ</p>';
+            host.outerHTML = '<div id="acknowledge">' +
+                '<div class="rounded-xl border border-slate-100 px-4 py-3">' +
+                '<p class="text-sm font-bold text-slate-700">เอกสาร/หลักฐานที่แนบ</p>' +
+                '<div class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">' +
+                '<span>ผลการดำเนินงาน: ' + mark(hasExec) + '</span>' +
+                '<span>ผลการทดสอบระบบ: ' + mark(hasTest) + '</span>' +
+                '</div></div>' +
+                '<div class="mt-4 rounded-xl border border-slate-100 px-4 py-3">' +
+                '<p class="text-sm font-bold text-slate-700">ลงนามผู้รับทราบ</p>' +
+                '<div class="mt-2 space-y-1">' + sig + '</div>' +
+                (canSign ? '<button type="button" id="btn-acknowledge" class="mt-3 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">ลงนามรับทราบ</button>' : '') +
+                '</div></div>';
+            const b = E("btn-acknowledge");
+            if (b) b.addEventListener("click", function () { runAction("acknowledge"); });
         }
 
         function runAction(action) {
@@ -682,7 +1048,7 @@
             });
             if (action === "classify") return modalClassify();
             if (action === "impact") return modalImpact();
-            if (action === "assign") return modalAssign();
+            if (action === "review") return modalReview();
             if (action === "decide") return modalDecide();
             if (action === "execution") return modalExecution();
             if (action === "monitor-log") return modalMonitoringLog();
@@ -700,6 +1066,8 @@
                 return '<option value="' + s.systemId + '"' + (req.systemName === s.name ? " selected" : "") + '>' + DCR.escapeHtml(s.name) + '</option>';
             }).join("");
             return fld("รายละเอียดการเปลี่ยนแปลง", '<textarea name="changeDetails" rows="5" class="' + inputCls + '">' + DCR.escapeHtml(req.changeDetails || "") + '</textarea>', true) +
+                fld("เหตุผลการเปลี่ยนแปลง (จำเป็นเมื่อส่งคำขอ)", '<textarea name="changeReason" rows="3" class="' + inputCls + '">' + DCR.escapeHtml(req.changeReason || "") + '</textarea>', false) +
+                fld("เลขอ้างอิงเหตุการณ์ (Incident ID)", '<input type="text" name="incidentId" class="' + inputCls + '" value="' + DCR.escapeHtml(req.incidentId || "") + '"/>', false) +
                 fld("ความเร่งด่วน", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], false), true) +
                 fld("ระบบที่เกี่ยวข้อง", '<select name="systemId" class="' + inputCls + '"><option value="">— เลือกระบบ —</option>' + systemOptions + '</select>', true) +
                 fld("วันที่คาดว่าจะเสร็จ (ถ้ามี)", '<input type="date" name="expectedCompletionDate" class="' + inputCls + '" value="' + DCR.escapeHtml(req.expectedCompletionDate || "") + '"/>', false);
@@ -716,11 +1084,14 @@
                     onSubmit: async function (form, close) {
                         const body = {
                             changeDetails: form.changeDetails.value.trim(),
+                            changeReason: form.changeReason.value.trim(),
+                            incidentId: form.incidentId ? (form.incidentId.value.trim() || null) : null,
                             urgency: form.urgency.value,
                             systemId: form.systemId.value || null,
                             expectedCompletionDate: form.expectedCompletionDate.value || null
                         };
                         if (!body.changeDetails) throw new Error("กรุณาระบุรายละเอียดการเปลี่ยนแปลง");
+                        if (submit && !body.changeReason) throw new Error("กรุณาระบุเหตุผลการเปลี่ยนแปลง");
                         if (!body.urgency) throw new Error("กรุณาเลือกความเร่งด่วน");
                         if (submit && !body.systemId) throw new Error("กรุณาเลือกระบบที่เกี่ยวข้องก่อนส่ง");
                         await DCR.api("/change-requests/" + id + (submit ? "/submit" : ""), { method: submit ? "POST" : "PUT", body: body });
@@ -788,13 +1159,13 @@
             const root = E("modal-root");
             root.innerHTML =
                 '<div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">' +
-                '<div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-soft">' +
-                '<div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">' +
-                '<h3 class="text-lg font-bold text-slate-800">' + DCR.escapeHtml(config.title) + '</h3>' +
-                '<button type="button" data-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">✕</button></div>' +
+                '<div class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-soft dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
+                '<div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-800">' +
+                '<h3 class="text-lg font-bold text-slate-800 dark:text-white">' + DCR.escapeHtml(config.title) + '</h3>' +
+                '<button type="button" data-close class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200">✕</button></div>' +
                 '<form data-form class="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">' + config.body + '</form>' +
-                '<div class="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">' +
-                '<button type="button" data-close class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white">ยกเลิก</button>' +
+                '<div class="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40">' +
+                '<button type="button" data-close class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ยกเลิก</button>' +
                 '<button type="submit" form="" data-submit class="' + (config.danger ? B.danger : B.primary) + '">' + DCR.escapeHtml(config.submitLabel || "ยืนยัน") + '</button>' +
                 '</div></div></div>';
 
@@ -817,21 +1188,35 @@
             return close;
         }
 
-        function fld(label, inner, required) {
-            return '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700">' + label + (required ? ' <span class="text-rose-500">*</span>' : '') + '</label>' + inner + '</div>';
+        function fld(label, inner, required) {            return '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700">' + label + (required ? ' <span class="text-rose-500">*</span>' : '') + '</label>' + inner + '</div>';
         }
-        const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100';
-        function select(name, options, withEmpty) {
+        const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm text-slate-800 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:bg-slate-800';
+        function select(name, options, withEmpty, selected) {
             return '<select name="' + name + '" class="' + inputCls + '">' +
                 (withEmpty ? '<option value="">— เลือก —</option>' : "") +
-                options.map(function (o) { return '<option value="' + o[0] + '">' + DCR.escapeHtml(o[1]) + '</option>'; }).join("") + '</select>';
+                options.map(function (o) {
+                    return '<option value="' + o[0] + '"' + (String(o[0]) === String(selected) ? " selected" : "") + '>' + DCR.escapeHtml(o[1]) + '</option>';
+                }).join("") + '</select>';
         }
-        function textarea(name, placeholder) { return '<textarea name="' + name + '" rows="3" placeholder="' + (placeholder || "") + '" class="' + inputCls + '"></textarea>'; }
+        function textarea(name, placeholder, value) { return '<textarea name="' + name + '" rows="3" placeholder="' + (placeholder || "") + '" class="' + inputCls + '">' + DCR.escapeHtml(value || "") + '</textarea>'; }
+
+        // ช่องอ่านอย่างเดียว (ล็อกจากค่าที่ผู้ร้องขอกรอก) — ไม่ถูกส่งไปกับฟอร์ม
+        function roField(label, value) {
+            return '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">' + label + '</label>' +
+                '<div class="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">' +
+                DCR.escapeHtml(value || "—") + '</div></div>';
+        }
+        function domainLabel() { return REQ && REQ.changeCategory ? (REQ.changeCategory === "HARDWARE" ? "Hardware" : "Application") : "—"; }
+        // ใช้ค่าประเภทงานที่ผู้ร้องขอเลือกโดยตรง (HARDWARE / APPLICATION)
+        function deriveSystemCategory() {
+            return REQ && REQ.changeCategory ? REQ.changeCategory : null;
+        }
 
         function modalClassify() {
             modal({
                 title: "จัดประเภทการเปลี่ยนแปลง", submitLabel: "บันทึกการจัดประเภท",
-                body: fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["LOW", "ต่ำ"], ["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true), true) +
+                body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
+                    fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["LOW", "ต่ำ"], ["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true), true) +
                     fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["STANDARD", "มาตรฐาน"], ["MINOR", "เล็กน้อย"], ["MAJOR", "ใหญ่"], ["EMERGENCY", "ฉุกเฉิน"]], true), true),
                 onSubmit: async function (form, close) {
                     await DCR.api("/change-requests/" + id + "/classify", { method: "POST", body: { impactLevel: form.impactLevel.value, changeType: form.changeType.value } });
@@ -841,53 +1226,75 @@
         }
 
         function modalImpact() {
-            modal({
-                title: "วิเคราะห์ผลกระทบ (Impact Analysis)", submitLabel: "บันทึกผลวิเคราะห์",
-                body: fld("ระบบ/บริการที่ได้รับผลกระทบ", textarea("affectSystems"), true) +
-                    fld("ความเสี่ยง/จุดอ่อน", textarea("risks"), true) +
-                    fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures"), true) +
-                    '<div class="grid grid-cols-3 gap-3">' +
-                    fld("มีแผนดำเนินงาน", select("hasChangePlan", [["true", "มี"], ["false", "ไม่มี"]]), false) +
-                    fld("มีแผนสำรองข้อมูล", select("hasBackupPlan", [["true", "มี"], ["false", "ไม่มี"]]), false) +
-                    fld("มีแผนกู้คืนระบบ", select("hasRollBackPlan", [["true", "มี"], ["false", "ไม่มี"]]), false) + '</div>' +
-                    fld("รายละเอียดแผนดำเนินงาน", textarea("chanePlanDetail"), false) +
-                    fld("รายละเอียดแผนกู้คืน", textarea("rollbackPlanDetail"), false),
-                onSubmit: async function (form, close) {
-                    await DCR.api("/change-requests/" + id + "/system-analysis", {
-                        method: "POST", body: {
-                            affectSystems: form.affectSystems.value, risks: form.risks.value,
-                            mitigationMeasures: form.mitigationMeasures.value,
-                            hasChangePlan: form.hasChangePlan.value === "true",
-                            hasBackupPlan: form.hasBackupPlan.value === "true",
-                            hasRollBackPlan: form.hasRollBackPlan.value === "true",
-                            chanePlanDetail: form.chanePlanDetail.value, rollbackPlanDetail: form.rollbackPlanDetail.value
-                        }
-                    });
-                    close(); DCR.toast("บันทึกผลวิเคราะห์สำเร็จ", "success"); loadImpact();
-                }
-            });
-        }
-
-        function modalAssign() {
-            DCR.api("/users?role=ASSIGNEE").then(function (users) {
-                const list = (users || []).map(function (u) {
+            Promise.all([
+                DCR.api("/users?role=ASSIGNEE").catch(function () { return []; }),
+                DCR.api("/change-requests/" + id + "/system-analysis").catch(function () { return null; })
+            ]).then(function (res) {
+                const page = res[0];
+                const users = (page && page.content) ? page.content : (page || []);
+                const d = res[1] || {};
+                const selectedIds = (REQ.assigneeDetails || []).map(function (a) { return a.userId; });
+                const assigneeList = users.map(function (u) {
+                    const checked = selectedIds.indexOf(u.id) !== -1 ? " checked" : "";
                     return '<label class="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5 text-sm hover:bg-slate-50">' +
-                        '<input type="checkbox" name="assignee" value="' + u.id + '" class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
+                        '<input type="checkbox" name="assignee" value="' + u.id + '"' + checked + ' class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
                         '<span><span class="font-semibold text-slate-700">' + DCR.escapeHtml(u.fullName) + '</span>' +
                         '<span class="ml-2 text-xs text-slate-400">' + DCR.escapeHtml(u.email || "") + '</span></span></label>';
                 }).join("");
+                const yesNo = [["true", "มี"], ["false", "ไม่มี"]];
+                const tf = function (v) { return v === true ? "true" : (v === false ? "false" : ""); };
+
                 modal({
-                    title: "มอบหมายผู้ดำเนินการ (Assignee)", submitLabel: "มอบหมายงาน",
-                    body: '<p class="text-sm text-slate-500">เลือกผู้รับผิดชอบอย่างน้อย 1 คน (ต้องมีบทบาท Assignee)</p>' +
-                        (list || empty("ไม่พบผู้ใช้ที่มีบทบาท Assignee")),
+                    title: "วิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบ", submitLabel: "บันทึกผลวิเคราะห์",
+                    body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
+                        fld("ระบบ/บริการที่ได้รับผลกระทบ", textarea("affectSystems", "", d.affectedSystems), true) +
+                        fld("ความเสี่ยง/จุดอ่อน", textarea("risks", "", d.risks), true) +
+                        fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures", "", d.mitigationMeasures), true) +
+                        '<div class="grid grid-cols-3 gap-3">' +
+                        fld("มีแผนดำเนินงาน", select("hasChangePlan", yesNo, false, tf(d.hasChangePlan)), false) +
+                        fld("มีแผนสำรองข้อมูล", select("hasBackupPlan", yesNo, false, tf(d.hasBackupPlan)), false) +
+                        fld("มีแผนกู้คืนระบบ", select("hasRollBackPlan", yesNo, false, tf(d.hasRollbackPlan)), false) + '</div>' +
+                        fld("รายละเอียดแผนดำเนินงาน", textarea("chanePlanDetail", "", d.changePlanDetail), false) +
+                        fld("รายละเอียดแผนกู้คืน", textarea("rollbackPlanDetail", "", d.rollbackPlanDetail), false) +
+                        fld("รายละเอียดการสำรองข้อมูล", textarea("backupDetail", "", d.backupDetail), false) +
+                        fld("รายละเอียดอื่นๆ", textarea("otherDetail", "", d.otherDetail), false) +
+                        '<p class="mb-2 mt-4 text-sm font-semibold text-slate-700">ผู้รับผิดชอบ (Assignee) <span class="text-rose-500">*</span></p>' +
+                        '<p class="mb-2 text-xs text-slate-400">เลือกอย่างน้อย 1 คน (ต้องมีบทบาท Assignee) — เมื่อบันทึกแล้วคำร้องจะเข้าสู่ขั้นรอ Change Manager ลงนาม</p>' +
+                        (assigneeList || empty("ไม่พบผู้ใช้ที่มีบทบาท Assignee")),
                     onSubmit: async function (form, close) {
                         const ids = Array.prototype.slice.call(form.querySelectorAll('input[name=assignee]:checked')).map(function (c) { return c.value; });
-                        if (!ids.length) throw new Error("กรุณาเลือกผู้รับผิดชอบอย่างน้อย 1 คน");
-                        await DCR.api("/change-requests/" + id + "/assign", { method: "POST", body: { assigneeId: ids } });
-                        close(); DCR.toast("มอบหมายงานสำเร็จ", "success"); reload();
+                        // บังคับเลือกผู้รับผิดชอบเมื่อยังอยู่ขั้นจัดประเภท (SCREENING); ขั้นรออนุมัติแก้ไขได้โดยไม่จำเป็นต้องเลือกใหม่
+                        if (REQ.status === "SCREENING" && !ids.length) throw new Error("กรุณาเลือกผู้รับผิดชอบอย่างน้อย 1 คน");
+                        await DCR.api("/change-requests/" + id + "/system-analysis", {
+                            method: "POST", body: {
+                                systemCategory: deriveSystemCategory(),
+                                affectSystems: form.affectSystems.value, risks: form.risks.value,
+                                mitigationMeasures: form.mitigationMeasures.value,
+                                hasChangePlan: form.hasChangePlan.value === "true",
+                                hasBackupPlan: form.hasBackupPlan.value === "true",
+                                hasRollBackPlan: form.hasRollBackPlan.value === "true",
+                                chanePlanDetail: form.chanePlanDetail.value, rollbackPlanDetail: form.rollbackPlanDetail.value,
+                                backupDetail: form.backupDetail.value, otherDetail: form.otherDetail.value,
+                                assignees: ids.map(function (v) { return { assigneeId: v }; })
+                            }
+                        });
+                        close(); DCR.toast("บันทึกผลวิเคราะห์และมอบหมายแล้ว", "success"); reload(); loadImpact();
                     }
                 });
             }).catch(function (err) { DCR.toast(err.message, "error"); });
+        }
+
+        function modalReview() {
+            modal({
+                title: "ลงนามทบทวนผลวิเคราะห์ (Change Manager)", submitLabel: "ลงนาม & ส่งเข้าอนุมัติ",
+                body: fld("บันทึกการทบทวน / เงื่อนไข (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกตหรือเงื่อนไข…"), false),
+                onSubmit: async function (form, close) {
+                    await DCR.api("/change-requests/" + id + "/review", {
+                        method: "POST", body: { reviewNote: form.reviewNote.value }
+                    });
+                    close(); DCR.toast("ลงนามทบทวนแล้ว — ส่งให้ Service Owner อนุมัติ", "success"); reload(); loadImpact();
+                }
+            });
         }
 
         function modalDecide() {
@@ -906,23 +1313,52 @@
         }
 
         function modalExecution() {
-            const tr = [["PASS", "ผ่าน"], ["FAIL", "ไม่ผ่าน"], ["CONDITIONAL_PASS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ยังไม่ทดสอบ"]];
+            const tr = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"], ["PASSED_WITH_CONDITIONS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ไม่มีการทดสอบ"]];
+            const testBlock = function (label, key) {
+                return '<div class="mt-4 rounded-xl border border-slate-100 p-3">' +
+                    '<p class="mb-2 text-sm font-semibold text-slate-700">การทดสอบโดย' + label + '</p>' +
+                    fld("ผลการทดสอบ", select(key + "Result", tr, false, "NOT_TESTED"), true) +
+                    '<div data-test-extra="' + key + '" style="display:none" class="mt-3 space-y-3">' +
+                    '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">' +
+                    fld("วันที่ทดสอบ", '<input type="date" name="' + key + 'Date" class="' + inputCls + '"/>', false) +
+                    fld("ผู้ทำการทดสอบ", '<input type="text" name="' + key + 'Tester" class="' + inputCls + '"/>', false) +
+                    '</div>' +
+                    fld("เงื่อนไข (เมื่อผ่านแบบมีเงื่อนไข)", '<input type="text" name="' + key + 'Condition" class="' + inputCls + '"/>', false) +
+                    '</div></div>';
+            };
+
             modal({
                 title: "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
                 body: fld("ผลการดำเนินงาน", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false), true) +
                     fld("สาเหตุที่ไม่สำเร็จ (เมื่อไม่สำเร็จ)", textarea("failureReason"), false) +
                     fld("มีการกู้คืนระบบหรือไม่", select("rollbackPerformed", [["false", "ไม่กู้คืน"], ["true", "กู้คืนแล้ว"]], false), true) +
                     fld("หมายเหตุการกู้คืน", textarea("rollbackNotes"), false) +
-                    '<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">' +
-                    fld("ทดสอบโดยเจ้าของระบบ", select("testByOwnerTestResult", tr, false), true) +
-                    fld("ทดสอบโดยผู้ใช้", select("testByUserTestResult", tr, false), true) +
-                    fld("ทดสอบความปลอดภัย", select("testSecurityTestResult", tr, false), true) + '</div>' +
+                    fld("วันที่ดำเนินการ", '<input type="date" name="executionDate" class="' + inputCls + '"/>', false) +
+                    testBlock("เจ้าของระบบ", "owner") +
+                    testBlock("ผู้ใช้", "user") +
+                    testBlock("Security", "security") +
                     fld("หมายเหตุเพิ่มเติม", textarea("notes"), false) +
                     fld("เอกสารแนบผลการดำเนินงาน (ถ้ามี · PDF/รูปภาพ)", '<input name="execFiles" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" class="' + inputCls + '"/>', false),
                 onSubmit: async function (form, close) {
                     const success = form.success.value === "true";
                     const failureReason = form.failureReason.value.trim();
                     if (!success && !failureReason) throw new Error("กรุณาระบุสาเหตุที่ดำเนินการไม่สำเร็จ");
+
+                    const readTest = function (key, label) {
+                        const result = form[key + "Result"].value;
+                        const performed = result !== "NOT_TESTED";
+                        const tester = form[key + "Tester"].value.trim();
+                        const date = form[key + "Date"].value || null;
+                        const condition = form[key + "Condition"].value.trim();
+                        if (performed && !tester) throw new Error("กรุณาระบุผู้ทำการทดสอบ (" + label + ")");
+                        if (performed && !date) throw new Error("กรุณาระบุวันที่ทดสอบ (" + label + ")");
+                        if (result === "PASSED_WITH_CONDITIONS" && !condition) throw new Error("กรุณาระบุเงื่อนไข (ผ่านแบบมีเงื่อนไข) — " + label);
+                        return { performed: performed, result: result, tester: tester, date: date, condition: condition };
+                    };
+                    const owner = readTest("owner", "เจ้าของระบบ");
+                    const user = readTest("user", "ผู้ใช้");
+                    const security = readTest("security", "Security");
+
                     const files = form.execFiles && form.execFiles.files
                         ? Array.prototype.slice.call(form.execFiles.files) : [];
 
@@ -931,9 +1367,22 @@
                             success: success, failureReason: failureReason,
                             rollbackPerformed: form.rollbackPerformed.value === "true",
                             rollbackNotes: form.rollbackNotes.value,
-                            testByOwnerTestResult: form.testByOwnerTestResult.value,
-                            testByUserTestResult: form.testByUserTestResult.value,
-                            testSecurityTestResult: form.testSecurityTestResult.value,
+                            executionDate: form.executionDate.value || null,
+                            testByOwnerPerformed: owner.performed,
+                            testByOwnerTestResult: owner.result,
+                            testByOwnerTesterName: owner.tester || null,
+                            testByOwnerTestDate: owner.date,
+                            testByOwnerCondition: owner.condition || null,
+                            testByUserPerformed: user.performed,
+                            testByUserTestResult: user.result,
+                            testByUserTesterName: user.tester || null,
+                            testByUserTestDate: user.date,
+                            testByUserCondition: user.condition || null,
+                            testSecurityPerformed: security.performed,
+                            testSecurityTestResult: security.result,
+                            testSecurityTesterName: security.tester || null,
+                            testSecurityTestDate: security.date,
+                            testSecurityCondition: security.condition || null,
                             notes: form.notes.value
                         }
                     });
@@ -952,6 +1401,16 @@
                     reload(); loadExecution(); loadAttachments();
                 }
             });
+
+            // ค่าเริ่มต้น "ไม่มีการทดสอบ" → ซ่อนฟิลด์วันที่/ผู้ทดสอบ/เงื่อนไข; แสดงเมื่อเปลี่ยนผลการทดสอบ
+            const execRoot = E("modal-root");
+            execRoot.querySelectorAll('select[name$="Result"]').forEach(function (sel) {
+                const key = sel.name.replace(/Result$/, "");
+                const extra = execRoot.querySelector('[data-test-extra="' + key + '"]');
+                const sync = function () { if (extra) extra.style.display = (sel.value === "NOT_TESTED") ? "none" : ""; };
+                sel.addEventListener("change", sync);
+                sync();
+            });
         }
 
         function modalClose() {
@@ -959,12 +1418,16 @@
                 title: "ปิดคำร้อง", submitLabel: "ยืนยันปิดคำร้อง",
                 body: fld("พบผลกระทบหลังดำเนินการหรือไม่", select("impactFound", [["false", "ไม่พบ"], ["true", "พบ"]], false), false) +
                     fld("ตัดสินใจยุติการดำเนินการ (giveUp)", select("giveUp", [["false", "ไม่ยุติ"], ["true", "ยุติ (ปิดเป็นไม่สำเร็จ)"]], false), false) +
-                    fld("หมายเหตุ", textarea("note"), false),
+                    fld("หมายเหตุ", textarea("note"), false) +
+                    '<label class="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700">' +
+                    '<input type="checkbox" name="immediate" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
+                    'ปิดงานทันที (ไม่ต้องรอเฝ้าระวัง 3 วันทำการ)</label>',
                 onSubmit: async function (form, close) {
                     await DCR.api("/change-requests/" + id + "/close", {
                         method: "POST", body: {
                             impactFound: form.impactFound.value === "true",
                             giveUp: form.giveUp.value === "true",
+                            immediate: !!(form.immediate && form.immediate.checked),
                             note: form.note.value
                         }
                     });

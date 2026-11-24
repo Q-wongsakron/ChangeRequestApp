@@ -70,19 +70,21 @@ class RollbackRequestControllerTest {
         User u = user();
         UUID id = UUID.randomUUID();
         when(userRepository.findByUsername("assignee")).thenReturn(Optional.of(u));
-        when(rollbackRequestService.updateStatus(id, RollbackStatus.COMPLETED, u)).thenReturn(new RollbackRequestResponseDto());
+        when(rollbackRequestService.updateStatus(id, RollbackStatus.COMPLETED, "done", u)).thenReturn(new RollbackRequestResponseDto());
 
-        controller.updateStatus(id, RollbackStatus.COMPLETED, principal());
+        controller.updateStatus(id, RollbackStatus.COMPLETED, "done", principal());
 
-        verify(rollbackRequestService).updateStatus(id, RollbackStatus.COMPLETED, u);
+        verify(rollbackRequestService).updateStatus(id, RollbackStatus.COMPLETED, "done", u);
     }
 
     @Test
     void getByChangeRequest_returnsList() {
         UUID changeId = UUID.randomUUID();
-        when(rollbackRequestService.getByChangeRequest(changeId)).thenReturn(List.of(new RollbackRequestResponseDto()));
+        User u = user();
+        when(userRepository.findByUsername("assignee")).thenReturn(Optional.of(u));
+        when(rollbackRequestService.getByChangeRequest(changeId, u)).thenReturn(List.of(new RollbackRequestResponseDto()));
 
-        ResponseEntity<List<RollbackRequestResponseDto>> resp = controller.getByChangeRequest(changeId);
+        ResponseEntity<List<RollbackRequestResponseDto>> resp = controller.getByChangeRequest(changeId, principal());
 
         assertThat(resp.getBody()).hasSize(1);
     }

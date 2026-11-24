@@ -12,4 +12,7 @@ public interface ExecutionResultRepository extends JpaRepository<ExecutionResult
     List<ExecutionResults> findByChangeRequest(ChangeRequest changeRequest);
 
     List<ExecutionResults> findByChangeRequestChangeId(UUID changeId);
+
+    // คำร้องที่ผู้ใช้เคยบันทึกผลการดำเนินงาน (สำหรับหน้าติดตามการดำเนินงาน)
+    List<ExecutionResults> findByExecutedById(UUID executedById);
 }

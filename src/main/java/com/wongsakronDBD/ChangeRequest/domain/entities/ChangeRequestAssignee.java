@@ -31,6 +31,10 @@ public class ChangeRequestAssignee {
     @JoinColumn(name = "user_id",nullable = false)
     private User user;
 
+    // หน้าที่/บทบาทในคำร้องนี้ (ฟอร์มหน้า 3: "หน้าที่")
+    @Column(name = "duty", length = 255)
+    private String duty;
+
     @Column(name = "assigned_by", nullable = false)
     private String assignedBy;
 

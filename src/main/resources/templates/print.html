@@ -6,13 +6,16 @@
 <!-- Toolbar (ไม่พิมพ์) -->
 <div class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur print:hidden">
     <div class="mx-auto flex max-w-4xl items-center justify-between gap-3">
-        <a href="#" id="back-link" class="inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+        <a href="#" id="back-link" class="focus-ring dcr-press inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             กลับหน้ารายละเอียด
         </a>
-        <button id="print-btn" class="inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-5 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg">
+        <button id="print-btn" class="focus-ring dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-5 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
             พิมพ์ / บันทึกเป็น PDF
+        </button>
+        <button id="pdf-btn" class="focus-ring dcr-press inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+            ดาวน์โหลด PDF (ฟอร์ม ISMS-3FM-011)
         </button>
     </div>
 </div>
@@ -24,15 +27,20 @@
     </div>
 
     <div id="print-root" class="space-y-6">
-        <div class="h-40 animate-pulse rounded-xl bg-slate-100 print:hidden"></div>
+        <div class="skeleton h-40 w-full print:hidden"></div>
     </div>
 </main>
 
 <script th:inline="none">
+    let REQ_CODE = null;
     document.addEventListener("DOMContentLoaded", function () {
         const id = window.location.pathname.split("/").filter(Boolean)[1];
         document.getElementById("back-link").setAttribute("href", "/requests/" + id);
         document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
+        document.getElementById("pdf-btn").addEventListener("click", function () {
+            // ดาวน์โหลด PDF ที่เรนเดอร์ด้วย Isms3fm011PdfRenderer (ฟอร์ม ISMS-3FM-011)
+            DCR.downloadFile("/api/change-requests/" + id + "/export/pdf", (REQ_CODE || "draft") + ".pdf");
+        });
 
         const esc = DCR.escapeHtml;
         function kv(label, value) {
@@ -65,6 +73,7 @@
         }
 
         function render(req, hist, impact, approvals, execs, atts, rollbacks) {
+            REQ_CODE = req.changeCode || null;
             let html = "";
 
             html += section("ข้อมูลคำร้อง", table(

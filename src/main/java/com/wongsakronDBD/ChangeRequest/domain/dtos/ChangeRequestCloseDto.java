@@ -14,6 +14,9 @@ public class ChangeRequestCloseDto {
 
     private Boolean giveUp = false;   // ใหม่: true = ตัดสินใจเลิกทำต่อ ปิดเป็น CLOSED_FAILED
 
+    // ปิดงานทันที: true = ข้ามการเฝ้าระวังครบกำหนด (ไม่ต้องรอ 3 วันทำการ)
+    private Boolean immediate = false;
+
     @Size(max = 2000, message = "รายละเอียดยาวเกินไป")
     private String note;
 

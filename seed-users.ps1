@@ -15,11 +15,15 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $users = @(
-    @{ username = "admin";     password = "admin1234";    fullName = "ผู้ดูแลระบบ";        email = "admin@test.local"; roles = @("ADMIN", "CHANGE_MANAGER") },
-    @{ username = "requester"; password = "requester123"; fullName = "สมชาย ผู้ขอ";        email = "req@test.local";   roles = @("REQUESTER") },
-    @{ username = "sysowner";  password = "sysowner123";  fullName = "วิชัย System Owner"; email = "sys@test.local";   roles = @("SYSTEM_OWNER") },
-    @{ username = "svcowner";  password = "svcowner123";  fullName = "มานี Service Owner"; email = "svc@test.local";   roles = @("SERVICE_OWNER") },
-    @{ username = "assignee";  password = "assignee123";  fullName = "สมปอง ผู้ดำเนินการ";  email = "asg@test.local";   roles = @("ASSIGNEE") }
+    @{ username = "admin";     password = "admin1234";    fullName = "ผู้ดูแลระบบ";        email = "admin@test.local"; roles = @("ADMIN", "CHANGE_MANAGER"); position = "ผู้ดูแลระบบ";                      phone = "021234567"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "requester"; password = "requester123"; fullName = "สมชาย ผู้ขอ";        email = "req@test.local";   roles = @("REQUESTER");               position = "นักวิเคราะห์ระบบ";                phone = "0811111111"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "sysowner";  password = "sysowner123";  fullName = "วิชัย System Owner (legacy)"; email = "sys@test.local";   roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ (legacy)"; phone = "0822222222"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "so1";       password = "so1123456";    fullName = "อรุณ System Owner (ระบบ A)";  email = "so1@test.local";  roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ A"; phone = "0861000001"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "so2";       password = "so2123456";    fullName = "กิตติ System Owner (ระบบ B)"; email = "so2@test.local";  roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ B"; phone = "0861000002"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "so3";       password = "so3123456";    fullName = "สมหญิง System Owner (ระบบ C)"; email = "so3@test.local"; roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ C"; phone = "0861000003"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "svcowner";  password = "svcowner123";  fullName = "มานี Service Owner"; email = "svc@test.local";   roles = @("SERVICE_OWNER");           position = "เจ้าของบริการ";                    phone = "0833333333"; department = "ฝ่ายปฏิบัติการ" },
+    @{ username = "assignee";  password = "assignee123";  fullName = "สมปอง ผู้ดำเนินการ";  email = "asg@test.local";   roles = @("ASSIGNEE");                position = "วิศวกรระบบ";                      phone = "0844444444"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "changemanager"; password = "cm123456";  fullName = "ประธาน Change Manager"; email = "cm@test.local"; roles = @("CHANGE_MANAGER");         position = "Change Manager";                  phone = "0855555555"; department = "ฝ่ายบริหารความเปลี่ยนแปลง" }
 )
 
 function Get-Utf8Body($obj) {
@@ -104,6 +108,7 @@ foreach ($u in $users) {
     try {
         Invoke-Json -Method Put -Url "$BaseUrl/users/$($existing.id)" -Headers $headers -Obj @{
             fullName = $u.fullName; email = $u.email; roles = $u.roles
+            position = $u.position; phone = $u.phone; department = $u.department
         } | Out-Null
         Write-Host ("  [repair] {0,-10} -> '{1}'" -f $u.username, $u.fullName) -ForegroundColor Green
     } catch {
@@ -111,24 +116,97 @@ foreach ($u in $users) {
     }
 }
 
-# ---- 4) ระบบตัวอย่าง ----
-try {
-    $systems = Get-JsonList -Url "$BaseUrl/systems" -Headers $headers
-    $so = (Get-JsonList -Url "$BaseUrl/users?role=SYSTEM_OWNER&size=1" -Headers $headers | Select-Object -First 1)
-    $vo = (Get-JsonList -Url "$BaseUrl/users?role=SERVICE_OWNER&size=1" -Headers $headers | Select-Object -First 1)
-    if (-not $so -or -not $vo) {
-        Write-Host "  [warn]   ไม่พบ System/Service Owner — ข้ามการสร้างระบบ" -ForegroundColor Yellow
-    } elseif ($systems.Count -eq 0) {
-        Invoke-Json -Method Post -Url "$BaseUrl/systems" -Headers $headers -Obj @{
-            name = "ระบบทดสอบ"; description = "ระบบตัวอย่างสำหรับทดสอบ"
-            systemOwnerId = $so.id; serviceOwnerId = $vo.id
+# ---- 4) ระบบตัวอย่าง 3 ระบบ + การมอบหมาย System Owner (ระบบ + สาย) + คำร้องตัวอย่าง ----
+function Ensure-Assignment($userId, $sysId, $type, $headers) {
+    if (-not $userId -or -not $sysId) { return }
+    try {
+        Invoke-Json -Method Post -Url "$BaseUrl/system-owner-assignments" -Headers $headers -Obj @{
+            userId = $userId; systemId = $sysId; ownershipType = $type
         } | Out-Null
-        Write-Host "  [create] ระบบทดสอบ" -ForegroundColor Green
+        Write-Host ("  [assign] {0}" -f $type) -ForegroundColor Green
+    } catch {
+        Write-Host ("  [have]   assignment {0}" -f $type) -ForegroundColor DarkGray
+    }
+}
+
+try {
+    $vo = (Get-JsonList -Url "$BaseUrl/users?role=SERVICE_OWNER&size=1" -Headers $headers | Select-Object -First 1)
+    $allUsers2 = Get-JsonList -Url "$BaseUrl/users?size=200" -Headers $headers
+    $u = @{}
+    foreach ($x in $allUsers2) { $u[$x.username] = $x }
+
+    $systemPlan = @(
+        @{ name = "ระบบ A"; owner = "so1" },
+        @{ name = "ระบบ B"; owner = "so3" },
+        @{ name = "ระบบ C"; owner = "so2" }
+    )
+    $systems = Get-JsonList -Url "$BaseUrl/systems" -Headers $headers
+    $sysIdByName = @{}
+
+    foreach ($p in $systemPlan) {
+        $existing = $systems | Where-Object { $_.name -eq $p.name } | Select-Object -First 1
+        if ($existing) {
+            $sysId = $existing.systemId
+            Write-Host ("  [have]   {0}" -f $p.name) -ForegroundColor DarkGray
+        } else {
+            $owner = $u[$p.owner]
+            $created = Invoke-Json -Method Post -Url "$BaseUrl/systems" -Headers $headers -Obj @{
+                name = $p.name; description = "ระบบตัวอย่างสำหรับทดสอบ ($($p.name))"
+                systemOwnerId = $(if ($owner) { $owner.id } else { $null }); serviceOwnerId = $vo.id
+            }
+            $sysId = $created.systemId
+            Write-Host ("  [create] {0}" -f $p.name) -ForegroundColor Green
+        }
+        $sysIdByName[$p.name] = $sysId
+    }
+
+    # การมอบหมายแบบ "สายไม่ตรง/ระบบไม่ตรง → ไม่เห็นงาน"
+    #  ระบบ A: HARDWARE = so1, APPLICATION = so2   (so1 ไม่เห็นงาน Application ของ A)
+    #  ระบบ B: HARDWARE = so3                    (so1/so2 ไม่เห็นงานของ B เลย)
+    #  ระบบ C: ไม่มี assignment                    (โชว์เคสไม่มีผู้ดูแล → คิวกลาง/Admin)
+    $assignmentPlan = @(
+        @{ system = "ระบบ A"; user = "so1"; type = "HARDWARE" },
+        @{ system = "ระบบ A"; user = "so2"; type = "APPLICATION" },
+        @{ system = "ระบบ B"; user = "so3"; type = "HARDWARE" }
+    )
+    foreach ($a in $assignmentPlan) {
+        $sysId = $sysIdByName[$a.system]
+        if ($u[$a.user] -and $sysId) {
+            Ensure-Assignment $u[$a.user].id $sysId $a.type $headers
+        }
+    }
+
+    # คำร้องตัวอย่าง: A/HARDWARE, A/APPLICATION, B/HARDWARE, C/APPLICATION (C ไม่มีผู้ดูแล)
+    $reqToken = Try-Login -Username "requester" -Password "requester123"
+    if ($reqToken) {
+        $rHeaders = @{ Authorization = "Bearer $reqToken" }
+        $crPlan = @(
+            @{ systemName = "ระบบ A"; domain = "HARDWARE"; details = "ตัวอย่าง: ปรับปรุงอุปกรณ์ฮาร์ดแวร์ ของระบบ A"; urgency = "NON_URGENT" },
+            @{ systemName = "ระบบ A"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์/ฟังก์ชัน ของระบบ A"; urgency = "URGENT" },
+            @{ systemName = "ระบบ B"; domain = "HARDWARE"; details = "ตัวอย่าง: เปลี่ยนอุปกรณ์เครือข่าย ของระบบ B"; urgency = "NON_URGENT" },
+            @{ systemName = "ระบบ C"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์ ของระบบ C (ยังไม่มีผู้ดูแล)"; urgency = "NON_URGENT" }
+        )
+        foreach ($c in $crPlan) {
+            $sysId = $sysIdByName[$c.systemName]
+            if (-not $sysId) { continue }
+            try {
+                $draft = Invoke-Json -Method Post -Url "$BaseUrl/change-requests" -Headers $rHeaders -Obj @{
+                    changeDetails = $c.details; changeReason = "เหตุผลทดสอบระบบ (mock)"; urgency = $c.urgency; changeCategory = $c.domain
+                }
+                Invoke-Json -Method Post -Url "$BaseUrl/change-requests/$($draft.changeId)/submit" -Headers $rHeaders -Obj @{
+                    changeDetails = $c.details; changeReason = "เหตุผลทดสอบระบบ (mock)"; urgency = $c.urgency
+                    systemId = $sysId; changeCategory = $c.domain
+                } | Out-Null
+                Write-Host ("  [create] CR {0} ({1})" -f $c.systemName, $c.domain) -ForegroundColor Green
+            } catch {
+                Write-Host ("  [fail]   CR {0}: {1}" -f $c.systemName, $_.Exception.Message) -ForegroundColor Red
+            }
+        }
     } else {
-        Write-Host ("  [skip]   มีระบบอยู่แล้ว {0} รายการ" -f $systems.Count) -ForegroundColor DarkGray
+        Write-Host "  [warn]   ล็อกอิน requester ไม่ได้ — ข้ามการสร้างคำร้องตัวอย่าง" -ForegroundColor Yellow
     }
 } catch {
-    Write-Host ("  [fail]   systems: {0}" -f $_.Exception.Message) -ForegroundColor Red
+    Write-Host ("  [fail]   systems/assignments: {0}" -f $_.Exception.Message) -ForegroundColor Red
 }
 
 Write-Host "`n== บัญชีทดสอบ ==" -ForegroundColor Cyan

@@ -16,7 +16,7 @@ public class SystemsOwnCreateDto {
 
     private String description;
 
-    @NotNull(message = "กรุณาระบุผู้ดูแลระบบ (System Owner)")
+    // ผู้ดูแลระบบ (System Owner) — optional ที่ระดับระบบ (การกำหนดสายใช้ตาราง system_owner_assignment)
     private UUID systemOwnerId;
 
     @NotNull(message = "กรุณาระบุเจ้าของบริการ (Service Owner)")

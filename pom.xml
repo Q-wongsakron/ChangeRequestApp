@@ -56,10 +56,25 @@
 <!--			<artifactId>dotenv-java</artifactId>-->
 <!--			<version>3.0.0</version>-->
 <!--		</dependency>-->
+		<!--PDF EXPORT (เติมข้อมูลลงแบบฟอร์ม ISMS-3FM-011 ด้วย PDFBox)-->
 		<dependency>
-			<groupId>me.paulschwarz</groupId>
-			<artifactId>spring-dotenv</artifactId>
-			<version>4.0.0</version>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.8</version>
+		</dependency>
+
+		<!--EXCEL EXPORT (รายงานย้อนหลัง) Apache POI-->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.3.0</version>
+		</dependency>
+
+		<!--QR CODE (สำหรับรายงาน) ZXing core (วาด QR เองผ่าน PDFBox)-->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>3.5.3</version>
 		</dependency>
 
 		<!--JWT DEPENDENCY-->

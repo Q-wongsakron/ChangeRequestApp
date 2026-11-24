@@ -5,6 +5,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RollbackStatus;
@@ -53,6 +54,7 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
         Map<String, Class<? extends Enum<?>>> cr = new LinkedHashMap<>();
         cr.put("status", ChangeStatus.class);
         cr.put("change_type", ChangeType.class);
+        cr.put("change_category", ChangeCategory.class);
         cr.put("impact_level", ImpactLevel.class);
         cr.put("urgency_level", UrgencyLevel.class);
         specs.put("change_requests", cr);
@@ -86,7 +88,31 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
         if (!enabled) {
             return;
         }
+        backfillLegacyEnumValues();
         specs().forEach((table, columns) -> columns.forEach((column, enumType) -> fix(table, column, enumType)));
+    }
+
+    /**
+     * migrate ค่า enum เดิมที่ถูกเปลี่ยนชื่อ ก่อนสร้าง CHECK constraint ใหม่
+     * ปัจจุบัน: TestResult (PASS -> PASSED, FAIL -> FAILED, CONDITIONAL_PASS -> PASSED_WITH_CONDITIONS)
+     * (ถ้าไม่ migrate ก่อน การ ADD CONSTRAINT จะล้มเพราะข้อมูลเดิมไม่ผ่าน check แล้ว constraint จะถูกทิ้งไป)
+     */
+    private void backfillLegacyEnumValues() {
+        String[][] legacy = {
+                {"execution_results", "test_by_owner_test_result"},
+                {"execution_results", "test_by_user_test_result"},
+                {"execution_results", "test_security_test_result"},
+        };
+        for (String[] tc : legacy) {
+            try {
+                jdbcTemplate.execute("UPDATE " + tc[0] + " SET " + tc[1] + " = CASE " + tc[1]
+                        + " WHEN 'PASS' THEN 'PASSED' WHEN 'FAIL' THEN 'FAILED'"
+                        + " WHEN 'CONDITIONAL_PASS' THEN 'PASSED_WITH_CONDITIONS' ELSE " + tc[1] + " END"
+                        + " WHERE " + tc[1] + " IN ('PASS','FAIL','CONDITIONAL_PASS')");
+            } catch (Exception ex) {
+                log.warn("ข้ามการ migrate ค่า enum เดิมของ {}.{} : {}", tc[0], tc[1], ex.getMessage());
+            }
+        }
     }
 
     private void fix(String table, String column, Class<? extends Enum<?>> enumType) {

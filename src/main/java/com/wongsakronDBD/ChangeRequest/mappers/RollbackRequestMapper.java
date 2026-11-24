@@ -26,6 +26,11 @@ public class RollbackRequestMapper {
         }
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setClosedAt(entity.getClosedAt());
+        dto.setResultNote(entity.getResultNote());
+        if (entity.getResultRecordedBy() != null) {
+            dto.setResultRecordedByName(entity.getResultRecordedBy().getFullName());
+        }
+        dto.setResultRecordedAt(entity.getResultRecordedAt());
         return dto;
     }
 }

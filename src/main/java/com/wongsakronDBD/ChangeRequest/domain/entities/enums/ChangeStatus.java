@@ -3,8 +3,9 @@ package com.wongsakronDBD.ChangeRequest.domain.entities.enums;
 public enum ChangeStatus {
     DRAFT,              // สร้างร่าง
     SUBMITTED,          // ยืนยันส่งแล้ว
-    SCREENING,          // System Owner + Change Manager กำลังจัดประเภท
-    PENDING_APPROVAL,   // มอบหมาย Assignee แล้ว รอ Service Owner ตัดสินใจ
+    SCREENING,          // System Owner กำลังจัดประเภท/วิเคราะห์ผลกระทบ
+    PENDING_REVIEW,     // System Owner ส่งผลวิเคราะห์แล้ว รอ Change Manager ลงนามทบทวน
+    PENDING_APPROVAL,   // ผ่านการทบทวนแล้ว รอ Service Owner ตัดสินใจ
     APPROVED,           // อนุมัติแล้ว พร้อมเริ่มดำเนินการ
     REJECTED,           // ไม่อนุมัติ
     IN_PROGRESS,        // กำลังดำเนินการ / กู้คืนแล้วกำลังลองใหม่

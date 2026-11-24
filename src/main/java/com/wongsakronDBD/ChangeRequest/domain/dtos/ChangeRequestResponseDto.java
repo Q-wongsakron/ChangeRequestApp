@@ -1,5 +1,6 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
@@ -18,10 +19,13 @@ public class ChangeRequestResponseDto {
 
     private UUID changeId;
     private String changeCode;
+    private String incidentId;
     private String changeDetails;
+    private String changeReason;
     private UrgencyLevel urgency;
     private ImpactLevel impactLevel;
     private ChangeType changeType;
+    private ChangeCategory changeCategory;
     private ChangeStatus status;
     private Boolean requiresCabApproval;
 
@@ -29,11 +33,42 @@ public class ChangeRequestResponseDto {
     private String systemName;
     private String assigneeName;
     private List<String> assignees;
+    // รายละเอียดผู้รับผิดชอบ (ชื่อ + หน้าที่)
+    private List<AssigneeInfoDto> assigneeDetails;
+
+    // ผู้ร้องขอเป็นบุคคลภายนอก (ฟอร์มหน้า 1)
+    private Boolean externalRequester;
+    private String externalRequesterName;
+    private String externalRequesterPosition;
+    private String externalRequesterPhone;
+    private String externalRequesterEmail;
+    private String externalRequesterDepartment;
+    private String sponsorSystemAdminName;
+    private LocalDateTime sponsorSignedAt;
 
     private String acknowledgedByName;
+    private String acknowledgedByPosition;
     private LocalDateTime acknowledgedAt;
 
     private LocalDate expectedCompletionDate;
     private LocalDateTime createdAt;
     private LocalDateTime submittedAt;
+
+    // ----- สิทธิ์ของ "ผู้ใช้ที่เรียกดู" สำหรับคำร้องนี้ (คำนวณฝั่ง backend เพื่อให้ UI ตรงกับสิทธิ์จริง) -----
+    private Boolean assignedToMe;
+    private Boolean canSubmit;
+    private Boolean canEditDraft;
+    private Boolean canCancel;
+    private Boolean canResubmit;
+    private Boolean canClassify;
+    private Boolean canAnalyze;
+    private Boolean canReview;
+    private Boolean canApprove;
+    private Boolean canExecute;
+    private Boolean canClose;
+    private Boolean canMonitorLog;
+    private Boolean canMonitorIssue;
+    private Boolean canRetry;
+    private Boolean canRollback;
+    private Boolean canAcknowledge;
 }

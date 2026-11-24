@@ -6,6 +6,17 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
+
+/**
+ * ผลการดำเนินงาน + ผลการทดสอบ 3 ชุด (หน้า 3 ส่วน ค.)
+ *
+ * การทดสอบแต่ละชุด (เจ้าของระบบ/ผู้ใช้/Security) มี: performed, testResult, testerName, testDate, condition
+ * - ถ้า performed = true ต้องมี testResult, testerName, testDate
+ * - ถ้า testResult = PASSED_WITH_CONDITIONS ต้องมี condition
+ * - ถ้า performed = false ระบบจะบังคับ testResult = NOT_TESTED
+ * (การตรวจละเอียดทำใน service เพื่อให้ performed/testResult เป็น optional ได้)
+ */
 @Getter
 @Setter
 public class ExecutionResultDto {
@@ -21,14 +32,29 @@ public class ExecutionResultDto {
 
     private String rollbackNotes;
 
-    @NotNull(message = "กรุณาระบุผลทดสอบของเจ้าของระบบ")
+    // วันที่ดำเนินการ (LocalDate)
+    private LocalDate executionDate;
+
+    // ----- เจ้าของระบบ -----
+    private Boolean testByOwnerPerformed;
     private TestResult testByOwnerTestResult;
+    private String testByOwnerTesterName;
+    private LocalDate testByOwnerTestDate;
+    private String testByOwnerCondition;
 
-    @NotNull(message = "กรุณาระบุผลทดสอบของผู้ใช้งาน")
+    // ----- ผู้ใช้ -----
+    private Boolean testByUserPerformed;
     private TestResult testByUserTestResult;
+    private String testByUserTesterName;
+    private LocalDate testByUserTestDate;
+    private String testByUserCondition;
 
-    @NotNull(message = "กรุณาระบุผลทดสอบด้านความปลอดภัย")
+    // ----- Security -----
+    private Boolean testSecurityPerformed;
     private TestResult testSecurityTestResult;
+    private String testSecurityTesterName;
+    private LocalDate testSecurityTestDate;
+    private String testSecurityCondition;
 
     @Size(max = 2000, message = "ข้อความยาวเกินไป")
     private String notes;

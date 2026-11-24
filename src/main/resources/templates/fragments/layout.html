@@ -12,10 +12,11 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
     <script th:inline="none">
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', '"Noto Sans Thai"', 'ui-sans-serif', 'system-ui', 'sans-serif']
+                        sans: ['"Noto Sans Thai"', '"IBM Plex Sans Thai"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif']
                     },
                     colors: {
                         brand: {
@@ -28,23 +29,107 @@
                     backgroundImage: {
                         'brand-gradient': 'linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%)'
                     },
+                    borderRadius: {
+                        card: '1.25rem'
+                    },
                     boxShadow: {
-                        soft: '0 10px 30px -12px rgba(79,70,229,0.25)',
-                        card: '0 4px 24px -10px rgba(30,27,75,0.12)'
+                        soft: '0 14px 34px -16px rgba(79,70,229,0.22)',
+                        card: '0 8px 28px -16px rgba(30,27,75,0.14)',
+                        hover: '0 18px 40px -18px rgba(79,70,229,0.32)'
                     },
                     keyframes: {
                         'timeline-pulse': {
                             '0%,100%': { boxShadow: '0 0 0 0 rgba(124,58,237,0.55)' },
                             '50%': { boxShadow: '0 0 0 9px rgba(124,58,237,0)' }
+                        },
+                        'shimmer': {
+                            '100%': { transform: 'translateX(100%)' }
                         }
                     },
                     animation: {
-                        'timeline-pulse': 'timeline-pulse 1.8s ease-in-out infinite'
+                        'timeline-pulse': 'timeline-pulse 1.8s ease-in-out infinite',
+                        'shimmer': 'shimmer 1.4s ease-in-out infinite'
                     }
                 }
             }
         }
     </script>
+    <style>
+        html, body { overflow-x: hidden; }
+        body { font-size: 14px; line-height: 1.6; }
+        /* Mobile/Tablet: เว้นที่ให้ Bottom Navigation + safe-area (desktop ไม่ต้อง) */
+        @media (max-width: 1023px) { body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); } }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .focus-ring:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; border-radius: .75rem; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { scrollbar-width: none; }
+        .sheet { transition: transform .25s ease; }
+
+        /* ---------- shared UI primitives (ใช้ร่วมทุกหน้า) ---------- */
+        /* การ์ดมาตรฐาน: radius นุ่ม + เงานุ่ม + เปลี่ยนสีขอบเมื่อ hover (การ์ดที่กดได้) */
+        .dcr-card { border-radius: 1rem; box-shadow: 0 8px 28px -16px rgba(30,27,75,0.14); transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
+        .dcr-card-hover:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -18px rgba(79,70,229,0.32); }
+
+        /* ปุ่ม/แท็บ: ให้ hover/active ชัดเจนขึ้นโดยไม่แตะสีหลัก */
+        .dcr-press { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, color .2s ease; }
+        .dcr-press:active { transform: scale(.985); }
+        .dcr-tab { transition: color .18s ease, border-color .18s ease, background-color .18s ease; }
+
+        /* Skeleton shimmer (แทน animate-pulse เพื่อให้ดูนุ่มขึ้น) */
+        @keyframes shimmer { 100% { transform: translateX(100%); } }
+        .skeleton { position: relative; overflow: hidden; background: rgba(226,232,240,.65); border-radius: .75rem; }
+        .dark .skeleton { background: rgba(30,41,59,.6); }
+        .skeleton::after {
+            content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+            animation: shimmer 1.4s ease-in-out infinite;
+        }
+        .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.06), transparent); }
+
+        /* Empty state: ไอคอนในวงกลมโทนแบรนด์อ่อน */
+        .dcr-empty-icon { display:flex; height:3.5rem; width:3.5rem; align-items:center; justify-content:center; border-radius:1rem; background:#f5f3ff; color:#6d28d9; font-size:1.5rem; }
+        .dark .dcr-empty-icon { background: rgba(76,29,149,.35); color:#c4b5fd; }
+
+        /* Detail tabs: hover ชัดเจนเฉพาะแท็บที่ยังไม่ถูกเลือก */
+        .dt-tab { transition: color .18s ease, border-color .18s ease; }
+        .dt-tab[aria-selected="false"]:hover { color: #6d28d9; }
+        .dark .dt-tab[aria-selected="false"]:hover { color: #c4b5fd; }
+
+        /* ================= Dark Mode design tokens (สเกลกลาง/slate) =================
+           เฉพาะโหมดมืดเท่านั้น; ไม่กระทบ Light Mode และไม่แตะสี brand/status
+           หมายเหตุ: Tailwind `dark:*` ที่มีอยู่แล้วจะถูกโหลดทีหลังและมีสิทธิ์เหนือกว่า จึงยังคงค่าที่ตั้งไว้เดิม */
+        .dark body { background-color: #020617; color: #cbd5e1; } /* page layer = slate-950 */
+        /* พื้นผิว (surface hierarchy): card = slate-900, nested = slate-800, deeper = slate-700 */
+        .dark .bg-white { background-color: #0f172a; }
+        .dark .bg-white\/80 { background-color: rgba(15,23,42,.8); }
+        .dark .bg-white\/90 { background-color: rgba(15,23,42,.9); }
+        .dark .bg-white\/95 { background-color: rgba(15,23,42,.95); }
+        .dark .bg-slate-50 { background-color: #1e293b; }
+        .dark .bg-slate-50\/60 { background-color: rgba(30,41,59,.6); }
+        .dark .bg-slate-100 { background-color: #1e293b; }
+        .dark .bg-slate-200 { background-color: #334155; }
+        /* ตัวอักษร: label/value/meta ให้ผ่าน WCAG AA บนพื้นเข้ม (ไม่ขาวจ้าเกินไป) */
+        .dark .text-slate-900 { color: #f8fafc; }
+        .dark .text-slate-800 { color: #f1f5f9; }
+        .dark .text-slate-700 { color: #e2e8f0; }
+        .dark .text-slate-600 { color: #cbd5e1; }
+        .dark .text-slate-500 { color: #94a3b8; } /* label/meta อ่านชัด แต่ยังจางกว่าค่า */
+        /* เส้นขอบ/ตัวคั่น: มองเห็นแต่ไม่สว่างเกิน */
+        .dark .border-slate-100 { border-color: #1e293b; }
+        .dark .border-slate-200 { border-color: #334155; }
+        .dark .divide-slate-100 > * + * { border-color: #1e293b; }
+        .dark .placeholder-slate-400::placeholder { color: #94a3b8; } /* slate-400 อ่านออกว่าเป็นค่าว่าง แต่ยังจางกว่าค่าจริง */
+        /* hover/active ที่ใช้ brand-700 ให้สว่างขึ้นในโหมดมืด (โทนม่วงเดิม แค่เฉดสว่าง) เพื่อคง contrast */
+        .dark .hover\:text-brand-700:hover { color: #c4b5fd; }
+        .dark .group:hover .group-hover\:text-brand-700 { color: #a78bfa; }
+        /* hover พื้น/ตัวอักษรกลาง (สำหรับ element ที่ยังไม่มีคู่ dark:hover:) */
+        .dark .hover\:bg-slate-50:hover { background-color: #1e293b; }
+        .dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
+        .dark .hover\:bg-slate-200:hover { background-color: #334155; }
+        .dark .hover\:bg-white:hover { background-color: #1e293b; }
+        .dark .hover\:text-slate-600:hover { color: #cbd5e1; }
+        .dark .hover\:text-slate-700:hover { color: #e2e8f0; }
+    </style>
     <script defer th:src="@{/js/app.js}"></script>
 </head>
 
@@ -99,93 +184,165 @@
             </a>
         </nav>
 
-        <!-- Right: notifications + user -->
-        <div class="flex items-center gap-2">
-            <button type="button" id="nav-mobile-btn" class="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-50 hover:text-brand-700 lg:hidden" aria-label="เมนู">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <!-- Right: dark toggle + notifications + user -->
+        <div class="flex items-center gap-1.5">
+            <!-- Hamburger (จอเล็ก/แท็บเล็ต): เปิดเมนูหลัก -->
+            <button type="button" id="nav-hamburger-btn" aria-label="เปิดเมนูหลัก" aria-controls="nav-drawer" aria-expanded="false"
+                    class="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <div class="relative">
-                <button type="button" id="nav-notif-btn" class="relative hidden h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-50 hover:text-brand-700 sm:flex" aria-label="notifications">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-                    <span id="nav-notif-dot" class="absolute right-1 top-1 hidden min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white">0</span>
-                </button>
-                <div id="nav-notif-menu" class="absolute right-0 mt-2 hidden w-80 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
-                    <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                        <p class="text-sm font-bold text-slate-800">การแจ้งเตือน</p>
-                        <button type="button" id="nav-notif-readall" class="text-xs font-semibold text-brand-700 hover:underline">อ่านทั้งหมด</button>
-                    </div>
-                    <div id="nav-notif-list" class="max-h-80 overflow-y-auto"></div>
-                </div>
-            </div>
-
-            <div class="relative">
-                <button type="button" id="nav-user-btn" class="flex items-center gap-2 rounded-xl px-1.5 py-1.5 transition hover:bg-slate-50">
-                    <span id="nav-user-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">?</span>
-                    <span class="hidden flex-col items-start leading-tight sm:flex">
-                        <span id="nav-user-name" class="max-w-[140px] truncate text-sm font-semibold text-slate-800">กำลังโหลด…</span>
-                        <span id="nav-user-role" class="text-[11px] font-medium text-brand-600">—</span>
-                    </span>
-                    <svg class="hidden h-4 w-4 text-slate-400 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-
-                <div id="nav-user-menu" class="absolute right-0 mt-2 hidden w-60 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
-                    <div class="border-b border-slate-100 px-4 py-3">
-                        <p id="menu-user-name" class="text-sm font-bold text-slate-800">—</p>
-                        <p id="menu-user-email" class="truncate text-xs text-slate-400">—</p>
-                        <div id="menu-user-roles" class="mt-2 flex flex-wrap gap-1"></div>
-                    </div>
-                    <a href="/dashboard" class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M9 21V12h6v9"/></svg>
-                        Dashboard
-                    </a>
-                    <a href="/admin" data-admin-only class="hidden items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        ผู้ดูแลระบบ
-                    </a>
-                    <button type="button" id="logout-btn" class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-                        ออกจากระบบ
-                    </button>
-                </div>
-            </div>
+            <button type="button" data-theme-toggle aria-label="สลับโหมดมืด/สว่าง" class="focus-ring flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                <span class="dark:hidden text-lg">🌙</span><span class="hidden dark:inline text-lg">☀️</span>
+            </button>
+            <button type="button" id="nav-notif-btn" data-sheet="sheet-notif" aria-label="การแจ้งเตือน" class="focus-ring relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                <span id="nav-notif-dot" class="absolute right-1 top-1 hidden min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white dark:ring-slate-900">0</span>
+            </button>
+            <button type="button" id="nav-user-btn" aria-haspopup="true" aria-controls="nav-user-menu" aria-label="เมนูโปรไฟล์" class="focus-ring flex items-center gap-2 rounded-xl px-1.5 py-1.5 transition hover:bg-slate-50 dark:hover:bg-slate-800">
+                <span id="nav-user-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200">?</span>
+                <span class="hidden flex-col items-start leading-tight sm:flex">
+                    <span id="nav-user-name" class="max-w-[140px] truncate text-sm font-semibold text-slate-800 dark:text-slate-100">กำลังโหลด…</span>
+                    <span id="nav-user-role" class="text-[11px] font-medium text-brand-600 dark:text-brand-300">—</span>
+                </span>
+            </button>
         </div>
     </div>
 
-    <!-- Mobile navigation -->
-    <div id="nav-mobile-menu" class="hidden border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
-        <nav class="grid gap-1">
-            <a href="/requests/new" class="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-                สร้างคำขอ
-            </a>
-            <a href="/requests" class="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
-                คำขอของฉัน
-            </a>
-            <a href="/tasks" class="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                งานที่ต้องทำ
-            </a>
-            <a href="/dashboard" class="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                Dashboard
-            </a>
-            <a href="/admin" data-admin-only class="hidden items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-brand-700">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Admin
-            </a>
-        </nav>
-    </div>
 </header>
+
+<!-- ===================== Hamburger drawer (จอเล็ก/แท็บเล็ต) ===================== -->
+<div id="nav-drawer-backdrop" class="fixed inset-0 z-[55] hidden bg-slate-900/40 backdrop-blur-sm lg:hidden"></div>
+<aside id="nav-drawer" role="dialog" aria-modal="true" aria-label="เมนูหลัก"
+       class="fixed inset-y-0 left-0 z-[56] hidden w-72 max-w-[82%] -translate-x-full border-r border-slate-100 bg-white shadow-hover transition-transform duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-slate-800">
+        <a href="/dashboard" class="flex items-center gap-2.5">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-gradient text-white shadow-soft">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="m20.5 18.5 1.5 1.5"/></svg>
+            </span>
+            <span class="flex flex-col leading-tight">
+                <span class="text-sm font-extrabold text-slate-800 dark:text-slate-100">Digital Change Request</span>
+                <span class="text-[11px] font-medium text-slate-400">ระบบบริหารจัดการคำร้องเปลี่ยนแปลง</span>
+            </span>
+        </a>
+        <button type="button" id="nav-drawer-close" aria-label="ปิดเมนู" class="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-50 hover:text-slate-600 dark:hover:bg-slate-800">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+    </div>
+    <nav class="flex flex-col gap-1 p-3" aria-label="เมนูหลัก">
+        <a href="/requests/new" th:classappend="${active=='create'} ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+           class="focus-ring flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            สร้างคำขอ
+        </a>
+        <a href="/requests" th:classappend="${active=='requests'} ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+           class="focus-ring flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            คำขอของฉัน
+        </a>
+        <a href="/tasks" th:classappend="${active=='tasks'} ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+           class="focus-ring flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            งานที่ต้องทำ
+        </a>
+        <a href="/dashboard" th:classappend="${active=='dashboard'} ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+           class="focus-ring flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            Dashboard
+        </a>
+        <a href="/admin" data-admin-only
+           th:classappend="${active=='admin'} ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+           class="focus-ring hidden min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Admin
+        </a>
+    </nav>
+</aside>
+
+<!-- ===================== Bottom navigation (mobile/tablet) ===================== -->
+<div th:fragment="bottomnav(active)">
+<nav class="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:hidden" aria-label="เมนูล่าง">
+    <div class="mx-auto grid max-w-lg grid-cols-4">
+        <a href="/requests/new" th:classappend="${active=='create'} ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500'"
+           class="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold" aria-label="สร้างคำขอ">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>สร้าง
+        </a>
+        <a href="/requests" th:classappend="${active=='requests'} ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500'"
+           class="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold" aria-label="คำขอของฉัน">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>คำขอ
+        </a>
+        <a href="/tasks" th:classappend="${active=='tasks'} ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500'"
+           class="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold" aria-label="งานที่ต้องทำ">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>งาน
+        </a>
+        <a href="/dashboard" th:classappend="${active=='dashboard'} ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500'"
+           class="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold" aria-label="Dashboard">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard
+        </a>
+    </div>
+</nav>
+
+<!-- ===================== Bottom sheets (profile / notifications) ===================== -->
+<div id="sheet-backdrop" class="fixed inset-0 z-[60] hidden bg-slate-900/40 backdrop-blur-sm"></div>
+
+<!-- Profile dropdown (เปิดจาก avatar มุมขวาบน) -->
+<div id="nav-user-menu" role="menu" aria-label="เมนูโปรไฟล์"
+     class="fixed right-3 top-16 z-[62] hidden w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-hover dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center gap-3 px-4 py-3">
+        <span id="nav-user-avatar-2" class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-200">?</span>
+        <div class="min-w-0">
+            <p id="menu-user-name" class="truncate text-sm font-bold text-slate-900 dark:text-white">—</p>
+            <p id="menu-user-email" class="truncate text-xs text-slate-400">—</p>
+            <div id="menu-user-roles" class="mt-2 flex flex-wrap gap-1"></div>
+        </div>
+    </div>
+    <div class="h-px bg-slate-100 dark:bg-slate-800"></div>
+    <nav class="p-2" aria-label="เมนูตรวจสอบ">
+        <a href="/tracking" role="menuitem" class="focus-ring flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            ติดตามการดำเนินงาน
+        </a>
+        <a href="/audit" role="menuitem" data-role-any="SYSTEM_OWNER,CHANGE_MANAGER,SERVICE_OWNER,ASSIGNEE,ADMIN"
+           class="focus-ring hidden min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><rect x="7" y="11" width="3" height="5"/><rect x="12" y="7" width="3" height="9"/><rect x="17" y="13" width="3" height="3"/></svg>
+            รายงานย้อนหลัง
+        </a>
+    </nav>
+    <div class="h-px bg-slate-100 dark:bg-slate-800"></div>
+    <nav class="p-2" aria-label="เมนูบัญชี">
+        <a href="/profile" role="menuitem" class="focus-ring flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            ข้อมูลส่วนตัว
+        </a>
+        <a href="/admin" role="menuitem" data-admin-only class="focus-ring hidden min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            ผู้ดูแลระบบ
+        </a>
+        <button type="button" id="logout-btn" role="menuitem" class="focus-ring flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            ออกจากระบบ
+        </button>
+    </nav>
+</div>
+
+<div id="sheet-notif" class="sheet fixed inset-x-0 bottom-0 z-[61] hidden w-full translate-y-full rounded-t-2xl bg-white p-4 shadow-card pb-safe dark:bg-slate-900" role="dialog" aria-modal="true" aria-label="การแจ้งเตือน">
+    <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+    <div class="mb-2 flex items-center justify-between">
+        <p class="text-sm font-bold text-slate-900 dark:text-white">การแจ้งเตือน</p>
+        <button type="button" id="nav-notif-readall" class="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">อ่านทั้งหมด</button>
+    </div>
+    <div id="nav-notif-list" class="max-h-[60vh] overflow-y-auto rounded-xl border border-slate-100 dark:border-slate-800"></div>
+    <button type="button" data-sheet-close class="focus-ring mt-2 min-h-[44px] w-full rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">ปิด</button>
+</div>
+</div>
 
 <!-- ===================== Shared SVG icon defs ===================== -->
 <svg th:fragment="icons" class="hidden" aria-hidden="true"></svg>
 
 <!-- ===================== Loading skeleton ===================== -->
-<div th:fragment="skeleton" class="animate-pulse space-y-4">
-    <div class="h-8 w-64 rounded-xl bg-slate-200/80"></div>
-    <div class="h-40 rounded-2xl bg-slate-200/60"></div>
-    <div class="h-40 rounded-2xl bg-slate-200/60"></div>
+<div th:fragment="skeleton" class="space-y-4">
+    <div class="skeleton h-8 w-64"></div>
+    <div class="skeleton h-40 w-full"></div>
+    <div class="skeleton h-40 w-full"></div>
 </div>
 
 </body>

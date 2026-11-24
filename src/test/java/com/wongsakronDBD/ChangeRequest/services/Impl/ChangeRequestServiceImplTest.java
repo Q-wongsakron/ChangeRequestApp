@@ -2,7 +2,10 @@ package com.wongsakronDBD.ChangeRequest.services.Impl;
 
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalDecisionDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditFilterDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditSummaryDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestClassifyDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCloseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultResponseDto;
@@ -10,6 +13,7 @@ import com.wongsakronDBD.ChangeRequest.domain.dtos.ImpactAnalysisDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ImpactAnalysisResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.MonitoringLogDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.StatusHistoryResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.TrackingItemDto;
 import com.wongsakronDBD.ChangeRequest.domain.entities.Approvals;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequestAssignee;
@@ -20,6 +24,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.StatusHistory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.domain.entities.UserRole;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
@@ -29,6 +34,7 @@ import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ExecutionResultMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ImpactAnalysisMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.ApprovalRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.AttachmentRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestAssigneeRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.ExecutionResultRepository;
@@ -86,6 +92,10 @@ class ChangeRequestServiceImplTest {
     private ExecutionResultMapper executionResultMapper;
     @Mock
     private StatusHistoryRepository statusHistoryRepository;
+    @Mock
+    private AttachmentRepository attachmentRepository;
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService;
 
     @InjectMocks
     private ChangeRequestServiceImpl changeRequestService;
@@ -124,35 +134,48 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void getMyTasks_systemOwner_returnsSubmittedQueue() {
+    void getMyTasks_systemOwner_returnsScreeningQueue() {
         User systemOwner = user("System Owner", Role.SYSTEM_OWNER);
-        ChangeRequest submitted = changeRequest(ChangeStatus.SUBMITTED);
+        ChangeRequest screening = changeRequest(ChangeStatus.SCREENING);
+        withSystem(screening, systemOwner, user("Service Owner", Role.SERVICE_OWNER));
         ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
-        dto.setChangeId(submitted.getChangeId());
-        dto.setStatus(ChangeStatus.SUBMITTED);
+        dto.setChangeId(screening.getChangeId());
+        dto.setStatus(ChangeStatus.SCREENING);
 
-        when(changeRequestRepository.findByStatusAndSystemSystemOwn(ChangeStatus.SUBMITTED, systemOwner)).thenReturn(List.of(submitted));
-        when(changeRequestMapper.toDto(submitted)).thenReturn(dto);
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.SCREENING ? List.of(screening) : List.<ChangeRequest>of());
+        when(changeRequestMapper.toDto(screening)).thenReturn(dto);
 
         List<ChangeRequestResponseDto> result = changeRequestService.getMyTasks(systemOwner);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getStatus()).isEqualTo(ChangeStatus.SUBMITTED);
-        verify(changeRequestRepository).findByStatusAndSystemSystemOwn(ChangeStatus.SUBMITTED, systemOwner);
+        assertThat(result.get(0).getStatus()).isEqualTo(ChangeStatus.SCREENING);
+    }
+
+    @Test
+    void getMyTasks_systemOwner_doesNotShowApprovedOthersOwn() {
+        // หลังมอบหมาย+อนุมัติแล้ว งานไม่ใช่ของ System Owner อีก → ต้องไม่โผล่ในคิว
+        User systemOwner = user("System Owner", Role.SYSTEM_OWNER);
+        ChangeRequest approved = changeRequest(ChangeStatus.APPROVED);
+        withSystem(approved, systemOwner, user("Service Owner", Role.SERVICE_OWNER));
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.APPROVED ? List.of(approved) : List.<ChangeRequest>of());
+
+        assertThat(changeRequestService.getMyTasks(systemOwner)).isEmpty();
     }
 
     @Test
     void getMyTasks_serviceOwner_includesClosedPendingAcknowledgment() {
         User serviceOwner = user("Service Owner", Role.SERVICE_OWNER);
         ChangeRequest closed = changeRequest(ChangeStatus.CLOSED_SUCCESS);
+        withSystem(closed, user("System Owner", Role.SYSTEM_OWNER), serviceOwner);
         ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
         dto.setChangeId(closed.getChangeId());
         dto.setStatus(ChangeStatus.CLOSED_SUCCESS);
 
-        when(changeRequestRepository.findByStatusAndSystemServiceOwn(ChangeStatus.SCREENING, serviceOwner)).thenReturn(List.of());
-        when(changeRequestRepository.findByStatusAndSystemServiceOwn(ChangeStatus.APPROVED, serviceOwner)).thenReturn(List.of());
-        when(changeRequestRepository.findByStatusAndAcknowledgedByIsNullAndSystemServiceOwn(ChangeStatus.CLOSED_SUCCESS, serviceOwner)).thenReturn(List.of(closed));
-        when(changeRequestRepository.findByStatusAndAcknowledgedByIsNullAndSystemServiceOwn(ChangeStatus.CLOSED_FAILED, serviceOwner)).thenReturn(List.of());
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.CLOSED_SUCCESS ? List.of(closed) : List.<ChangeRequest>of());
         when(changeRequestMapper.toDto(closed)).thenReturn(dto);
 
         List<ChangeRequestResponseDto> result = changeRequestService.getMyTasks(serviceOwner);
@@ -162,21 +185,194 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void getMyTasks_assignee_returnsAssignedRequests() {
+    void getMyTasks_pendingApproval_hiddenUntilReviewedByChangeManager() {
+        User serviceOwner = user("Service Owner", Role.SERVICE_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_APPROVAL);
+        cr.setRequiresCabApproval(false);
+        withSystem(cr, user("System Owner", Role.SYSTEM_OWNER), serviceOwner);
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.PENDING_APPROVAL ? List.of(cr) : List.<ChangeRequest>of());
+
+        // มีผลวิเคราะห์แต่ยังไม่ลงนามทบทวน → ยังอนุมัติไม่ได้ จึงไม่ควรอยู่ในคิว
+        ImpactAnalyses pending = new ImpactAnalyses();
+        pending.setChangeRequest(cr);
+        pending.setReviewedBy(null);
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId()))
+                .thenReturn(Optional.of(pending));
+
+        assertThat(changeRequestService.getMyTasks(serviceOwner)).isEmpty();
+    }
+
+    @Test
+    void getMyTasks_pendingApproval_shownWhenReviewed_andOwner() {
+        User serviceOwner = user("Service Owner", Role.SERVICE_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_APPROVAL);
+        cr.setRequiresCabApproval(false);
+        withSystem(cr, user("System Owner", Role.SYSTEM_OWNER), serviceOwner);
+        ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
+        dto.setChangeId(cr.getChangeId());
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.PENDING_APPROVAL ? List.of(cr) : List.<ChangeRequest>of());
+        ImpactAnalyses reviewed = new ImpactAnalyses();
+        reviewed.setChangeRequest(cr);
+        reviewed.setReviewedBy(user("Change Manager", Role.CHANGE_MANAGER));
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId()))
+                .thenReturn(Optional.of(reviewed));
+        when(changeRequestMapper.toDto(cr)).thenReturn(dto);
+
+        assertThat(changeRequestService.getMyTasks(serviceOwner)).hasSize(1);
+    }
+
+    @Test
+    void getMyTasks_assignee_returnsAssignedApproved() {
         User assignee = user("สมปอง", Role.ASSIGNEE);
         ChangeRequest assigned = changeRequest(ChangeStatus.APPROVED);
         ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
         dto.setChangeId(assigned.getChangeId());
         dto.setStatus(ChangeStatus.APPROVED);
 
-        when(changeRequestRepository.findByChangeRequestAssigneesUserId(assignee.getId())).thenReturn(List.of(assigned));
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(assigned);
+        link.setUser(assignee);
+        assigned.setChangeRequestAssignees(List.of(link));
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.APPROVED ? List.of(assigned) : List.<ChangeRequest>of());
         when(changeRequestMapper.toDto(assigned)).thenReturn(dto);
 
         List<ChangeRequestResponseDto> result = changeRequestService.getMyTasks(assignee);
 
         assertThat(result).hasSize(1);
-        verify(changeRequestRepository).findByChangeRequestAssigneesUserId(assignee.getId());
-        verify(changeRequestRepository, never()).findByStatus(any());
+        verify(changeRequestRepository).findByStatus(ChangeStatus.APPROVED);
+    }
+
+    @Test
+    void getMyTracking_aggregatesRolesAndDedupesByChangeRequest() {
+        User actor = user("ผู้ปฏิบัติงาน", Role.ASSIGNEE, Role.SERVICE_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.CLOSED_SUCCESS);
+
+        // (ข) เคยถูกมอบหมาย → repository คืนรายการ ChangeRequest ที่ user เป็น assignee
+        when(changeRequestRepository.findByChangeRequestAssigneesUserId(actor.getId())).thenReturn(List.of(cr));
+
+        Approvals approval = new Approvals();
+        approval.setChangeRequest(cr);
+        approval.setApprover(actor);
+        approval.setDecidedAt(LocalDateTime.now());
+        when(approvalRepository.findByApproverId(actor.getId())).thenReturn(List.of(approval));
+
+        ExecutionResults exec = new ExecutionResults();
+        exec.setChangeRequest(cr);
+        exec.setExecutedBy(actor);
+        exec.setExecutedAt(LocalDateTime.now());
+        when(executionResultRepository.findByExecutedById(actor.getId())).thenReturn(List.of(exec));
+
+        when(changeRequestRepository.findByAcknowledgedById(actor.getId())).thenReturn(List.of());
+
+        List<TrackingItemDto> result = changeRequestService.getMyTracking(actor);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getMyRoles()).contains("ASSIGNEE", "APPROVER", "EXECUTOR");
+        assertThat(result.get(0).getMyLastActionAt()).isNotNull();
+    }
+
+    @Test
+    void getAuditSummary_requester_isForbidden() {
+        // Requester ต้องเข้าถึงรายงานย้อนหลังไม่ได้ (403)
+        User requester = user("Requester", Role.REQUESTER);
+        assertThatThrownBy(() -> changeRequestService.getAuditSummary(new AuditFilterDto(), requester))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void getAuditSummary_admin_returnsCounts() {
+        User admin = user("Admin", Role.ADMIN);
+        when(changeRequestRepository.count(any(org.springframework.data.jpa.domain.Specification.class))).thenReturn(7L);
+
+        AuditSummaryDto s = changeRequestService.getAuditSummary(new AuditFilterDto(), admin);
+
+        assertThat(s.getTotal()).isEqualTo(7L);
+        assertThat(s.getInProgress()).isEqualTo(7L);
+        assertThat(s.getClosedSuccess()).isEqualTo(7L);
+    }
+
+    @Test
+    void getMyTasks_systemOwner_seesOnlyAssigned() {
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+
+        ChangeRequest assigned = changeRequest(ChangeStatus.SCREENING);
+        assigned.setChangeCategory(ChangeCategory.HARDWARE);
+        assigned.setSystem(sys);
+        ChangeRequest other = changeRequest(ChangeStatus.SCREENING);
+        other.setChangeCategory(ChangeCategory.APPLICATION);
+        other.setSystem(sys);
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == ChangeStatus.SCREENING ? List.of(assigned, other) : List.<ChangeRequest>of());
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.APPLICATION)).thenReturn(false);
+        when(changeRequestMapper.toDto(assigned)).thenReturn(new ChangeRequestResponseDto());
+
+        assertThat(changeRequestService.getMyTasks(so)).hasSize(1);
+    }
+
+    @Test
+    void classify_whenNotAssigned_isRejected() {
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(false);
+
+        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        dto.setImpactLevel(ImpactLevel.LOW);
+        dto.setChangeType(ChangeType.MINOR);
+
+        assertThatThrownBy(() -> changeRequestService.classify(cr.getChangeId(), dto, so))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void classify_whenAssigned_isAllowed() {
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
+
+        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        dto.setImpactLevel(ImpactLevel.LOW);
+        dto.setChangeType(ChangeType.MINOR);
+
+        changeRequestService.classify(cr.getChangeId(), dto, so);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+    }
+
+    @Test
+    void getMyTracking_emptyWhenNoParticipation() {
+        User actor = user("ไม่มีส่วนร่วม", Role.REQUESTER);
+        when(changeRequestRepository.findByChangeRequestAssigneesUserId(actor.getId())).thenReturn(List.of());
+        when(approvalRepository.findByApproverId(actor.getId())).thenReturn(List.of());
+        when(impactAnalysisRepository.findByAnalyzedById(actor.getId())).thenReturn(List.of());
+        when(impactAnalysisRepository.findByReviewedById(actor.getId())).thenReturn(List.of());
+        when(executionResultRepository.findByExecutedById(actor.getId())).thenReturn(List.of());
+        when(changeRequestRepository.findByAcknowledgedById(actor.getId())).thenReturn(List.of());
+
+        assertThat(changeRequestService.getMyTracking(actor)).isEmpty();
     }
 
     @Test
@@ -186,6 +382,7 @@ class ChangeRequestServiceImplTest {
         cr.setChangeId(id);
         User actor = user("System Owner", Role.SYSTEM_OWNER);
         LocalDateTime changedAt = LocalDateTime.now();
+        cr.setRequester(actor);
 
         StatusHistory history = new StatusHistory();
         history.setStatusHistoryId(UUID.randomUUID());
@@ -199,7 +396,7 @@ class ChangeRequestServiceImplTest {
         when(changeRequestRepository.findById(id)).thenReturn(Optional.of(cr));
         when(statusHistoryRepository.findByChangeRequestOrderByChangedAtAsc(cr)).thenReturn(List.of(history));
 
-        List<StatusHistoryResponseDto> result = changeRequestService.getStatusHistory(id);
+        List<StatusHistoryResponseDto> result = changeRequestService.getStatusHistory(id, actor);
 
         assertThat(result).hasSize(1);
         StatusHistoryResponseDto dto = result.get(0);
@@ -215,7 +412,7 @@ class ChangeRequestServiceImplTest {
         UUID id = UUID.randomUUID();
         when(changeRequestRepository.findById(id)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> changeRequestService.getStatusHistory(id))
+        assertThatThrownBy(() -> changeRequestService.getStatusHistory(id, null))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("ไม่พบคำร้อง");
     }
@@ -317,6 +514,12 @@ class ChangeRequestServiceImplTest {
         when(impactAnalysisRepository.save(any(ImpactAnalyses.class))).thenAnswer(inv -> inv.getArgument(0));
         when(impactAnalysisMapper.toDto(any(ImpactAnalyses.class))).thenReturn(new ImpactAnalysisResponseDto());
 
+        // D4: ต้องมีผู้รับผิดชอบอย่างน้อย 1 คนก่อนส่งให้ CM ลงนาม
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(actor);
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
+
         ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setAffectSystems("ระบบ A");
         dto.setRisks("ความเสี่ยง");
@@ -337,7 +540,77 @@ class ChangeRequestServiceImplTest {
         assertThat(saved.getRollbackPlanDetail()).isEqualTo("rollback detail");
         assertThat(saved.isHasRollbackPlan()).isTrue();
         assertThat(saved.getAnalyzedBy()).isEqualTo(actor);
+        // บันทึกผลวิเคราะห์+มอบหมายแล้ว ส่งต่อให้ Change Manager ลงนามทบทวน → PENDING_REVIEW
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void submitImpactAnalysis_withoutAssignee_isRejected() {
+        // D4: ห้ามส่งต่อให้ CM ลงนามถ้ายังไม่มีผู้รับผิดชอบ (กันคำร้องค้างที่ไม่มีใครดำเนินการได้)
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
+        User actor = user("System Owner", Role.SYSTEM_OWNER);
+        withSystem(cr, actor, actor);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of());
+
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
+        dto.setHasChangePlan(false);
+        dto.setHasRollBackPlan(false);
+
+        assertThatThrownBy(() -> changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, actor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ผู้รับผิดชอบ");
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING); // สถานะต้องไม่เปลี่ยน
+        verify(changeRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void reviewImpactAnalysis_atScreening_isRejected() {
+        // D3: ลงนามทบทวนได้เฉพาะสถานะ PENDING_REVIEW เท่านั้น
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        assertThatThrownBy(() -> changeRequestService.reviewImpactAnalysis(cr.getChangeId(), null, cm))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("รอทบทวนผลวิเคราะห์");
         assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+    }
+
+    @Test
+    void reviewImpactAnalysis_atPendingReview_movesToPendingApproval() {
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_REVIEW);
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        ImpactAnalyses impact = new ImpactAnalyses();
+        impact.setChangeRequest(cr);
+        impact.setHasChangePlan(false);
+        impact.setHasRollbackPlan(false);
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.of(impact));
+        when(impactAnalysisRepository.save(any(ImpactAnalyses.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(impactAnalysisMapper.toDto(any(ImpactAnalyses.class))).thenReturn(new ImpactAnalysisResponseDto());
+
+        changeRequestService.reviewImpactAnalysis(cr.getChangeId(), null, cm);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.PENDING_APPROVAL);
+        assertThat(impact.getReviewedBy()).isEqualTo(cm);
+    }
+
+    @Test
+    void close_bySystemOwner_isRejected() {
+        // D5: ปิดคำร้องได้เฉพาะ Assignee ที่ถูกมอบหมาย (System Owner ปิดไม่ได้)
+        ChangeRequest cr = changeRequest(ChangeStatus.MONITORING);
+        User sysOwner = user("System Owner", Role.SYSTEM_OWNER);
+        withSystem(cr, sysOwner, user("Service Owner", Role.SERVICE_OWNER));
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        ChangeRequestCloseDto dto = new ChangeRequestCloseDto();
+        dto.setImmediate(true);
+
+        assertThatThrownBy(() -> changeRequestService.close(cr.getChangeId(), dto, sysOwner))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("Assignee");
     }
 
     private ExecutionResultDto successExecution() {

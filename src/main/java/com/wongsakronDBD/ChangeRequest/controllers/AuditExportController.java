@@ -1,0 +1,101 @@
+package com.wongsakronDBD.ChangeRequest.controllers;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditExportOptions;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditFilterDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.User;
+import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
+import com.wongsakronDBD.ChangeRequest.services.AuditReportService;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Export รายงานย้อนหลัง (PDF/Excel) — ใช้ตัวกรองชุดเดียวกับหน้าจอ
+ * อนุญาตเฉพาะ 5 บทบาท (ไม่รวม Requester) → เรียกตรงได้ 403
+ */
+@RestController
+@RequestMapping("/change-requests/audit/export")
+@PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER','SERVICE_OWNER','ASSIGNEE','ADMIN')")
+public class AuditExportController {
+
+    private final AuditReportService auditReportService;
+    private final UserRepository userRepository;
+
+    public AuditExportController(AuditReportService auditReportService, UserRepository userRepository) {
+        this.auditReportService = auditReportService;
+        this.userRepository = userRepository;
+    }
+
+    private User currentUser(UserDetails userDetails) {
+        return userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้"));
+    }
+
+    @GetMapping("/pdf")
+    public ResponseEntity<byte[]> pdf(@ModelAttribute AuditFilterDto filter,
+                                      @RequestParam(required = false) Boolean includeToc,
+                                      @RequestParam(required = false) Boolean includeWatermark,
+                                      @RequestParam(required = false) Boolean includeRequesters,
+                                      @RequestParam(required = false) Boolean includeAssignees,
+                                      @RequestParam(required = false) Boolean includeHeatmap,
+                                      @RequestParam(required = false) Boolean includePrevCompare,
+                                      @RequestParam(required = false) Boolean includeLogo,
+                                      @RequestParam(required = false) Boolean includeQr,
+                                      @AuthenticationPrincipal UserDetails userDetails) {
+        AuditExportOptions opts = options(includeToc, includeWatermark, includeRequesters, includeAssignees,
+                includeHeatmap, includePrevCompare, includeLogo, includeQr);
+        AuditReportService.ExportFile file = auditReportService.buildPdf(filter, currentUser(userDetails), opts);
+        return download(file, MediaType.APPLICATION_PDF);
+    }
+
+    @GetMapping("/excel")
+    public ResponseEntity<byte[]> excel(@ModelAttribute AuditFilterDto filter,
+                                        @RequestParam(required = false) Boolean includeToc,
+                                        @RequestParam(required = false) Boolean includeWatermark,
+                                        @RequestParam(required = false) Boolean includeRequesters,
+                                        @RequestParam(required = false) Boolean includeAssignees,
+                                        @RequestParam(required = false) Boolean includeHeatmap,
+                                        @RequestParam(required = false) Boolean includePrevCompare,
+                                        @RequestParam(required = false) Boolean includeLogo,
+                                        @RequestParam(required = false) Boolean includeQr,
+                                        @AuthenticationPrincipal UserDetails userDetails) {
+        AuditExportOptions opts = options(includeToc, includeWatermark, includeRequesters, includeAssignees,
+                includeHeatmap, includePrevCompare, includeLogo, includeQr);
+        AuditReportService.ExportFile file = auditReportService.buildExcel(filter, currentUser(userDetails), opts);
+        return download(file, MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+    }
+
+    private AuditExportOptions options(Boolean toc, Boolean wm, Boolean req, Boolean asg, Boolean hm, Boolean pc, Boolean logo, Boolean qr) {
+        AuditExportOptions o = new AuditExportOptions();
+        o.setIncludeToc(toc);
+        o.setIncludeWatermark(wm);
+        o.setIncludeRequesters(req);
+        o.setIncludeAssignees(asg);
+        o.setIncludeHeatmap(hm);
+        o.setIncludePrevCompare(pc);
+        o.setIncludeLogo(logo);
+        o.setIncludeQr(qr);
+        return o;
+    }
+
+    private ResponseEntity<byte[]> download(AuditReportService.ExportFile file, MediaType type) {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(file.fileName(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(type)
+                .body(file.content());
+    }
+}

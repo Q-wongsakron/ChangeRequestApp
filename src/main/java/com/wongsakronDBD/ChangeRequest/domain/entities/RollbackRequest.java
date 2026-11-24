@@ -52,6 +52,17 @@ public class RollbackRequest {
     @Column(name = "status", nullable = false)
     private RollbackStatus status;
 
+    // ----- ผลการดำเนินการกู้คืน -----
+    @Column(name = "result_note", columnDefinition = "TEXT")
+    private String resultNote;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "result_recorded_by")
+    private User resultRecordedBy;
+
+    @Column(name = "result_recorded_at")
+    private LocalDateTime resultRecordedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
