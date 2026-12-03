@@ -1,0 +1,14 @@
+target/
+uploads/
+mockSignature/
+pgdata/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.log
+*.iml
+.env
+.env.*
+Dockerfile
+docker-compose.yml
