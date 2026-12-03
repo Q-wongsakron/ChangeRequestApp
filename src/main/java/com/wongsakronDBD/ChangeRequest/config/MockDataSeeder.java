@@ -368,13 +368,15 @@ public class MockDataSeeder implements CommandLineRunner {
         cr.setUpdatedAt(createdAt);
         em.persist(cr);
 
-        // assignee
+        // assignee — ต้องใส่เข้า collection ของ cr ด้วย ไม่งั้น NotificationRecipientResolver (ASSIGNEE)
+        // ซึ่งอ่าน cr.getChangeRequestAssignees() ในหน่วยความจำ จะไม่เห็นผู้รับ → ไม่มี notification
         ChangeRequestAssignee link = new ChangeRequestAssignee();
         link.setChangeRequest(cr);
         link.setUser(assignee);
         link.setDuty("ผู้ดำเนินการ");
         link.setAssignedBy(requester.getUsername());
         link.setAssignedAt(createdAt.plusHours(1));
+        cr.getChangeRequestAssignees().add(link);
         em.persist(link);
 
         // CAB attendees (เฉพาะ Major) — ให้ resolver แจ้ง CAB ได้ตรงคำร้อง
