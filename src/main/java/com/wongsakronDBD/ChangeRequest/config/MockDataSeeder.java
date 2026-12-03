@@ -26,9 +26,10 @@ import java.util.*;
  * เปิดใช้: profile "mockseed" + app.seed.mock=true + env SEED_CONFIRM=YES
  *   mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=mockseed --app.seed.mock=true"
  *
- * ทำ: (1) ล้างข้อมูลเดิมตามลำดับ FK  (2) seed 24 เดือน เดือนละ 15–30 คำร้อง กระจาย 4 ประเภท
+ * ทำ: (1) ล้างข้อมูลเดิมตามลำดับ FK  (2) seed 24 เดือน เดือนละ 10–15 คำร้อง กระจายครบ 4 ประเภท
  *     (3) ไล่สถานะผ่าน StatusHistoryService เพื่อให้การแจ้งเตือนถูกสร้างจริงตามกฎ
  *     (4) backdate เวลา (createdAt / submittedAt / notification / status history) ให้สอดคล้อง
+ *     (5) เหลือคำร้อง "ยังไม่ปิด" 12 รายการล่าสุด (ครบทั้ง 4 flow) ที่เหลือปิดแล้วทั้งหมด
  */
 @Component
 @Profile("mockseed")
@@ -202,8 +203,12 @@ public class MockDataSeeder implements CommandLineRunner {
     }
 
     /* ===================== change requests ===================== */
+    // FULL = เส้นทางที่จบด้วย CLOSED_SUCCESS (ใช้กับคำร้องที่ปิดแล้วเป็นส่วนใหญ่)
     private static final Map<ChangeType, ChangeStatus[]> FULL = new EnumMap<>(ChangeType.class);
-    private static final Map<ChangeType, ChangeStatus[][]> PARTIAL = new EnumMap<>(ChangeType.class);
+    // ACTIVE = เส้นทางที่ "ยังไม่ปิด" (จบด้วยสถานะกำลังดำเนินการ)
+    private static final Map<ChangeType, ChangeStatus[][]> ACTIVE = new EnumMap<>(ChangeType.class);
+    // TERMINAL_ALT = เส้นทาง terminal อื่น ๆ (ล้มเหลว/ถูกปฏิเสธ/ยกเลิก)
+    private static final Map<ChangeType, ChangeStatus[][]> TERMINAL_ALT = new EnumMap<>(ChangeType.class);
     static {
         FULL.put(ChangeType.STANDARD, new ChangeStatus[]{ChangeStatus.IN_PROGRESS, ChangeStatus.CLOSED_SUCCESS});
         FULL.put(ChangeType.MINOR, new ChangeStatus[]{ChangeStatus.SUBMITTED, ChangeStatus.SCREENING,
@@ -217,52 +222,99 @@ public class MockDataSeeder implements CommandLineRunner {
                 ChangeStatus.IMPLEMENTING, ChangeStatus.MONITORING, ChangeStatus.AWAITING_ACK,
                 ChangeStatus.CLOSED_SUCCESS});
 
-        PARTIAL.put(ChangeType.STANDARD, new ChangeStatus[][]{
+        ACTIVE.put(ChangeType.STANDARD, new ChangeStatus[][]{
                 {ChangeStatus.DRAFT},
-                {ChangeStatus.IN_PROGRESS},
-                {ChangeStatus.IN_PROGRESS, ChangeStatus.CLOSED_FAILED}});
-        PARTIAL.put(ChangeType.MINOR, new ChangeStatus[][]{
+                {ChangeStatus.IN_PROGRESS}});
+        ACTIVE.put(ChangeType.MINOR, new ChangeStatus[][]{
                 {ChangeStatus.SUBMITTED, ChangeStatus.SCREENING, ChangeStatus.PENDING_REVIEW},
                 {ChangeStatus.SUBMITTED, ChangeStatus.SCREENING, ChangeStatus.PENDING_REVIEW,
-                        ChangeStatus.PENDING_APPROVAL, ChangeStatus.REJECTED},
-                {ChangeStatus.SUBMITTED, ChangeStatus.SCREENING, ChangeStatus.PENDING_REVIEW,
                         ChangeStatus.PENDING_APPROVAL, ChangeStatus.APPROVED, ChangeStatus.IN_PROGRESS}});
-        PARTIAL.put(ChangeType.MAJOR, new ChangeStatus[][]{
+        ACTIVE.put(ChangeType.MAJOR, new ChangeStatus[][]{
                 {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CAB_ANALYZING,
                         ChangeStatus.PLAN_PREPARATION, ChangeStatus.CAB_REVIEW},
                 {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CAB_ANALYZING,
-                        ChangeStatus.PLAN_PREPARATION, ChangeStatus.CAB_REVIEW, ChangeStatus.REJECTED},
-                {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CAB_ANALYZING,
-                        ChangeStatus.PLAN_PREPARATION, ChangeStatus.CAB_REVIEW, ChangeStatus.IMPLEMENTING,
-                        ChangeStatus.ROLLED_BACK, ChangeStatus.PLAN_PREPARATION},
-                {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CANCELLED}});
-        PARTIAL.put(ChangeType.EMERGENCY, new ChangeStatus[][]{
-                {ChangeStatus.SUBMITTED, ChangeStatus.EMERGENCY_ASSIGNED, ChangeStatus.IMPLEMENTING, ChangeStatus.CLOSED_FAILED},
+                        ChangeStatus.PLAN_PREPARATION, ChangeStatus.IMPLEMENTING,
+                        ChangeStatus.ROLLED_BACK, ChangeStatus.PLAN_PREPARATION}});
+        ACTIVE.put(ChangeType.EMERGENCY, new ChangeStatus[][]{
                 {ChangeStatus.SUBMITTED, ChangeStatus.EMERGENCY_ASSIGNED, ChangeStatus.IMPLEMENTING,
                         ChangeStatus.MONITORING, ChangeStatus.AWAITING_ACK}});
+
+        TERMINAL_ALT.put(ChangeType.STANDARD, new ChangeStatus[][]{
+                {ChangeStatus.IN_PROGRESS, ChangeStatus.CLOSED_FAILED}});
+        TERMINAL_ALT.put(ChangeType.MINOR, new ChangeStatus[][]{
+                {ChangeStatus.SUBMITTED, ChangeStatus.SCREENING, ChangeStatus.PENDING_REVIEW,
+                        ChangeStatus.PENDING_APPROVAL, ChangeStatus.REJECTED}});
+        TERMINAL_ALT.put(ChangeType.MAJOR, new ChangeStatus[][]{
+                {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CAB_ANALYZING,
+                        ChangeStatus.PLAN_PREPARATION, ChangeStatus.CAB_REVIEW, ChangeStatus.REJECTED},
+                {ChangeStatus.SUBMITTED, ChangeStatus.CAB_MEETING_SCHEDULED, ChangeStatus.CAB_ANALYZING,
+                        ChangeStatus.CANCELLED}});
+        TERMINAL_ALT.put(ChangeType.EMERGENCY, new ChangeStatus[][]{
+                {ChangeStatus.SUBMITTED, ChangeStatus.EMERGENCY_ASSIGNED, ChangeStatus.IMPLEMENTING,
+                        ChangeStatus.CLOSED_FAILED}});
+    }
+
+    /** จำนวนคำร้องที่ต้อง "ยังไม่ปิด" ทั้งชุดข้อมูล */
+    private static final int OPEN_TARGET = 12;
+
+    /** แผนคำร้อง 1 ใบ (ตัดสินใจตอนสร้างแผน แล้วค่อย seed) */
+    private static final class CrPlan {
+        final ChangeType type;
+        final LocalDateTime createdAt;
+        boolean open;
+        CrPlan(ChangeType type, LocalDateTime createdAt) {
+            this.type = type;
+            this.createdAt = createdAt;
+        }
     }
 
     private void seedChangeRequests(Map<String, User> u, List<SystemsOwn> systems) {
         LocalDate today = LocalDate.now();
+        // ---- เฟส 1: สร้างแผนคำร้องทั้งหมด (24 เดือน, เดือนละ 10-15 + อย่างน้อย 1 emergency/เดือน) ----
+        List<CrPlan> plans = new ArrayList<>();
         for (int m = MONTHS - 1; m >= 0; m--) {   // m=23 (เก่าสุด) .. m=0 (เดือนนี้)
             LocalDate monthStart = today.minusMonths(m).withDayOfMonth(1);
             LocalDate monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth());
             if (monthEnd.isAfter(today)) monthEnd = today;
-            int count = 15 + rnd.nextInt(16);      // 15..30
-            boolean recent = m <= 1;               // 2 เดือนล่าสุด → "ยังไม่เต็มโฟลว์" มากขึ้น
-            boolean emergencySeeded = false;
-            for (int i = 0; i < count; i++) {
-                ChangeType type = pickType(recent);
-                if (type == ChangeType.EMERGENCY) emergencySeeded = true;
-                seedOne(type, monthStart, monthEnd, u, systems, recent);
+            int count = 10 + rnd.nextInt(6);       // 10..15 ต่อเดือน
+            // ให้ครบ 4 flow ทุกเดือน แล้วเติมที่เหลือแบบถ่วงน้ำหนัก (จำนวนคงอยู่ในช่วง 10-15)
+            List<ChangeType> monthTypes = new ArrayList<>(Arrays.asList(ChangeType.values()));
+            while (monthTypes.size() < count) monthTypes.add(pickType());
+            Collections.shuffle(monthTypes, rnd);
+            for (ChangeType type : monthTypes) {
+                plans.add(new CrPlan(type, randomDateTime(monthStart, monthEnd)));
             }
-            if (!emergencySeeded) {
-                seedOne(ChangeType.EMERGENCY, monthStart, monthEnd, u, systems, recent);
+        }
+
+        // ---- เฟส 2: เลือก 12 รายการล่าสุดให้ "ยังไม่ปิด" โดยให้มีครบทั้ง 4 flow ----
+        List<CrPlan> desc = new ArrayList<>(plans);
+        desc.sort(Comparator.comparing((CrPlan p) -> p.createdAt).reversed());
+        LinkedHashSet<CrPlan> openSet = new LinkedHashSet<>();
+        for (ChangeType t : ChangeType.values()) {   // ของล่าสุดของแต่ละ flow
+            for (CrPlan p : desc) {
+                if (p.type == t) { openSet.add(p); break; }
             }
+        }
+        for (CrPlan p : desc) {                       // เติมให้ครบ 12
+            if (openSet.size() >= OPEN_TARGET) break;
+            openSet.add(p);
+        }
+        for (CrPlan p : openSet) p.open = true;
+
+        // ---- เฟส 3: seed เก่า → ใหม่ (ให้รหัส CR เรียงตามเวลา) ----
+        plans.sort(Comparator.comparing(p -> p.createdAt));
+        for (CrPlan p : plans) {
+            seedOne(p.type, p.createdAt, p.open, u, systems);
         }
     }
 
-    private ChangeType pickType(boolean recent) {
+    private LocalDateTime randomDateTime(LocalDate from, LocalDate to) {
+        long days = to.toEpochDay() - from.toEpochDay();
+        LocalDate d = from.plusDays(days <= 0 ? 0 : rnd.nextInt((int) days + 1));
+        return d.atTime(8 + rnd.nextInt(10), rnd.nextInt(60));
+    }
+
+    private ChangeType pickType() {
         int r = rnd.nextInt(100);
         if (r < 40) return ChangeType.STANDARD;
         if (r < 75) return ChangeType.MINOR;
@@ -270,16 +322,17 @@ public class MockDataSeeder implements CommandLineRunner {
         return ChangeType.EMERGENCY;
     }
 
-    private void seedOne(ChangeType type, LocalDate monthStart, LocalDate monthEnd,
-                         Map<String, User> u, List<SystemsOwn> systems, boolean recent) {
-        int days = (int) (monthEnd.toEpochDay() - monthStart.toEpochDay());
-        LocalDateTime createdAt = monthStart.plusDays(rnd.nextInt(Math.max(0, days) + 1))
-                .atTime(8 + rnd.nextInt(10), rnd.nextInt(60));
-
-        boolean full = FULL.containsKey(type) && (!recent || rnd.nextInt(100) < 35);
-        ChangeStatus[] flow = full
-                ? FULL.get(type)
-                : PARTIAL.get(type)[rnd.nextInt(PARTIAL.get(type).length)];
+    private void seedOne(ChangeType type, LocalDateTime createdAt, boolean open,
+                         Map<String, User> u, List<SystemsOwn> systems) {
+        ChangeStatus[] flow;
+        if (open) {
+            ChangeStatus[][] active = ACTIVE.get(type);
+            flow = active[rnd.nextInt(active.length)];
+        } else {
+            int r = rnd.nextInt(100);
+            ChangeStatus[][] alt = TERMINAL_ALT.get(type);
+            flow = (r < 85 || alt == null || alt.length == 0) ? FULL.get(type) : alt[rnd.nextInt(alt.length)];
+        }
 
         User requester = u.get("req" + (1 + rnd.nextInt(3)));
         SystemsOwn system = systems.get(rnd.nextInt(systems.size()));
