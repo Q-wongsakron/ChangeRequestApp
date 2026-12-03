@@ -9,6 +9,7 @@ import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm011Layout.P3;
 import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm011Layout.Slot;
 import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm011Layout.TestRow;
 import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm011Layout.Text;
+import com.wongsakronDBD.ChangeRequest.repositories.SystemOwnerAssignmentRepository;
 import com.wongsakronDBD.ChangeRequest.util.ThaiDateFormatter;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -16,20 +17,25 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.apache.pdfbox.util.Matrix;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import javax.imageio.ImageIO;
 import java.text.BreakIterator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -63,9 +69,20 @@ public class Isms3fm011PdfRenderer {
     private final String regularFontLocation;
     private final String boldFontLocation;
 
+    @Value("${app.upload-dir:uploads/}")
+    private String uploadDir = "uploads/";
+
+    // ใช้หาผู้รับผิดชอบ (System Owner) ตามระบบ + สาย ของคำร้อง (อาจไม่มีในบริบท test)
+    @Autowired(required = false)
+    private SystemOwnerAssignmentRepository systemOwnerAssignmentRepository;
+
     // cache bytes ของไฟล์คงที่ (template/ฟอนต์) — อ่านจาก classpath ครั้งเดียว
     private volatile byte[] templateCache;
     private final Map<String, byte[]> resourceByteCache = new ConcurrentHashMap<>();
+
+    /** ใช้ดึงเวลาแผนย้อนหลังของ Emergency (optional) — ว่างได้ในเทสต์ */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.wongsakronDBD.ChangeRequest.repositories.EmergencyPlanRepository emergencyPlanRepository;
 
     public Isms3fm011PdfRenderer(
             @Value("${app.export.font:classpath:fonts/THSarabunNew.ttf}") String regularFontLocation,
@@ -89,6 +106,15 @@ public class Isms3fm011PdfRenderer {
             fillPage2(doc, font, cr, appendix);
             fillPage3(doc, font, cr, appendix);
 
+            overlaySignatures(doc, cr);
+
+            if (cr.getChangeType() == ChangeType.MAJOR || cr.getChangeType() == ChangeType.EMERGENCY) {
+                appendMajorRoundHistory(cr, appendix);
+            }
+            if (cr.getChangeType() == ChangeType.EMERGENCY) {
+                appendEmergencyBackfill(cr, appendix);
+            }
+
             if (!appendix.isEmpty()) {
                 appendAppendix(doc, font, bold, cr, appendix);
             }
@@ -99,6 +125,186 @@ public class Isms3fm011PdfRenderer {
             return out.toByteArray();
         } catch (IOException ex) {
             throw new IllegalStateException("สร้างไฟล์ PDF ไม่สำเร็จ: " + ex.getMessage(), ex);
+        }
+    }
+
+    /* ============================== ลายเซ็นผู้ใช้ ============================== */
+
+    /** วางรูปลายเซ็นทับในช่องลงนามของฟอร์ม (เฉพาะผู้ใช้ที่มีลายเซ็น) */
+    private void overlaySignatures(PDDocument doc, ChangeRequest cr) {
+        if (doc.getNumberOfPages() < 3) {
+            return;
+        }
+        drawSignature(doc, doc.getPage(0), P1.SIGN_REQ_NAME, cr.getRequester(), -4f);
+        // ลายเซ็น "ผู้อนุมัติคำร้อง" (หน้า 1) — ต้องเป็น "คนเดียวกับชื่อที่พิมพ์":
+        //  - ผู้ร้องภายนอก → ผู้ลงนามกำกับ (sponsorSystemAdmin)
+        //  - ผู้ร้องภายใน + มีผลพิจารณา → ผู้พิจารณารับคำร้อง (initialDecidedBy)
+        User p1Approver;
+        if (Boolean.TRUE.equals(cr.getExternalRequester())) {
+            p1Approver = cr.getSponsorSystemAdmin();
+        } else if (cr.getInitialDecision() == InitialDecision.APPROVED
+                || cr.getInitialDecision() == InitialDecision.REJECTED) {
+            p1Approver = cr.getInitialDecidedBy();
+        } else {
+            p1Approver = null;
+        }
+        drawSignature(doc, doc.getPage(0), P1.SIGN_APPROVER_NAME, p1Approver, -4f);
+        ImpactAnalyses ia = cr.getImpactAnalysis();
+        if (ia != null) {
+            boolean majorSig = cr.getChangeType() == ChangeType.MAJOR;
+            User so = ia.getAnalyzedBy();
+            if (!(majorSig && isChangeManager(so))) {
+                drawSignature(doc, doc.getPage(1), P2.SIGN_SO_NAME, so, -2f);
+            }
+            drawSignature(doc, doc.getPage(1), P2.SIGN_CM_NAME, ia.getReviewedBy(), -2f);
+        }
+        drawSignature(doc, doc.getPage(2), P3.APPROVER_NAME, latestApprover(cr), -2f);
+        User ackUser;
+        if (cr.getChangeType() == ChangeType.MAJOR) {
+            ackUser = latestCabSigner(cr);
+        } else if (cr.getChangeType() == ChangeType.EMERGENCY) {
+            ackUser = latestApprover(cr);
+        } else {
+            ackUser = cr.getAcknowledgedBy();
+        }
+        drawSignature(doc, doc.getPage(2), P3.ACK_NAME, ackUser, -2f);
+    }
+
+    /** System Owner ที่ถูกมอบหมายของ (ระบบ + สาย) ตาม changeCategory ของคำร้อง */
+    private User resolveDomainOwner(ChangeRequest cr) {
+        if (cr.getSystem() == null) {
+            return null;
+        }
+        if (cr.getChangeCategory() != null && systemOwnerAssignmentRepository != null) {
+            try {
+                List<SystemOwnerAssignment> list =
+                        systemOwnerAssignmentRepository.findBySystemSystemId(cr.getSystem().getSystemId());
+                User pick = null;
+                for (SystemOwnerAssignment a : list) {
+                    if (a.getOwnershipType() == cr.getChangeCategory() && a.getUser() != null) {
+                        if (pick == null || (a.getUser().getFullName() != null && pick.getFullName() != null
+                                && a.getUser().getFullName().compareTo(pick.getFullName()) < 0)) {
+                            pick = a.getUser();
+                        }
+                    }
+                }
+                if (pick != null) {
+                    return pick;
+                }
+            } catch (Exception ex) {
+                log.warn("หาผู้รับผิดชอบตาม assignment ไม่สำเร็จ: {}", ex.getMessage());
+            }
+        }
+        return cr.getSystem().getSystemOwn(); // fallback: เจ้าของระบบเดิม
+    }
+
+    /** <ตำแหน่ง> (<Hardware/Application>) */
+    private String positionWithDomain(User u, ChangeRequest cr) {
+        String pos = blankIfNull(u.getPosition());
+        String dom = cr.getChangeCategory() == ChangeCategory.HARDWARE ? "Hardware"
+                : cr.getChangeCategory() == ChangeCategory.APPLICATION ? "Application" : "";
+        if (dom.isEmpty()) {
+            return pos;
+        }
+        return pos.isEmpty() ? "(" + dom + ")" : pos + " (" + dom + ")";
+    }
+
+    private User latestApprover(ChangeRequest cr) {
+        if (cr.getApprovals() == null) {
+            return null;
+        }
+        return cr.getApprovals().stream()
+                .filter(a -> a.getDecision() == ApprovalDecision.APPROVED)
+                .max(Comparator.comparing(a -> a.getDecidedAt() == null ? LocalDateTime.MIN : a.getDecidedAt()))
+                .map(Approvals::getApprover)
+                .orElse(null);
+    }
+
+    private static boolean isChangeManager(User u) {
+        return u != null && u.getRoles() != null && u.getRoles().stream()
+                .anyMatch(r -> r.getRole() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role.CHANGE_MANAGER);
+    }
+
+    /** ผู้ลงนามรับทราบฝั่ง CAB ของ Major (approval ล่าสุดที่ APPROVED ซึ่งคือ CAB_ACK) */
+    private User latestCabSigner(ChangeRequest cr) {
+        if (cr.getChangeType() != ChangeType.MAJOR) {
+            return null;
+        }
+        return safeList(cr.getApprovals()).stream()
+                .filter(a -> a.getDecision() == ApprovalDecision.APPROVED && a.getApprover() != null)
+                .max(Comparator.comparing(a -> a.getDecidedAt() == null ? LocalDateTime.MIN : a.getDecidedAt()))
+                .map(Approvals::getApprover)
+                .orElse(null);
+    }
+
+    private void drawSignature(PDDocument doc, PDPage page, Text anchor, User user) {
+        drawSignature(doc, page, anchor, user, 0f);
+    }
+
+    private void drawSignature(PDDocument doc, PDPage page, Text anchor, User user, float yAdj) {
+        if (user == null) {
+            return;
+        }
+        PDImageXObject img = loadSignature(doc, user);
+        if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0) {
+            return;
+        }
+        float lineW = anchor.w() > 0 ? anchor.w() : 150f;
+        float maxH = 30f;
+        float maxW = Math.min(lineW, 160f);
+        float ratio = (float) img.getWidth() / img.getHeight();
+        float h = maxH;
+        float w = h * ratio;
+        if (w > maxW) {
+            w = maxW;
+            h = w / ratio;
+        }
+        float x = anchor.x() + (lineW - w) / 2f;              // กึ่งกลางเหนือเส้นลงชื่อ
+        float y = Isms3fm011Layout.PAGE_HEIGHT - anchor.y() + 1f + yAdj; // ปรับตำแหน่งละเอียดได้ (yAdj บวกขึ้น/ลบลง)
+        try (PDPageContentStream cs = new PDPageContentStream(doc, page,
+                PDPageContentStream.AppendMode.APPEND, true, true)) {
+            cs.drawImage(img, x, y, w, h);
+        } catch (IOException ex) {
+            log.warn("วาดลายเซ็นไม่สำเร็จ ({}): {}", user.getUsername(), ex.getMessage());
+        }
+    }
+
+    private PDImageXObject loadSignature(PDDocument doc, User user) {
+        String path = user.getSignaturePath();
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        try {
+            java.nio.file.Path base = java.nio.file.Paths.get(uploadDir).toAbsolutePath().normalize();
+            java.nio.file.Path raw = java.nio.file.Paths.get(path);
+            java.nio.file.Path p = raw.isAbsolute() ? raw.normalize()
+                    : java.nio.file.Paths.get("").toAbsolutePath().resolve(raw).normalize();
+            if (!p.startsWith(base) || !java.nio.file.Files.exists(p)) {
+                return null;
+            }
+            BufferedImage src = ImageIO.read(new ByteArrayInputStream(java.nio.file.Files.readAllBytes(p)));
+            if (src == null) {
+                return null;
+            }
+            // ลบพื้นหลังขาว (พิกเซลเกือบขาว → โปร่งใส)
+            BufferedImage argb = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            for (int yy = 0; yy < src.getHeight(); yy++) {
+                for (int xx = 0; xx < src.getWidth(); xx++) {
+                    int rgba = src.getRGB(xx, yy);
+                    int a = (rgba >>> 24) & 0xFF;
+                    int r = (rgba >> 16) & 0xFF;
+                    int g = (rgba >> 8) & 0xFF;
+                    int b = rgba & 0xFF;
+                    if (a != 0 && r >= 240 && g >= 240 && b >= 240) {
+                        a = 0;
+                    }
+                    argb.setRGB(xx, yy, (a << 24) | (r << 16) | (g << 8) | b);
+                }
+            }
+            return LosslessFactory.createFromImage(doc, argb);
+        } catch (Exception ex) {
+            log.warn("โหลดลายเซ็นไม่สำเร็จ ({}): {}", user.getUsername(), ex.getMessage());
+            return null;
         }
     }
 
@@ -148,9 +354,8 @@ public class Isms3fm011PdfRenderer {
             if (cr.getUrgencyLevel() == UrgencyLevel.URGENT) tick(cs, P1.URGENT);
             else if (cr.getUrgencyLevel() == UrgencyLevel.NON_URGENT) tick(cs, P1.NON_URGENT);
 
-            // ลงชื่อผู้ร้องขอ + วันที่/เวลา (วงเล็บในฟอร์มมีอยู่แล้ว ไม่เติมซ้ำ)
+            // ลงชื่อผู้ร้องขอ + วันที่/เวลา (ไม่พิมพ์ชื่อบนเส้น — คงไว้เฉพาะบรรทัดในวงเล็บของฟอร์ม)
             if (reqName != null && !reqName.isBlank()) {
-                textC(cs, font, P1.SIGN_REQ_NAME, reqName);
                 textC(cs, font, P1.SIGN_REQ_NAME_PAREN, reqName);
             }
             textC(cs, font, P1.SIGN_REQ_DATE_D, ThaiDateFormatter.day(submitted));
@@ -158,19 +363,31 @@ public class Isms3fm011PdfRenderer {
             textC(cs, font, P1.SIGN_REQ_DATE_Y, ThaiDateFormatter.year(submitted));
             textC(cs, font, P1.SIGN_REQ_TIME, submitted == null ? "" : ThaiDateFormatter.clock(submitted.toLocalTime()));
 
-            // ช่องผู้อนุมัติคำร้อง — เฉพาะกรณีผู้ร้องเป็นบุคคลภายนอก
-            // (หมายเหตุท้ายหน้ามีพิมพ์อยู่ในฟอร์มแล้ว จึงไม่เขียนซ้ำ)
+            // ช่องผู้อนุมัติคำร้อง (หน้า 1)
+            //  - ผู้ร้องภายนอก: ใช้ผู้ลงนามกำกับ (sponsorSystemAdmin) ตามเดิม
+            //  - ผู้ร้องภายใน: ใช้ System Owner ที่ถูกมอบหมายของ "ระบบ + สาย (Hardware/Application)" ตามที่คำร้องชี้
             if (external) {
                 User sponsor = cr.getSponsorSystemAdmin();
                 String sponsorName = sponsor == null ? null : sponsor.getFullName();
-                textC(cs, font, P1.SIGN_APPROVER_NAME, sponsorName);
                 textC(cs, font, P1.SIGN_APPROVER_NAME_PAREN, sponsorName);
-                text(cs, font, P1.SIGN_APPROVER_POSITION, sponsor == null ? null : sponsor.getPosition());
+                textC(cs, font, P1.SIGN_APPROVER_POSITION, sponsor == null ? null : sponsor.getPosition());
                 LocalDateTime signedAt = cr.getSponsorSignedAt();
                 textC(cs, font, P1.SIGN_APPROVER_DATE_D, ThaiDateFormatter.day(signedAt));
                 textC(cs, font, P1.SIGN_APPROVER_DATE_M, ThaiDateFormatter.month(signedAt));
                 textC(cs, font, P1.SIGN_APPROVER_DATE_Y, ThaiDateFormatter.year(signedAt));
                 textC(cs, font, P1.SIGN_APPROVER_TIME, signedAt == null ? "" : ThaiDateFormatter.clock(signedAt.toLocalTime()));
+            } else if (cr.getInitialDecision() == InitialDecision.APPROVED || cr.getInitialDecision() == InitialDecision.REJECTED) {
+                // ผู้ร้องภายใน: แสดงเฉพาะเมื่อมีผลพิจารณารับคำร้องจริงแล้วเท่านั้น (PENDING/NULL = เว้นว่าง)
+                User decider = cr.getInitialDecidedBy();
+                if (decider != null) {
+                    textC(cs, font, P1.SIGN_APPROVER_NAME_PAREN, decider.getFullName());
+                    textC(cs, font, P1.SIGN_APPROVER_POSITION, positionWithDomain(decider, cr));
+                    LocalDateTime at = cr.getInitialDecidedAt();
+                    textC(cs, font, P1.SIGN_APPROVER_DATE_D, ThaiDateFormatter.day(at));
+                    textC(cs, font, P1.SIGN_APPROVER_DATE_M, ThaiDateFormatter.month(at));
+                    textC(cs, font, P1.SIGN_APPROVER_DATE_Y, ThaiDateFormatter.year(at));
+                    textC(cs, font, P1.SIGN_APPROVER_TIME, at == null ? "" : ThaiDateFormatter.clock(at.toLocalTime()));
+                }
             }
         }
     }
@@ -213,28 +430,26 @@ public class Isms3fm011PdfRenderer {
             // ระดับผลกระทบ / ความเร่งด่วน / ประเภท
             if (cr.getImpactLevel() == ImpactLevel.HIGH) tick(cs, P2.IMPACT_HIGH);
             else if (cr.getImpactLevel() == ImpactLevel.MEDIUM) tick(cs, P2.IMPACT_MEDIUM);
-            else if (cr.getImpactLevel() == ImpactLevel.LOW) text(cs, font, P2.IMPACT_LOW_TEXT, "ต่ำ");
             if (cr.getUrgencyLevel() == UrgencyLevel.URGENT) tick(cs, P2.URGENT);
             else if (cr.getUrgencyLevel() == UrgencyLevel.NON_URGENT) tick(cs, P2.NON_URGENT);
             if (cr.getChangeType() == ChangeType.EMERGENCY) tick(cs, P2.TYPE_EMERGENCY);
             else if (cr.getChangeType() == ChangeType.MAJOR) tick(cs, P2.TYPE_MAJOR);
             else if (cr.getChangeType() == ChangeType.MINOR) tick(cs, P2.TYPE_MINOR);
 
-            // ลงชื่อผู้ดูแลระบบ (analyzedBy) + วันที่
-            if (ia != null && ia.getAnalyzedBy() != null) {
+            // ลงชื่อผู้ดูแลระบบ (analyzedBy) + วันที่ — Major: ถ้าผู้กรอกเป็น Change Manager ให้ข้ามช่องนี้ (ไปลงช่อง CM)
+            boolean major = cr.getChangeType() == ChangeType.MAJOR;
+            if (ia != null && ia.getAnalyzedBy() != null && !(major && isChangeManager(ia.getAnalyzedBy()))) {
                 User so = ia.getAnalyzedBy();
-                textC(cs, font, P2.SIGN_SO_NAME, so.getFullName());
                 textC(cs, font, P2.SIGN_SO_NAME_PAREN, so.getFullName());
-                text(cs, font, P2.SIGN_SO_POSITION, so.getPosition());
+                textC(cs, font, P2.SIGN_SO_POSITION, so.getPosition());
                 textDate(cs, font, P2.SIGN_SO_DATE_D, P2.SIGN_SO_DATE_M, P2.SIGN_SO_DATE_Y, ia.getAnalyzedAt());
             }
 
             // ลงชื่อ Change Manager (reviewedBy) + วันที่
             User cm = ia == null ? null : ia.getReviewedBy();
             if (cm != null) {
-                textC(cs, font, P2.SIGN_CM_NAME, cm.getFullName());
                 textC(cs, font, P2.SIGN_CM_NAME_PAREN, cm.getFullName());
-                text(cs, font, P2.SIGN_CM_POSITION, cm.getPosition());
+                textC(cs, font, P2.SIGN_CM_POSITION, cm.getPosition());
                 textDate(cs, font, P2.SIGN_CM_DATE_D, P2.SIGN_CM_DATE_M, P2.SIGN_CM_DATE_Y, ia.getReviewedAt());
             }
         }
@@ -253,28 +468,38 @@ public class Isms3fm011PdfRenderer {
                 PDPageContentStream.AppendMode.APPEND, true, true)) {
             cs.setNonStrokingColor(INK);
 
-            // การจัดประชุมสรุปผล
-            LocalDate md = meeting == null ? null : meeting.getMeetingDate();
-            textC(cs, font, P3.MEET_DATE_D, ThaiDateFormatter.day(md));
-            textC(cs, font, P3.MEET_DATE_M, ThaiDateFormatter.month(md));
-            textC(cs, font, P3.MEET_DATE_Y, ThaiDateFormatter.year(md));
-            textC(cs, font, P3.MEET_TIME, meeting == null || meeting.getMeetingTime() == null
-                    ? "" : ThaiDateFormatter.clock(meeting.getMeetingTime()));
-            text(cs, font, P3.MEET_LOCATION, meeting == null ? null : meeting.getLocation());
-            text(cs, font, P3.MEET_OTHER, meeting == null ? null : meeting.getOtherNote());
+            // การจัดประชุมสรุปผล (Emergency: เว้นว่างทั้งแถว)
+            if (cr.getChangeType() != ChangeType.EMERGENCY) {
+                LocalDate md = meeting == null ? null : meeting.getMeetingDate();
+                textC(cs, font, P3.MEET_DATE_D, ThaiDateFormatter.day(md));
+                textC(cs, font, P3.MEET_DATE_M, ThaiDateFormatter.month(md));
+                textC(cs, font, P3.MEET_DATE_Y, ThaiDateFormatter.year(md));
+                textC(cs, font, P3.MEET_TIME, meeting == null || meeting.getMeetingTime() == null
+                        ? "" : ThaiDateFormatter.clock(meeting.getMeetingTime()));
+                text(cs, font, P3.MEET_LOCATION, meeting == null ? null : meeting.getLocation());
+                text(cs, font, P3.MEET_OTHER, meeting == null ? null : meeting.getOtherNote());
+            }
 
-            // อนุมัติโดย Service Owner (จาก approvals ล่าสุด)
+            // อนุมัติโดย (Minor/Emergency = Service Owner; Major = มติ CAB)
             if (approval != null && approval.getApprover() != null) {
                 User ap = approval.getApprover();
-                textC(cs, font, P3.APPROVER_NAME, ap.getFullName());
                 textC(cs, font, P3.APPROVER_NAME_PAREN, ap.getFullName());
-                text(cs, font, P3.APPROVER_POSITION, ap.getPosition());
+                String pos = blankIfNull(ap.getPosition());
+                if (cr.getChangeType() == ChangeType.MAJOR) {
+                    pos = pos.isEmpty() ? "อนุมัติตามมติ CAB" : pos + " · อนุมัติตามมติ CAB";
+                }
+                textC(cs, font, P3.APPROVER_POSITION, pos);
                 textDate(cs, font, P3.APPROVER_DATE_D, P3.APPROVER_DATE_M, P3.APPROVER_DATE_Y, approval.getDecidedAt());
                 if (approval.getDecision() == ApprovalDecision.REJECTED) {
                     String r = blankIfNull(approval.getReason());
                     flow(cs, font, "ไม่อนุมัติ" + (r.isEmpty() ? "" : " เหตุผล: " + r),
                             P3.REJECT_NOTE, "เหตุผลที่ไม่อนุมัติ:", appendix);
                 }
+            }
+            // Emergency: อนุมัติย้อนหลัง → เติมข้อความในพื้นที่ว่างใต้ชื่อผู้อนุมัติ
+            if (cr.getChangeType() == ChangeType.EMERGENCY
+                    && approval != null && Boolean.TRUE.equals(approval.getRetroactive())) {
+                flow(cs, font, "อนุมัติย้อนหลังตามหนังสือแนบ", P3.REJECT_NOTE, "หมายเหตุ:", appendix);
             }
 
             // Assignee สูงสุด 3 คน
@@ -288,7 +513,10 @@ public class Isms3fm011PdfRenderer {
                 User u = link.getUser();
                 text(cs, font, nameSlots.get(i), u == null ? "" : u.getFullName());
                 String duty = dutyOf(link);
-                text(cs, font, dutySlots.get(i), duty.isEmpty() ? "-" : duty);
+                // เยื้องขวาเล็กน้อยไม่ให้ชนกับ label "หน้าที่" ที่พิมพ์มากับฟอร์ม
+                Text dSlot = dutySlots.get(i);
+                Text dutyAt = new Text(dSlot.x() + 14f, dSlot.y(), Math.max(10f, dSlot.w() - 14f));
+                text(cs, font, dutyAt, duty.isEmpty() ? "-" : duty);
             }
             if (assignees.size() > 3) {
                 text(cs, font, P3.ASSIGNEE_MORE, "(และอีก " + (assignees.size() - 3) + " คน ดูเอกสารแนบ)", 11f);
@@ -329,12 +557,18 @@ public class Isms3fm011PdfRenderer {
             if (hasAttachment(atts, AttachmentCategory.EXECUTION_RESULT)) tick(cs, P3.ATTACH_EXEC);
             if (hasAttachment(atts, AttachmentCategory.TEST_RESULT)) tick(cs, P3.ATTACH_TEST);
 
-            // ลงนามผู้รับทราบ
-            User ack = cr.getAcknowledgedBy();
+            // ลงนามผู้รับทราบ (Major = CAB; Emergency = Service Owner; อื่น ๆ = Service Owner ที่ acknowledged)
+            User ack;
+            if (cr.getChangeType() == ChangeType.MAJOR) {
+                ack = latestCabSigner(cr);
+            } else if (cr.getChangeType() == ChangeType.EMERGENCY) {
+                ack = latestApprover(cr);
+            } else {
+                ack = cr.getAcknowledgedBy();
+            }
             if (ack != null) {
-                textC(cs, font, P3.ACK_NAME, ack.getFullName());
                 textC(cs, font, P3.ACK_NAME_PAREN, ack.getFullName());
-                text(cs, font, P3.ACK_POSITION, ack.getPosition());
+                textC(cs, font, P3.ACK_POSITION, ack.getPosition());
                 textDate(cs, font, P3.ACK_DATE_D, P3.ACK_DATE_M, P3.ACK_DATE_Y, cr.getAcknowledgedAt());
             }
         }
@@ -786,7 +1020,76 @@ public class Isms3fm011PdfRenderer {
 
     private String recordText(ExecutionResults exec) {
         // "บันทึกผล / ข้อเสนอแนะ" ใช้หมายเหตุจากผลการดำเนินงานเท่านั้น (ไม่ดึง log สถานะซึ่งเป็นข้อความระบบ)
-        return exec == null ? "" : blankIfNull(exec.getNotes());
+        String notes = exec == null ? "" : blankIfNull(exec.getNotes());
+        // Major ที่มีมากกว่า 1 รอบ → แนบ marker ชี้ไปภาคผนวก
+        if (exec != null && exec.getRound() != null && exec.getRound() > 1) {
+            notes = notes.isEmpty() ? "(ประวัติรอบก่อนหน้า ดูเอกสารแนบ)"
+                    : notes + " (ประวัติรอบก่อนหน้า ดูเอกสารแนบ)";
+        }
+        return notes;
+    }
+
+    /** ภาคผนวกประวัติทุกรอบของ Major (เฉพาะเมื่อมากกว่า 1 รอบ) — ใช้ approvals + execution results */
+    private void appendMajorRoundHistory(ChangeRequest cr, List<String> appendix) {
+        List<Approvals> approvals = new ArrayList<>(safeList(cr.getApprovals()));
+        List<ExecutionResults> execs = new ArrayList<>(safeList(cr.getExecutionResults()));
+        int maxRound = 0;
+        for (Approvals a : approvals) {
+            if (a.getRound() != null) maxRound = Math.max(maxRound, a.getRound());
+        }
+        for (ExecutionResults e : execs) {
+            if (e.getRound() != null) maxRound = Math.max(maxRound, e.getRound());
+        }
+        if (maxRound <= 1) {
+            return;
+        }
+        approvals.sort(Comparator.comparing(a -> a.getRound() == null ? 0 : a.getRound()));
+        execs.sort(Comparator.comparing(e -> e.getRound() == null ? 0 : e.getRound()));
+
+        appendix.add("");
+        appendix.add("ภาคผนวก: ประวัติการเปลี่ยนแปลงระดับ Major ทุกรอบ");
+        for (int r = 1; r <= maxRound; r++) {
+            appendix.add("รอบที่ " + r + ":");
+            for (Approvals a : approvals) {
+                if (a.getRound() != null && a.getRound() == r) {
+                    String d = a.getDecision() == ApprovalDecision.APPROVED ? "อนุมัติ" : "ไม่อนุมัติ";
+                    String reason = blankIfNull(a.getReason());
+                    appendix.add("  - มติ CAB: " + d + (reason.isEmpty() ? "" : " — เหตุผล: " + reason));
+                }
+            }
+            for (ExecutionResults e : execs) {
+                if (e.getRound() != null && e.getRound() == r) {
+                    boolean ok = Boolean.TRUE.equals(e.getSuccess());
+                    StringBuilder sb = new StringBuilder("  - ผลดำเนินงาน: " + (ok ? "สำเร็จ" : "ไม่สำเร็จ"));
+                    if (!ok && !blankIfNull(e.getFailureReason()).isEmpty()) {
+                        sb.append(" — สาเหตุ: ").append(e.getFailureReason());
+                    }
+                    if (Boolean.TRUE.equals(e.getRollbackPerformed())) {
+                        sb.append(ok ? "" : " (กู้คืนระบบแล้ว)");
+                    }
+                    appendix.add(sb.toString());
+                }
+            }
+        }
+    }
+
+    /** Emergency: ถ้ามีการบันทึกผลกระทบ/แผน "หลัง" เริ่มดำเนินการ → เพิ่มบรรทัดในภาคผนวก */
+    private void appendEmergencyBackfill(ChangeRequest cr, List<String> appendix) {
+        if (cr.getImplementationStartedAt() == null || emergencyPlanRepository == null) {
+            return;
+        }
+        try {
+            var plan = emergencyPlanRepository
+                    .findFirstByChangeRequestChangeIdOrderByRoundDesc(cr.getChangeId()).orElse(null);
+            if (plan != null && plan.getCreatedAt() != null
+                    && plan.getCreatedAt().isAfter(cr.getImplementationStartedAt())) {
+                appendix.add("");
+                appendix.add("บันทึกผลกระทบ/แผนย้อนหลังเมื่อ " + plan.getCreatedAt()
+                        + " (กำหนดไม่เกิน 3 วันทำการ)");
+            }
+        } catch (Exception ignored) {
+            // ภาคผนวกเป็นข้อมูลเสริม — ไม่ให้กระทบการสร้าง PDF หลัก
+        }
     }
 
     private static <T> List<T> safeList(List<T> list) {

@@ -21,4 +21,12 @@ public interface ChangeRequestExportService {
      * @throws RuntimeException ถ้าไม่พบคำร้อง
      */
     ExportResult exportPdf(UUID changeRequestId, User currentUser);
+
+    /**
+     * สร้าง PDF แบบฟอร์ม ISMS-3FM-012 (Standard Change + Roll-back Form) สำหรับ CR ประเภท Standard
+     *
+     * @throws org.springframework.security.access.AccessDeniedException ถ้าไม่มีสิทธิ์ดูคำร้องนี้
+     * @throws IllegalStateException ถ้าคำร้องไม่ใช่ประเภท Standard
+     */
+    ExportResult exportStandardPdf(UUID changeRequestId, User currentUser);
 }

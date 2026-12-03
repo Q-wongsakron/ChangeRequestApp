@@ -199,13 +199,13 @@ public class DataSeeder implements CommandLineRunner {
         // PENDING_APPROVAL (CAB + normal)
         cr(++seq, u.get("req2"), systems.get("ระบบ A"), ChangeCategory.HARDWARE, UrgencyLevel.URGENT, ImpactLevel.HIGH, ChangeType.EMERGENCY,
                 ChangeStatus.PENDING_APPROVAL, "อัปเกรดระบบจัดเก็บด่วน", "ต้องเสร็จก่อนปิดงบ", 70, true, u.get("so_hw_a"), u.get("cm1"), null, false, null, null, false);
-        cr(++seq, u.get("req3"), systems.get("ระบบ C"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.LOW, ChangeType.STANDARD,
+        cr(++seq, u.get("req3"), systems.get("ระบบ C"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.MEDIUM, ChangeType.STANDARD,
                 ChangeStatus.PENDING_APPROVAL, "ปรับข้อความบนหน้าเว็บ", "ปรับปรุงการสื่อสาร", 60, false, u.get("so_app_a"), u.get("cm2"), null, false, null, null, false);
         // APPROVED
         cr(++seq, u.get("req1"), systems.get("ระบบ A"), ChangeCategory.HARDWARE, UrgencyLevel.NON_URGENT, ImpactLevel.MEDIUM, ChangeType.MINOR,
                 ChangeStatus.APPROVED, "เพิ่มดิสก์สำรองข้อมูล", "สำรองข้อมูลไม่พอ", 45, false, u.get("so_hw_a"), u.get("cm1"), u.get("svc1"), false, u.get("asg1"), null, false);
         // REJECTED
-        cr(++seq, u.get("req2"), systems.get("ระบบ B"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.LOW, ChangeType.STANDARD,
+        cr(++seq, u.get("req2"), systems.get("ระบบ B"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.MEDIUM, ChangeType.STANDARD,
                 ChangeStatus.REJECTED, "ขอเพิ่มฟีเจอร์ส่งออก Excel", "ไม่สอดคล้องนโยบาย", 40, false, u.get("so_app_a"), u.get("cm2"), u.get("svc1"), true, null, null, false);
         // IN_PROGRESS
         cr(++seq, u.get("req3"), systems.get("ระบบ B"), ChangeCategory.HARDWARE, UrgencyLevel.URGENT, ImpactLevel.MEDIUM, ChangeType.MINOR,
@@ -219,13 +219,13 @@ public class DataSeeder implements CommandLineRunner {
         // CLOSED_SUCCESS x2 (มีประวัติ/วันที่ครบ)
         cr(++seq, u.get("req1"), systems.get("ระบบ A"), ChangeCategory.HARDWARE, UrgencyLevel.URGENT, ImpactLevel.HIGH, ChangeType.MAJOR,
                 ChangeStatus.CLOSED_SUCCESS, "เปลี่ยนเซิร์ฟเวอร์ฐานข้อมูล", "เครื่องเก่าหมดประกัน", 380, true, u.get("so_hw_a"), u.get("cm1"), u.get("svc1"), false, u.get("asg1"), true, true);
-        cr(++seq, u.get("req3"), systems.get("ระบบ B"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.LOW, ChangeType.STANDARD,
+        cr(++seq, u.get("req3"), systems.get("ระบบ B"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.MEDIUM, ChangeType.STANDARD,
                 ChangeStatus.CLOSED_SUCCESS, "ปรับปรุงเมนูรายงาน", "จัดระเบียบเมนู", 300, false, u.get("so_app_a"), u.get("cm2"), u.get("svc1"), false, u.get("asg2"), true, true);
         // CLOSED_FAILED (มี rollback)
         cr(++seq, u.get("req2"), systems.get("ระบบ C"), ChangeCategory.APPLICATION, UrgencyLevel.URGENT, ImpactLevel.HIGH, ChangeType.MAJOR,
                 ChangeStatus.CLOSED_FAILED, "เพิ่มบริการใหม่ (ล้มเหลว)", "ไม่ผ่านการทดสอบ", 250, false, u.get("so_app_a"), u.get("cm2"), u.get("svc2"), false, u.get("asg3"), false, false);
         // CANCELLED
-        cr(++seq, u.get("req3"), systems.get("ระบบ A"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.LOW, ChangeType.STANDARD,
+        cr(++seq, u.get("req3"), systems.get("ระบบ A"), ChangeCategory.APPLICATION, UrgencyLevel.NON_URGENT, ImpactLevel.MEDIUM, ChangeType.STANDARD,
                 ChangeStatus.CANCELLED, "ปรับแก้ที่ไม่จำเป็น (ยกเลิก)", "ผู้ร้องขอยกเลิกเอง", 180, false, u.get("so_app_a"), null, null, false, null, null, false);
 
         // ไฟล์แนบ mock + rollback + notifications สำหรับบางรายการ

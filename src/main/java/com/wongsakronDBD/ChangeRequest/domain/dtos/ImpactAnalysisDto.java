@@ -46,4 +46,6 @@ public class ImpactAnalysisDto {
     // ผู้รับผิดชอบ (Assignee) ที่มอบหมายพร้อมกับผลวิเคราะห์ — System Owner ทำในขั้นตอนนี้
     private List<AssignAssigneeDto.AssigneeItem> assignees;
 
+    /** true = บันทึกแบบ "แก้ไขข้อมูล" ของ ADMIN — ไม่เปลี่ยนสถานะคำร้อง */
+    private Boolean keepStatus;
 }

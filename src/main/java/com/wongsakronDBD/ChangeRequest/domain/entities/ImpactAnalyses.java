@@ -38,6 +38,10 @@ public class ImpactAnalyses {
     @Column(name = "risks", columnDefinition = "TEXT")
     private String risks;
 
+    // ผลกระทบที่อาจเกิด (หัวข้อที่ 3 ของการวิเคราะห์ผลกระทบ Major — ISMS-3FM-011)
+    @Column(name = "potential_impact", columnDefinition = "TEXT")
+    private String potentialImpact;
+
     @Column(name = "mitigation_measures", columnDefinition = "TEXT")
     private String mitigationMeasures;
 
@@ -85,6 +89,6 @@ public class ImpactAnalyses {
 
     @PrePersist
     protected void OnCreate() {
-        this.analyzedAt = LocalDateTime.now();
+        if (this.analyzedAt == null) this.analyzedAt = LocalDateTime.now();
     }
 }

@@ -10,5 +10,9 @@ public enum AttachmentCategory {
     ROLLBACK_PLAN,      // เอกสารแนบแผนการกู้คืน
     EXECUTION_RESULT,   // เอกสารแนบผลการดำเนินงาน (หลักฐาน)
     TEST_RESULT,        // เอกสารแนบผลการทดสอบระบบ
-    MONITORING          // เอกสารผลการเฝ้าระวังหลังดำเนินการ
+    MONITORING,         // เอกสารผลการเฝ้าระวังหลังดำเนินการ
+
+    // ===== ต่อท้ายเท่านั้น (enum เก็บเป็น STRING) =====
+    MEETING_MINUTES,    // รายงานการประชุม CAB (เฉพาะ Major)
+    APPROVAL_LETTER     // หนังสืออนุมัติลายลักษณ์อักษร (เฉพาะ Emergency ที่อนุมัติย้อนหลัง)
 }

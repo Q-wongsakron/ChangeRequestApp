@@ -62,7 +62,23 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void notify(User recipient, ChangeRequest cr, String message) {
+        notify(recipient, cr, message, java.time.LocalDateTime.now());
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void notifyIndependent(User recipient, ChangeRequest cr, String message) {
+        notify(recipient, cr, message, java.time.LocalDateTime.now());
+    }
+
+    @Override
+    public void notify(User recipient, ChangeRequest cr, String message, java.time.LocalDateTime at) {
         if (recipient == null || cr == null || message == null || message.isBlank()) {
+            return;
+        }
+        // ไม่แจ้งเตือนผู้ดูแลระบบ (ADMIN) — admin ดูได้ทุกอย่างแต่ไม่ต้องรับ notification
+        if (recipient.getRoles() != null && recipient.getRoles().stream()
+                .anyMatch(r -> r.getRole() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role.ADMIN)) {
             return;
         }
         Notifications notification = new Notifications();
@@ -70,6 +86,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setChangeRequest(cr);
         notification.setMessage(message);
         notification.setIsRead(Boolean.FALSE);
+        notification.setCreatedAt(at != null ? at : java.time.LocalDateTime.now());
         notificationRepository.save(notification);
 
         // ส่งต่อไปยัง LINE ด้วย (ถ้าผู้รับผูก LINE User ID ไว้) — ห้ามให้ล้มเหลวกระทบ flow หลัก

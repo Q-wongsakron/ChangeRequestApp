@@ -4,6 +4,8 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import jakarta.persistence.*;
 import lombok.*;
@@ -99,6 +101,31 @@ public class ChangeRequest {
     @Column(name = "acknowledged_at")
     private LocalDateTime acknowledgedAt;
 
+    // ----- พิจารณารับคำร้องเบื้องต้น (Initial Approval) — stage ใหม่หลัง SUBMITTED -----
+    // NULL = คำร้องเก่า (ถือว่าผ่านแล้ว) ; คำร้องใหม่ตั้ง PENDING ตอน submit
+    @Enumerated(EnumType.STRING)
+    @Column(name = "initial_decision", length = 16)
+    private InitialDecision initialDecision;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "initial_decided_by")
+    private User initialDecidedBy;
+
+    @Column(name = "initial_decided_at")
+    private LocalDateTime initialDecidedAt;
+
+    @Column(name = "initial_decision_note", columnDefinition = "TEXT")
+    private String initialDecisionNote;
+
+    // ขั้นตอนที่ถูกปฏิเสธ (INITIAL = ปฏิเสธตั้งแต่ขั้นพิจารณารับคำร้อง)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rejected_stage", length = 16)
+    private RejectedStage rejectedStage;
+
+    // Standard (Pre-Approved): ดำเนินการได้ทันที ไม่ต้องผ่านขั้นอนุมัติ
+    @Column(name = "standard_pre_approved", nullable = false, columnDefinition = "boolean default false")
+    private boolean standardPreApproved = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -107,6 +134,41 @@ public class ChangeRequest {
 
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
+
+    // ===== Emergency Change (ISMS 2569-V1.0) — additive, nullable ทั้งหมด =====
+    @Column(name = "implementation_started_at")
+    private LocalDateTime implementationStartedAt;
+
+    @Column(name = "backfill_due_at")
+    private LocalDateTime backfillDueAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "emergency_declared_by")
+    private User emergencyDeclaredBy;
+
+    @Column(name = "emergency_declared_at")
+    private LocalDateTime emergencyDeclaredAt;
+
+    // post-review หลังปิด (ทำขนาน 3 งาน)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "so_review_by")
+    private User soReviewBy;
+
+    @Column(name = "so_review_at")
+    private LocalDateTime soReviewAt;
+
+    @Column(name = "so_review_note", columnDefinition = "TEXT")
+    private String soReviewNote;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cm_report_by")
+    private User cmReportBy;
+
+    @Column(name = "cm_report_at")
+    private LocalDateTime cmReportAt;
+
+    @Column(name = "requester_notified_at")
+    private LocalDateTime requesterNotifiedAt;
 
     // ระดับความเร่งด่วนที่ผู้ร้องขอระบุไว้ตั้งแต่หน้า 1 (เก็บค่าเดิมไว้)
     // ส่วน urgencyLevel อาจถูกปรับได้โดยผู้ดูแลระบบ/Change Manager ในขั้น classify (หน้า 2)
@@ -171,8 +233,12 @@ public class ChangeRequest {
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();   // seeder สามารถกำหนดย้อนหลังได้
+        }
+        if (this.updatedAt == null) {
+            this.updatedAt = this.createdAt;
+        }
         if (this.status == null) {
             this.status = ChangeStatus.DRAFT; // รองรับ Progressive Save
         }

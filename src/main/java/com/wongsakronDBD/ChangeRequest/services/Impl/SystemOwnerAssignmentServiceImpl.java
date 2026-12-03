@@ -38,6 +38,11 @@ public class SystemOwnerAssignmentServiceImpl implements SystemOwnerAssignmentSe
     }
 
     @Override
+    public List<SystemOwnerAssignmentResponseDto> listAll() {
+        return assignmentRepository.findAll().stream().map(this::toDto).toList();
+    }
+
+    @Override
     public List<SystemOwnerAssignmentResponseDto> listMine(User currentUser) {
         return assignmentRepository.findByUserId(currentUser.getId()).stream().map(this::toDto).toList();
     }
@@ -77,6 +82,14 @@ public class SystemOwnerAssignmentServiceImpl implements SystemOwnerAssignmentSe
             return false;
         }
         return assignmentRepository.existsByUserIdAndSystemSystemIdAndOwnershipType(userId, systemId, ownershipType);
+    }
+
+    @Override
+    public boolean hasOwner(UUID systemId, ChangeCategory ownershipType) {
+        if (systemId == null || ownershipType == null) {
+            return false;
+        }
+        return assignmentRepository.existsBySystemSystemIdAndOwnershipType(systemId, ownershipType);
     }
 
     @Override

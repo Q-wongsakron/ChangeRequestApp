@@ -36,7 +36,9 @@ public class Notifications {
 
     @PrePersist
     protected void OnCreate() {
-        this.createdAt = LocalDateTime.now();
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
         if (this.isRead == null) {
             this.isRead = Boolean.FALSE;
         }

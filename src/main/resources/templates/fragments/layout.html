@@ -210,6 +210,8 @@
 
 </header>
 
+<!-- ===================== Bottom navigation (mobile/tablet) ===================== -->
+<div th:fragment="bottomnav(active)">
 <!-- ===================== Hamburger drawer (จอเล็ก/แท็บเล็ต) ===================== -->
 <div id="nav-drawer-backdrop" class="fixed inset-0 z-[55] hidden bg-slate-900/40 backdrop-blur-sm lg:hidden"></div>
 <aside id="nav-drawer" role="dialog" aria-modal="true" aria-label="เมนูหลัก"
@@ -257,9 +259,6 @@
         </a>
     </nav>
 </aside>
-
-<!-- ===================== Bottom navigation (mobile/tablet) ===================== -->
-<div th:fragment="bottomnav(active)">
 <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:hidden" aria-label="เมนูล่าง">
     <div class="mx-auto grid max-w-lg grid-cols-4">
         <a href="/requests/new" th:classappend="${active=='create'} ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500'"

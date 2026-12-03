@@ -171,7 +171,16 @@
         CLOSED_FAILED:    { label: "ยุติโดยไม่สำเร็จ",         badge: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200",     dot: "bg-rose-600" },
         ACKNOWLEDGED:     { label: "ลงนามรับทราบ",            badge: "bg-teal-50 text-teal-700 dark:bg-teal-900/40 dark:text-teal-200",       dot: "bg-teal-500" },
         REJECTED:         { label: "ไม่อนุมัติ",              badge: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200",        dot: "bg-red-500" },
-        CANCELLED:        { label: "ยกเลิกแล้ว",             badge: "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200",   dot: "bg-slate-500" }
+        CANCELLED:        { label: "ยกเลิกแล้ว",             badge: "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200",   dot: "bg-slate-500" },
+        CAB_MEETING_SCHEDULED: { label: "กำหนดประชุม CAB", badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200", dot: "bg-indigo-500" },
+        CAB_ANALYZING:    { label: "ประชุม CAB วิเคราะห์", badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200", dot: "bg-indigo-500" },
+        PLAN_PREPARATION: { label: "จัดทำ/ปรับแผน", badge: "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-200", dot: "bg-orange-500" },
+        CAB_REVIEW:       { label: "รอ CAB พิจารณาแผน", badge: "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200", dot: "bg-brand-600" },
+        IMPLEMENTING:     { label: "กำลังดำเนินการ (Major)", badge: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200", dot: "bg-violet-500" },
+        ROLLED_BACK:      { label: "กู้คืนระบบแล้ว", badge: "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200", dot: "bg-amber-500" },
+        AWAITING_CAB_ACK: { label: "รอ CAB รับทราบผล", badge: "bg-teal-50 text-teal-700 dark:bg-teal-900/40 dark:text-teal-200", dot: "bg-teal-500" },
+        EMERGENCY_ASSIGNED: { label: "กำหนดผู้รับผิดชอบ (Emergency)", badge: "bg-rose-50 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200", dot: "bg-rose-500" },
+        AWAITING_ACK:     { label: "รอลงนามรับทราบ", badge: "bg-teal-50 text-teal-700 dark:bg-teal-900/40 dark:text-teal-200", dot: "bg-teal-500" }
     };
     function statusMeta(status) {
         return STATUS_META[status] || { label: status || "—", badge: "bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-200", dot: "bg-slate-400" };
@@ -179,8 +188,8 @@
     function statusLabel(status) { return statusMeta(status).label; }
 
     const URGENCY_LABELS = { URGENT: "เร่งด่วน", NON_URGENT: "ไม่เร่งด่วน" };
-    const CHANGE_TYPE_LABELS = { EMERGENCY: "ฉุกเฉิน", MAJOR: "ใหญ่", MINOR: "เล็กน้อย", STANDARD: "มาตรฐาน" };
-    const IMPACT_LABELS = { HIGH: "สูง", MEDIUM: "ปานกลาง", LOW: "ต่ำ" };
+    const CHANGE_TYPE_LABELS = { EMERGENCY: "Emergency", MAJOR: "Major", MINOR: "Minor", STANDARD: "Standard" };
+    const IMPACT_LABELS = { HIGH: "สูง", MEDIUM: "ปานกลาง" };
     const TEST_RESULT_LABELS = { PASSED: "ผ่าน", FAILED: "ไม่ผ่าน", NOT_TESTED: "ไม่มีการทดสอบ", PASSED_WITH_CONDITIONS: "ผ่านแบบมีเงื่อนไข" };
     const DECISION_LABELS = { APPROVED: "อนุมัติ", REJECTED: "ไม่อนุมัติ" };
 

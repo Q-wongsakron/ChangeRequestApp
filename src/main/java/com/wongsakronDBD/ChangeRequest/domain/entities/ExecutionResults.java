@@ -87,6 +87,10 @@ public class ExecutionResults {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    /** เลขรอบของ Major (ดำเนินการครั้งที่เท่าไร) — additive, Minor/Standard ปล่อยว่างได้ */
+    @Column(name = "round")
+    private Integer round;
+
     // ----- ผู้ทำการทดสอบ + ข้อความเงื่อนไข (กรณี "ผ่านแบบมีเงื่อนไข") สำหรับแบบฟอร์ม ISMS-3FM-011 -----
     @Column(name = "test_by_owner_tester_name", length = 150)
     private String testByOwnerTesterName;

@@ -44,6 +44,22 @@ public class ChangeMeeting {
     @Column(name = "other", columnDefinition = "TEXT")
     private String otherNote;
 
+    // ===== ฟิลด์เฉพาะ Major Change (ISMS-3FM-011) — เพิ่มแบบ nullable ไม่กระทบ Minor/Standard =====
+    // รายชื่อผู้เข้าประชุม CAB ที่เลือกเชิญ (คั่นด้วย ,) — เก็บเป็นข้อความตามข้อกำหนด
+    @Column(name = "cab_attendees", columnDefinition = "TEXT")
+    private String cabAttendees;
+
+    @Column(name = "agenda", columnDefinition = "TEXT")
+    private String agenda;
+
+    // รายงานการประชุม
+    @Column(name = "minutes", columnDefinition = "TEXT")
+    private String minutes;
+
+    // มติที่ประชุม
+    @Column(name = "resolution", columnDefinition = "TEXT")
+    private String resolution;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

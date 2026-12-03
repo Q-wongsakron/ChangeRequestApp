@@ -486,7 +486,6 @@ public class AuditReportServiceImpl implements AuditReportService {
             return "ทั้งหมด";
         }
         return levels.stream().map(l -> switch (l) {
-            case LOW -> "ต่ำ";
             case MEDIUM -> "ปานกลาง";
             case HIGH -> "สูง";
         }).collect(Collectors.joining(", "));
@@ -523,6 +522,17 @@ public class AuditReportServiceImpl implements AuditReportService {
             case CLOSED_SUCCESS -> "ปิดสำเร็จ";
             case CLOSED_FAILED -> "ยุติโดยไม่สำเร็จ";
             case CANCELLED -> "ยกเลิก";
+            // Major (ISMS-3FM-011)
+            case CAB_MEETING_SCHEDULED -> "กำหนดประชุม CAB";
+            case CAB_ANALYZING -> "ประชุม CAB วิเคราะห์ผลกระทบ";
+            case PLAN_PREPARATION -> "จัดทำ/ปรับแผน";
+            case CAB_REVIEW -> "รอ CAB พิจารณาแผน";
+            case IMPLEMENTING -> "กำลังดำเนินการ (Major)";
+            case ROLLED_BACK -> "กู้คืนระบบแล้ว รอปรับแผน";
+            case AWAITING_CAB_ACK -> "รอ CAB รับทราบผล";
+            // Emergency (ISMS 2569-V1.0)
+            case EMERGENCY_ASSIGNED -> "กำหนดผู้รับผิดชอบ (Emergency)";
+            case AWAITING_ACK -> "รอ Service Owner รับทราบ";
         };
     }
 }

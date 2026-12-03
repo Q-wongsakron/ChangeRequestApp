@@ -19,6 +19,7 @@ public class ChangeRequestCreateDto {
 
     // ประเภทการเปลี่ยนแปลง (Hardware/Application) — ผู้ร้องขอเลือก (บังคับตอน submit)
     private ChangeCategory changeCategory;
+    private Boolean standardPreApproved;
 
     @Size(max = 5000, message = "รายละเอียดการเปลี่ยนแปลงยาวเกินไป")
     private String changeDetails;

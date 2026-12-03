@@ -108,6 +108,17 @@ public class ChangeRequestController {
 
     }
 
+    @PostMapping("/{id}/initial-decision")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
+    public ResponseEntity<ChangeRequestResponseDto> initialDecision(
+            @PathVariable UUID id,
+            @Valid @RequestBody InitialDecisionDto dto,
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        User currentUser = getCurrentUser(userDetails);
+        return ResponseEntity.ok(changeRequestService.initialDecision(id, dto, currentUser));
+    }
+
     @PostMapping("/{id}/classify")
     @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
     public ResponseEntity<ChangeRequestResponseDto> classify(
@@ -202,7 +213,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/decide")
-    @PreAuthorize("hasAnyRole('SERVICE_OWNER','CAB')")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER','CAB','SYSTEM_OWNER','CHANGE_MANAGER')")
     public ResponseEntity<ApprovalResponseDto> decide(
             @PathVariable UUID id,
             @Valid @RequestBody ApprovalDecisionDto dto,

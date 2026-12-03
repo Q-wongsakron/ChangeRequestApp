@@ -68,10 +68,46 @@
             </div>
         </div>
     </form>
+
+    <!-- ลายเซ็น -->
+    <section class="dcr-card mt-6 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <div class="mb-4 flex items-center gap-3">
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7-3-3-7 7-1 4z"/><path d="M18 13l-3-3"/></svg>
+            </span>
+            <div>
+                <h2 class="text-lg font-bold text-slate-800 dark:text-white">ลายเซ็น (Signature)</h2>
+                <p class="text-xs text-slate-400">อัปโหลดรูปลายเซ็น แล้วลากกรอบเพื่อเลือกเฉพาะลายเซ็น — จะถูกนำไปใช้ในฟอร์ม ISMS-3FM-011</p>
+            </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+                <p class="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">ลายเซ็นปัจจุบัน</p>
+                <div class="flex h-32 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/40">
+                    <img id="sig-current" alt="ลายเซ็น" class="hidden max-h-28 max-w-full object-contain"/>
+                    <span id="sig-none" class="text-xs text-slate-400">ยังไม่มีลายเซ็น</span>
+                </div>
+                <button id="sig-delete" type="button" class="mt-3 hidden dcr-press rounded-xl border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20">ลบลายเซ็น</button>
+            </div>
+            <div>
+                <p class="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">อัปโหลด + ครอป</p>
+                <input id="sig-file" type="file" accept="image/png,image/jpeg" class="pf-input"/>
+                <div id="sig-crop-wrap" class="relative mt-3 hidden">
+                    <canvas id="sig-canvas" class="w-full cursor-crosshair rounded-xl border border-slate-200 dark:border-slate-700"></canvas>
+                    <p class="mt-1 text-[11px] text-slate-400">ลากกรอบบนรูปเพื่อเลือกเฉพาะลายเซ็น (ไม่ลาก = ใช้ทั้งรูป)</p>
+                </div>
+                <div class="mt-3 flex gap-2">
+                    <button id="sig-reset" type="button" class="hidden dcr-press rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ล้างกรอบ</button>
+                    <button id="sig-save" type="button" class="hidden dcr-press rounded-xl bg-brand-gradient px-4 py-2 text-xs font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">บันทึกลายเซ็น</button>
+                </div>
+            </div>
+        </div>
+    </section>
 </main>
 
 <script th:inline="none">
     document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
         const form = document.getElementById("profile-form");
         const warn = document.getElementById("profile-warn");
         const params = new URLSearchParams(window.location.search);
@@ -107,6 +143,133 @@
                 window.location.href = "/dashboard";
             }).catch(function (err) { DCR.toast(err.message, "error"); });
         });
+
+        /* ---------------- ลายเซ็น: โหลด/อัปโหลด/ครอป ---------------- */
+        const sigCurrent = document.getElementById("sig-current");
+        const sigNone = document.getElementById("sig-none");
+        const sigDelete = document.getElementById("sig-delete");
+        const sigFile = document.getElementById("sig-file");
+        const sigWrap = document.getElementById("sig-crop-wrap");
+        const sigCanvas = document.getElementById("sig-canvas");
+        const sigSave = document.getElementById("sig-save");
+        const sigReset = document.getElementById("sig-reset");
+        const ctx = sigCanvas.getContext("2d");
+        let baseImg = null;
+        let sel = null; // {x,y,w,h} in canvas coords
+        let dragging = false, dragStart = null;
+
+        function loadCurrent() {
+            sigCurrent.classList.add("hidden"); sigNone.classList.remove("hidden"); sigDelete.classList.add("hidden");
+            fetch("/users/me/signature", { headers: { Authorization: "Bearer " + DCR.getToken() } }).then(function (res) {
+                if (!res.ok) return null;
+                return res.blob();
+            }).then(function (blob) {
+                if (!blob) return;
+                const url = URL.createObjectURL(blob);
+                sigCurrent.src = url;
+                sigCurrent.classList.remove("hidden"); sigNone.classList.add("hidden");
+                sigDelete.classList.remove("hidden");
+            }).catch(function () { /* none */ });
+        }
+
+        function redraw() {
+            if (!baseImg) return;
+            ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            ctx.drawImage(baseImg, 0, 0, sigCanvas.width, sigCanvas.height);
+            if (sel && sel.w > 0 && sel.h > 0) {
+                ctx.save();
+                ctx.strokeStyle = "#7c3aed";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(sel.x, sel.y, sel.w, sel.h);
+                ctx.restore();
+            }
+        }
+
+        sigFile.addEventListener("change", function () {
+            const f = sigFile.files && sigFile.files[0];
+            if (!f) return;
+            if (f.size > 2 * 1024 * 1024) { DCR.toast("ไฟล์ใหญ่เกิน 2 MB", "error"); sigFile.value = ""; return; }
+            const img = new Image();
+            img.onload = function () {
+                const maxW = 600;
+                const scale = Math.min(1, maxW / img.width);
+                sigCanvas.width = Math.round(img.width * scale);
+                sigCanvas.height = Math.round(img.height * scale);
+                baseImg = img;
+                sel = null;
+                redraw();
+                sigWrap.classList.remove("hidden");
+                sigReset.classList.remove("hidden");
+                sigSave.classList.remove("hidden");
+            };
+            img.src = URL.createObjectURL(f);
+        });
+
+        function canvasPos(e) {
+            const r = sigCanvas.getBoundingClientRect();
+            const sx = sigCanvas.width / r.width;
+            const sy = sigCanvas.height / r.height;
+            return { x: Math.max(0, Math.min(sigCanvas.width, (e.clientX - r.left) * sx)),
+                     y: Math.max(0, Math.min(sigCanvas.height, (e.clientY - r.top) * sy)) };
+        }
+        sigCanvas.addEventListener("mousedown", function (e) { dragging = true; dragStart = canvasPos(e); sel = null; });
+        sigCanvas.addEventListener("mousemove", function (e) {
+            if (!dragging) return;
+            const p = canvasPos(e);
+            sel = { x: Math.min(dragStart.x, p.x), y: Math.min(dragStart.y, p.y),
+                    w: Math.abs(p.x - dragStart.x), h: Math.abs(p.y - dragStart.y) };
+            redraw();
+        });
+        document.addEventListener("mouseup", function () { dragging = false; });
+        sigReset.addEventListener("click", function () { sel = null; redraw(); });
+
+        function uploadBlob(blob) {
+            const fd = new FormData();
+            fd.append("file", blob, "signature.png");
+            return fetch("/users/me/signature", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + DCR.getToken() },
+                body: fd
+            }).then(function (res) {
+                if (!res.ok) return res.json().then(function (b) { throw new Error(b.message || "บันทึกไม่สำเร็จ"); }).catch(function () { throw new Error("บันทึกไม่สำเร็จ"); });
+                return true;
+            });
+        }
+
+        sigSave.addEventListener("click", function () {
+            if (!baseImg) return;
+            let sx = 0, sy = 0, sw = sigCanvas.width, sh = sigCanvas.height;
+            if (sel && sel.w > 4 && sel.h > 4) {
+                // map จาก canvas (ที่ย่อแล้ว) กลับไปพิกัดของรูปต้นฉบับ
+                const scaleX = baseImg.width / sigCanvas.width;
+                const scaleY = baseImg.height / sigCanvas.height;
+                sx = sel.x * scaleX; sy = sel.y * scaleY; sw = sel.w * scaleX; sh = sel.h * scaleY;
+            }
+            const tmp = document.createElement("canvas");
+            tmp.width = Math.max(1, Math.round(sw));
+            tmp.height = Math.max(1, Math.round(sh));
+            tmp.getContext("2d").drawImage(baseImg, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+            if (typeof tmp.toBlob !== "function") { DCR.toast("เบราว์เซอร์ไม่รองรับการครอป", "error"); return; }
+            tmp.toBlob(function (blob) {
+                if (!blob) { DCR.toast("ครอปไม่สำเร็จ", "error"); return; }
+                uploadBlob(blob).then(function () {
+                    DCR.toast("บันทึกลายเซ็นแล้ว", "success");
+                    sigFile.value = ""; sigWrap.classList.add("hidden");
+                    sigReset.classList.add("hidden"); sigSave.classList.add("hidden");
+                    baseImg = null;
+                    loadCurrent();
+                }).catch(function (err) { DCR.toast(err.message, "error"); });
+            }, "image/png");
+        });
+
+        sigDelete.addEventListener("click", function () {
+            fetch("/users/me/signature", { method: "DELETE", headers: { Authorization: "Bearer " + DCR.getToken() } })
+                .then(function () { DCR.toast("ลบลายเซ็นแล้ว", "success"); loadCurrent(); })
+                .catch(function () { DCR.toast("ลบไม่สำเร็จ", "error"); });
+        });
+
+        loadCurrent();
     });
 </script>
 </body>

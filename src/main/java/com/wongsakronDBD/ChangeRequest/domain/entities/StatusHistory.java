@@ -42,6 +42,8 @@ public class StatusHistory {
 
     @PrePersist
     protected void OnCreate () {
-        this.changedAt = LocalDateTime.now();
+        if (this.changedAt == null) {
+            this.changedAt = LocalDateTime.now();
+        }
     }
 }

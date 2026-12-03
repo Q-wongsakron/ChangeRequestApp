@@ -12,6 +12,9 @@ public interface SystemOwnerAssignmentService {
 
     List<SystemOwnerAssignmentResponseDto> listBySystem(UUID systemId);
 
+    /** รายการมอบหมายทั้งหมด (ADMIN) — ใช้แสดงเจ้าของครบทุกสายในหน้าระบบ */
+    List<SystemOwnerAssignmentResponseDto> listAll();
+
     List<SystemOwnerAssignmentResponseDto> listMine(User currentUser);
 
     SystemOwnerAssignmentResponseDto create(SystemOwnerAssignmentRequestDto dto);
@@ -20,6 +23,9 @@ public interface SystemOwnerAssignmentService {
 
     /** มี assignment ของ (user, system, สาย) หรือไม่ — ใช้ในการ routing/สิทธิ์ */
     boolean isAssigned(UUID userId, UUID systemId, ChangeCategory ownershipType);
+
+    /** มี System Owner ผูกกับ (ระบบ + สาย) นี้อยู่หรือไม่ (ใช้ตรวจตอนส่งคำร้อง) */
+    boolean hasOwner(UUID systemId, ChangeCategory ownershipType);
 
     /** มี assignment ของ (user, system) สายใดก็ได้ หรือไม่ — ใช้ในหน้าติดตาม */
     boolean isAssignedToSystem(UUID userId, UUID systemId);

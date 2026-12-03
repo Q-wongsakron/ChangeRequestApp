@@ -81,7 +81,7 @@ class AuditReportOutputVerificationTest {
             assertThat(wb.getSheet("สรุป")).isNotNull();
 
             Sheet detail = wb.getSheet("รายละเอียดทั้งหมด");
-            Row header = detail.getRow(0);
+            Row header = detail.getRow(1); // แถว 0 = banner, แถว 1 = header คอลัมน์
             boolean hasDuration = false;
             boolean hasSla = false;
             for (Cell c : header) {
@@ -217,7 +217,7 @@ class AuditReportOutputVerificationTest {
             r.setSystemName(it.getSystemName());
             r.setStatus(st);
             r.setUrgency(i % 2 == 0 ? UrgencyLevel.URGENT : UrgencyLevel.NON_URGENT);
-            r.setImpactLevel(i % 3 == 0 ? ImpactLevel.HIGH : ImpactLevel.LOW);
+            r.setImpactLevel(i % 3 == 0 ? ImpactLevel.HIGH : ImpactLevel.MEDIUM);
             r.setRequesterName("ผู้ยื่น " + (i + 1));
             r.setAssigneeNames("Assignee A");
             r.setCreatedAt(it.getCreatedAt());

@@ -15,6 +15,9 @@ public interface SystemOwnerAssignmentRepository extends JpaRepository<SystemOwn
 
     boolean existsByUserIdAndSystemSystemIdAndOwnershipType(UUID userId, UUID systemId, ChangeCategory ownershipType);
 
+    /** มี System Owner ที่ผูกกับ (ระบบ + สาย) นี้หรือไม่ */
+    boolean existsBySystemSystemIdAndOwnershipType(UUID systemId, ChangeCategory ownershipType);
+
     boolean existsByUserIdAndSystemSystemId(UUID userId, UUID systemId);
 
     void deleteBySystemSystemId(UUID systemId);

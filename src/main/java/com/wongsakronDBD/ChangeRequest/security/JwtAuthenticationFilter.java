@@ -43,22 +43,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         jwt = authHeader.substring(7);
-        username = jwtService.extractUsername(jwt);
 
-        // if have username but UnAuthorize in SecurityContext
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null){
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+        try {
+            username = jwtService.extractUsername(jwt);
 
-            // บัญชีที่ถูกปิดใช้งาน (isActive=false) ต้องไม่ถือว่าล็อกอินอยู่
-            if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)){
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails, null, userDetails.getAuthorities()
-                );
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            // if have username but UnAuthorize in SecurityContext
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null){
+                UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 
-                // add user into context
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                // บัญชีที่ถูกปิดใช้งาน (isActive=false) ต้องไม่ถือว่าล็อกอินอยู่
+                if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)){
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities()
+                    );
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                    // add user into context
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
             }
+        } catch (io.jsonwebtoken.JwtException | org.springframework.security.core.AuthenticationException
+                 | IllegalArgumentException ex) {
+            // โทเคนหมดอายุ/ไม่ถูกต้อง/ผู้ใช้ถูกลบ → ตอบ 401 (ให้ frontend เด้งไปหน้า login) ไม่ให้เป็น 500
+            log.debug("JWT ไม่ถูกต้องหรือหมดอายุ: {}", ex.getMessage());
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"message\":\"เซสชันหมดอายุหรือโทเคนไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่\"}");
+            return;
         }
         filterChain.doFilter(request, response);
 

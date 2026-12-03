@@ -11,6 +11,9 @@ import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ImpactAnalysisDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ImpactAnalysisResponseDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.InitialDecisionDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.MonitoringLogDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.StatusHistoryResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.TrackingItemDto;
@@ -96,9 +99,22 @@ class ChangeRequestServiceImplTest {
     private AttachmentRepository attachmentRepository;
     @Mock
     private com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService;
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow;
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow;
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService;
 
     @InjectMocks
     private ChangeRequestServiceImpl changeRequestService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubSystemOwnerConfigured() {
+        org.mockito.Mockito.lenient()
+                .when(systemOwnerAssignmentService.hasOwner(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+    }
 
     private User user(String fullName, Role... roles) {
         User u = new User();
@@ -332,7 +348,7 @@ class ChangeRequestServiceImplTest {
         when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(false);
 
         ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
-        dto.setImpactLevel(ImpactLevel.LOW);
+        dto.setImpactLevel(ImpactLevel.MEDIUM);
         dto.setChangeType(ChangeType.MINOR);
 
         assertThatThrownBy(() -> changeRequestService.classify(cr.getChangeId(), dto, so))
@@ -354,12 +370,92 @@ class ChangeRequestServiceImplTest {
         when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
 
         ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
-        dto.setImpactLevel(ImpactLevel.LOW);
+        dto.setImpactLevel(ImpactLevel.MEDIUM);
         dto.setChangeType(ChangeType.MINOR);
 
         changeRequestService.classify(cr.getChangeId(), dto, so);
 
         assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+    }
+
+    @Test
+    void initialDecision_approve_keepsSubmitted_andSetsApproved() {
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        changeRequestService.initialDecision(cr.getChangeId(), dto, cm);
+
+        assertThat(cr.getInitialDecision()).isEqualTo(InitialDecision.APPROVED);
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SUBMITTED);
+    }
+
+    @Test
+    void initialDecision_reject_setsRejected_andStageInitial() {
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.REJECTED);
+        dto.setNote("ไม่เข้าเงื่อนไข");
+
+        changeRequestService.initialDecision(cr.getChangeId(), dto, cm);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.REJECTED);
+        assertThat(cr.getRejectedStage()).isEqualTo(RejectedStage.INITIAL);
+    }
+
+    @Test
+    void initialDecision_wrongStatus_isRejected() {
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        assertThatThrownBy(() -> changeRequestService.initialDecision(cr.getChangeId(), dto, cm))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void initialDecision_nonPrivileged_isDenied() {
+        User svc = user("Service Owner", Role.SERVICE_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        assertThatThrownBy(() -> changeRequestService.initialDecision(cr.getChangeId(), dto, svc))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void classify_beforeInitialApproval_isRejected() {
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        dto.setImpactLevel(ImpactLevel.MEDIUM);
+        dto.setChangeType(ChangeType.MINOR);
+
+        assertThatThrownBy(() -> changeRequestService.classify(cr.getChangeId(), dto, cm))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("พิจารณารับคำร้อง");
     }
 
     @Test
@@ -418,9 +514,9 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void classify_majorOrEmergency_setsCabApprovalFlag() {
+    void classify_major_setsCabApprovalFlagAndEntersMajorWorkflow() {
         ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
-        User actor = user("System Owner", Role.SYSTEM_OWNER);
+        User actor = user("Change Manager", Role.CHANGE_MANAGER);
         withSystem(cr, actor, actor);
 
         ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
@@ -430,11 +526,12 @@ class ChangeRequestServiceImplTest {
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
         when(changeRequestRepository.save(cr)).thenReturn(cr);
         when(changeRequestMapper.toDto(cr)).thenReturn(new ChangeRequestResponseDto());
+        when(majorChangeWorkflow.initialStatus()).thenReturn(ChangeStatus.CAB_MEETING_SCHEDULED);
 
         changeRequestService.classify(cr.getChangeId(), dto, actor);
 
         assertThat(cr.getRequiresCabApproval()).isTrue();
-        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CAB_MEETING_SCHEDULED);
     }
 
     @Test
@@ -444,7 +541,7 @@ class ChangeRequestServiceImplTest {
         withSystem(cr, actor, actor);
 
         ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
-        dto.setImpactLevel(ImpactLevel.LOW);
+        dto.setImpactLevel(ImpactLevel.MEDIUM);
         dto.setChangeType(ChangeType.MINOR);
 
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
@@ -486,6 +583,63 @@ class ChangeRequestServiceImplTest {
         dto.setDecision(ApprovalDecision.APPROVED);
 
         changeRequestService.decide(cr.getChangeId(), dto, cab);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.APPROVED);
+    }
+
+    @Test
+    void decide_byAssignedSystemOwner_allowed() {
+        User so = user("SO HW", Role.SYSTEM_OWNER);
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_APPROVAL);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+        when(approvalRepository.save(any(Approvals.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestRepository.save(cr)).thenReturn(cr);
+        when(approvalMapper.toDto(any(Approvals.class))).thenReturn(new ApprovalResponseDto());
+
+        ApprovalDecisionDto dto = new ApprovalDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        changeRequestService.decide(cr.getChangeId(), dto, so);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.APPROVED);
+    }
+
+    @Test
+    void decide_byNonAssignedSystemOwner_denied() {
+        User so = user("SO other side", Role.SYSTEM_OWNER);
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_APPROVAL);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(false);
+
+        ApprovalDecisionDto dto = new ApprovalDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        assertThatThrownBy(() -> changeRequestService.decide(cr.getChangeId(), dto, so))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void decide_byChangeManager_allowed() {
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_APPROVAL);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(approvalRepository.save(any(Approvals.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestRepository.save(cr)).thenReturn(cr);
+        when(approvalMapper.toDto(any(Approvals.class))).thenReturn(new ApprovalResponseDto());
+
+        ApprovalDecisionDto dto = new ApprovalDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        changeRequestService.decide(cr.getChangeId(), dto, cm);
 
         assertThat(cr.getStatus()).isEqualTo(ChangeStatus.APPROVED);
     }

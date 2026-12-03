@@ -78,6 +78,9 @@
                     <div class="relative w-full min-w-0">
                         <div class="no-scrollbar flex w-full max-w-full overflow-x-auto overscroll-x-contain px-1" role="tablist" aria-label="รายละเอียดคำขอ">
                             <button role="tab" aria-selected="true" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-brand-600 px-3 py-3 text-[14px] font-bold text-brand-700 dark:text-brand-300" data-tab="overview">ภาพรวม</button>
+                            <button role="tab" aria-selected="false" id="tab-standard" class="dt-tab focus-ring hidden flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="standard">แบบบันทึก Standard (ISMS-3FM-012)</button>
+                            <button role="tab" aria-selected="false" id="tab-major" class="dt-tab focus-ring hidden flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="major">Workflow Major (ISMS-3FM-011)</button>
+                            <button role="tab" aria-selected="false" id="tab-emergency" class="dt-tab focus-ring hidden flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="emergency">Workflow Emergency</button>
                             <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="impact">Impact</button>
                             <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="approvals">การอนุมัติ</button>
                             <button role="tab" aria-selected="false" class="dt-tab focus-ring flex-none whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-[14px] font-semibold text-slate-500" data-tab="execution">ผลดำเนินงาน</button>
@@ -91,12 +94,36 @@
                     </div>
                 </div>
 
-                <div class="dt-panel w-full min-w-0 p-4 sm:p-6" data-panel="overview"><div id="general" class="skeleton h-24 w-full"></div></div>
-                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="impact"><div id="impact" class="skeleton h-20 w-full"></div></div>
+                <div class="dt-panel w-full min-w-0 p-4 sm:p-6" data-panel="overview">
+                    <div class="mb-3 flex justify-end"><button type="button" id="overview-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขข้อมูลคำร้อง</button></div>
+                    <div id="general" class="skeleton h-24 w-full"></div>
+                </div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="standard">
+                    <div class="mb-3 flex justify-end"><button type="button" id="standard-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขแบบบันทึก (ISMS-3FM-012)</button></div>
+                    <div id="standard-rec" class="skeleton h-24 w-full"></div>
+                </div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="major">
+                    <div class="mb-3 flex justify-end"><button type="button" id="major-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขข้อมูล Major</button></div>
+                    <div id="major-state" class="skeleton h-24 w-full"></div>
+                </div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="emergency">
+                    <div class="mb-3 flex justify-end"><button type="button" id="emergency-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขข้อมูล Emergency</button></div>
+                    <div id="emergency-state" class="skeleton h-24 w-full"></div>
+                </div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="impact">
+                    <div class="mb-3 flex justify-end"><button type="button" id="impact-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขผลวิเคราะห์</button></div>
+                    <div id="impact" class="skeleton h-20 w-full"></div>
+                </div>
                 <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="approvals"><div id="approvals" class="skeleton h-16 w-full"></div></div>
-                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="execution"><div id="execution" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="execution">
+                    <div class="mb-3 flex justify-end"><button type="button" id="execution-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">บันทึก/แก้ไขผลการดำเนินงาน</button></div>
+                    <div id="execution" class="skeleton h-16 w-full"></div>
+                </div>
                 <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="files"><div id="attachment-groups" class="space-y-5"><div class="skeleton h-24 w-full"></div></div></div>
-                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="rollback"><div id="rollbacks" class="skeleton h-16 w-full"></div></div>
+                <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="rollback">
+                    <div class="mb-3 flex justify-end"><button type="button" id="rollback-edit" class="dcr-press hidden rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แก้ไขแผนกู้คืนระบบ</button></div>
+                    <div id="rollbacks" class="skeleton h-16 w-full"></div>
+                </div>
                 <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="ack"><div id="acknowledge" class="skeleton h-16 w-full"></div></div>
                 <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="meeting"><div id="meeting" class="skeleton h-16 w-full"></div></div>
                 <div class="dt-panel hidden w-full min-w-0 p-4 sm:p-6" data-panel="history"><div id="history" class="skeleton h-16 w-full"></div></div>
@@ -106,7 +133,7 @@
             <section class="w-full rounded-2xl bg-white p-4 shadow-card dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 sm:p-5">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <p class="text-base font-bold text-slate-900 dark:text-white">เอกสารที่สร้าง (PDF)</p>
-                    <p class="text-xs text-slate-400">แบบฟอร์ม ISMS-3FM-011</p>
+                    <p id="pdf-form-label" class="text-xs text-slate-400">แบบฟอร์ม ISMS-3FM-011</p>
                 </div>
                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <button id="pdf-download" type="button" class="focus-ring dcr-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:shadow-hover sm:flex-none">ดาวน์โหลด PDF</button>
@@ -209,6 +236,28 @@
         }
         function loadingBlock() { return '<div class="skeleton h-16 w-full"></div>'; }
 
+        // เส้นทาง/ชื่อไฟล์ PDF: Standard CR ใช้ฟอร์ม ISMS-3FM-012, นอกนั้นใช้ ISMS-3FM-011
+        function exportPdfPath() { return "/api/change-requests/" + id + (REQ && REQ.standardPreApproved ? "/export/standard-pdf" : "/export/pdf"); }
+        function exportPdfName() { return (REQ && REQ.changeCode ? REQ.changeCode : "draft") + (REQ && REQ.standardPreApproved ? "-ISMS-3FM-012.pdf" : ".pdf"); }
+
+        // ปุ่ม "แก้ไข" ในแต่ละส่วน (ภาพรวม/Impact/ผลดำเนินงาน/กู้คืนระบบ) — แสดงตามสิทธิ์
+        function wireSectionEdits() {
+            const show = function (id, visible, fn) {
+                const b = E(id);
+                if (!b) return;
+                if (visible) { b.classList.remove("hidden"); b.onclick = fn; }
+                else { b.classList.add("hidden"); b.onclick = null; }
+            };
+            show("overview-edit", !!(REQ && (REQ.canEditAny || REQ.canEditDraft)),
+                function () { modalDraft(false, !!(REQ && REQ.canEditAny)); });
+            show("impact-edit", !!(REQ && (REQ.canAnalyze || REQ.canEditAny)), function () { modalImpact(true); });
+            show("execution-edit", !!(REQ && (REQ.canExecute || REQ.canEditAny)), function () { modalExecution(true); });
+            show("rollback-edit", !!(REQ && (REQ.canRollback || REQ.canEditAny)), function () { modalRollback(); });
+            show("standard-edit", !!(REQ && (REQ.canEditStandard || REQ.canEditAny)), function () { openStandardModal(); });
+            show("major-edit", !!(REQ && REQ.canEditAny), function () { var t = E("tab-major"); if (t) t.click(); });
+            show("emergency-edit", !!(REQ && REQ.canEditAny), function () { var t = E("tab-emergency"); if (t) t.click(); });
+        }
+
         /* ---------- load ---------- */
         DCR.getMe().then(function (me) {
             ME = me;
@@ -228,6 +277,23 @@
             loadMeeting();
             renderAcknowledge();
             loadPdfPreview();
+            setupStandardTab(req);
+            setupMajorTab(req);
+            setupEmergencyTab(req);
+            wireSectionEdits();
+
+            // เปิด action อัตโนมัติเมื่อมาจากปุ่ม "ดำเนินการ" ในหน้ารายการ (?do=)
+            var doParam = new URLSearchParams(window.location.search).get("do");
+            if (doParam) {
+                setTimeout(function () {
+                    try {
+                        if (doParam === "major") { var tm = E("tab-major"); if (tm) tm.click(); }
+                        else if (doParam === "emergency") { var te = E("tab-emergency"); if (te) te.click(); }
+                        else if (doParam === "standard") { var ts = E("tab-standard"); if (ts) ts.click(); }
+                        else { runAction(doParam); }
+                    } catch (e) { /* ignore */ }
+                }, 80);
+            }
         }).catch(function (err) {
             E("req-code").textContent = "ไม่พบคำร้อง";
             E("req-sub").textContent = err.message;
@@ -252,14 +318,20 @@
                     '<span>ระบบ: <b class="font-semibold text-slate-900 dark:text-white">' + DCR.escapeHtml(req.systemName || "—") + '</b></span>' +
                     '<span>วันที่สร้าง: <b class="font-semibold text-slate-900 dark:text-white">' + DCR.fmtDateTime(req.createdAt) + '</b></span>' +
                 '</div>';
+            if (req.status === "REJECTED" && req.rejectedStage === "INITIAL") {
+                E("req-sub").innerHTML += '<div class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 dark:border-rose-900/50 dark:bg-rose-900/20 dark:text-rose-200">ไม่อนุมัติรับคำร้อง' +
+                    (req.initialDecisionNote ? " — เหตุผล: " + DCR.escapeHtml(req.initialDecisionNote) : "") + '</div>';
+            }
             const pdfHandler = function () {
-                DCR.downloadFile("/api/change-requests/" + id + "/export/pdf", (req.changeCode || "draft") + ".pdf");
+                DCR.downloadFile(exportPdfPath(), exportPdfName());
                 return false;
             };
             const pl = E("print-link");
             if (pl) { pl.setAttribute("href", "#"); pl.onclick = pdfHandler; }
             const plm = E("print-link-m");
             if (plm) { plm.setAttribute("href", "#"); plm.onclick = pdfHandler; }
+            const pdfLabel = E("pdf-form-label");
+            if (pdfLabel) pdfLabel.textContent = "แบบฟอร์ม " + (req.standardPreApproved ? "ISMS-3FM-012 (Standard Change)" : "ISMS-3FM-011");
         }
 
         function renderGeneral(req) {
@@ -311,6 +383,7 @@
         /* ---------- Progress stepper (mobile vertical + desktop horizontal) ---------- */
         const STEP_DEFS = [
             ["SUBMITTED", "ส่งคำขอ"],
+            ["INITIAL_APPROVAL", "พิจารณารับคำร้อง"],
             ["SCREENING", "จัดประเภท & จัดระดับ"],
             ["PENDING_REVIEW", "วิเคราะห์ผลกระทบ + มอบหมาย"],
             ["PENDING_APPROVAL", "รอการอนุมัติ"],
@@ -324,12 +397,20 @@
         let LAST_HIST = [];
 
         function renderStepper(status, hist, acknowledgedAt) {
+            if (REQ && REQ.standardPreApproved) { LAST_HIST = hist || []; return renderStepperStandard(status); }
             LAST_HIST = hist || [];
             const reached = {};
             LAST_HIST.forEach(function (h) { if (h && h.newStatus) reached[h.newStatus] = h.changedAt; });
             if (acknowledgedAt) reached["ACKNOWLEDGED"] = acknowledgedAt;
+            // ขั้นพิจารณารับคำร้อง: ถือว่าถึงแล้วเมื่อ initialDecision ไม่ใช่ PENDING (NULL = คำร้องเก่า)
+            if (REQ && (REQ.initialDecision === "APPROVED" || REQ.initialDecision === "REJECTED" || REQ.initialDecision === null || REQ.initialDecision === undefined)) {
+                reached["INITIAL_APPROVAL"] = REQ.initialDecidedAt || true;
+            }
 
             let current = STEP_DEFS.findIndex(function (s) { return s[0] === status; });
+            if (status === "SUBMITTED" && REQ && REQ.initialDecision === "PENDING") {
+                current = STEP_DEFS.findIndex(function (s) { return s[0] === "INITIAL_APPROVAL"; });
+            }
             if (current < 0) {
                 // สถานะสาขา (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) — หา index จากสถานะที่เคยถึง
                 current = STEP_DEFS.length - 1;
@@ -381,6 +462,81 @@
                             : '<span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span>';
                     const nameCls = isCur ? "text-sm font-bold text-brand-700 dark:text-brand-300" : "text-[11px] text-slate-400";
                     const when = reached[s[0]] ? '<span class="text-[11px] text-slate-400">' + DCR.escapeHtml(DCR.fmtDateTime(reached[s[0]])) + '</span>' : '';
+                    html += '<li class="flex min-w-[104px] snap-center flex-col items-center"' + (isCur ? ' aria-current="step" id="step-current-h"' : '') + '>' + head +
+                        '<span class="mt-2 ' + nameCls + '">' + DCR.escapeHtml(s[1]) + '</span>' + when + '</li>';
+                });
+                horiz.innerHTML = html;
+                const cur = E("step-current-h");
+                if (cur && window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) {
+                    cur.scrollIntoView({ inline: "center", block: "nearest" });
+                }
+            }
+        }
+
+        /* ---------- Stepper เฉพาะ Standard (Pre-Approved) ---------- */
+        const STEP_DEFS_STANDARD = [
+            ["SUBMITTED", "ส่งคำขอ"],
+            ["IN_PROGRESS", "ดำเนินการเปลี่ยนแปลง + บันทึกผล"],
+            ["AWAITING_ACK", "รอผู้ดูแลระบบรับทราบ"],
+            ["CLOSED", "เสร็จสิ้นกระบวนการ"]
+        ];
+
+        function renderStepperStandard(status) {
+            const defs = STEP_DEFS_STANDARD;
+            const reached = {};
+            if (status !== "DRAFT" && REQ && REQ.submittedAt) reached["SUBMITTED"] = REQ.submittedAt;
+            let current;
+            if (status === "CLOSED_SUCCESS" || status === "CLOSED_FAILED") current = 3;
+            else if (status === "IN_PROGRESS") current = (REQ && REQ.standardRecordStatus === "AWAITING_ACK") ? 2 : 1;
+            else current = 0; // DRAFT / SUBMITTED
+            const n = defs.length;
+            const stamp = function (key) { const t = reached[key]; return (t && typeof t !== "boolean") ? DCR.fmtDateTime(t) : ""; };
+
+            const caption = E("step-caption");
+            if (caption) caption.textContent = "ขั้นที่ " + (current + 1) + " จาก " + n + " · " + defs[current][1];
+            const bar = E("step-bar");
+            if (bar) bar.style.width = Math.round((current / (n - 1)) * 100) + "%";
+
+            const mobile = E("steps-mobile");
+            if (mobile) {
+                mobile.innerHTML = defs.map(function (s, i) {
+                    const done = i < current || !!reached[s[0]];
+                    const isCur = i === current;
+                    const when = reached[s[0]] ? stamp(s[0]) : (i <= current ? "" : "ยังไม่ถึงขั้นนี้");
+                    let circle;
+                    if (isCur) {
+                        circle = '<span class="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">' + (i + 1) + '</span>';
+                    } else if (done) {
+                        circle = '<span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>';
+                    } else {
+                        circle = '<span class="mt-0.5 h-6 w-6 flex-none rounded-full border-2 border-slate-300 dark:border-slate-700"></span>';
+                    }
+                    const nameCls = isCur ? "font-bold text-brand-700 dark:text-brand-300" : (done ? "font-semibold text-slate-900 dark:text-white" : "font-semibold text-slate-500 dark:text-slate-400");
+                    const wrapCls = isCur ? "-mx-2 rounded-xl bg-brand-50 px-2 py-2 dark:bg-brand-900/20" : "pb-4";
+                    return '<li class="step-item flex gap-3 ' + wrapCls + '" data-idx="' + i + '">' + circle +
+                        '<div class="min-w-0"><p class="text-[15px] ' + nameCls + '">' + DCR.escapeHtml(s[1]) + '</p>' +
+                        '<p class="text-xs text-slate-400">' + DCR.escapeHtml(when) + '</p></div></li>';
+                }).join("");
+                applyStepCollapse();
+            }
+
+            const horiz = E("steps-h");
+            if (horiz) {
+                let html = "";
+                defs.forEach(function (s, i) {
+                    if (i > 0) {
+                        const lineCls = i <= current ? "border-emerald-200 dark:border-emerald-900" : "border-slate-200 dark:border-slate-800";
+                        html += '<li class="mt-3 min-w-[20px] flex-1 border-t-2 ' + lineCls + '" aria-hidden="true"></li>';
+                    }
+                    const done = i < current;
+                    const isCur = i === current;
+                    const head = isCur
+                        ? '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white ring-4 ring-brand-100 dark:ring-brand-900/40">' + (i + 1) + '</span>'
+                        : done
+                            ? '<span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50"><svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>'
+                            : '<span class="h-6 w-6 rounded-full border-2 border-slate-300 dark:border-slate-700"></span>';
+                    const nameCls = isCur ? "text-sm font-bold text-brand-700 dark:text-brand-300" : "text-[11px] text-slate-400";
+                    const when = reached[s[0]] ? '<span class="text-[11px] text-slate-400">' + DCR.escapeHtml(stamp(s[0])) + '</span>' : '';
                     html += '<li class="flex min-w-[104px] snap-center flex-col items-center"' + (isCur ? ' aria-current="step" id="step-current-h"' : '') + '>' + head +
                         '<span class="mt-2 ' + nameCls + '">' + DCR.escapeHtml(s[1]) + '</span>' + when + '</li>';
                 });
@@ -521,26 +677,692 @@
         }
 
         function loadPdfPreview() {
-            const path = "/api/change-requests/" + id + "/export/pdf";
             const embed = E("pdf-embed");
             const status = E("pdf-status");
             const open = E("pdf-open");
-            if (open) open.onclick = function () { DCR.openFile(path); };
+            if (open) open.onclick = function () { DCR.openFile(exportPdfPath()); };
             const dl = E("pdf-download");
-            if (dl) dl.onclick = function () { DCR.downloadFile(path, (REQ && REQ.changeCode ? REQ.changeCode : "draft") + ".pdf"); };
+            if (dl) dl.onclick = function () { DCR.downloadFile(exportPdfPath(), exportPdfName()); };
             const rf = E("pdf-refresh");
             if (rf) rf.onclick = function () {
+                const path = exportPdfPath();
+                const formName = (REQ && REQ.standardPreApproved) ? "ISMS-3FM-012" : "ISMS-3FM-011";
                 if (status) status.textContent = "กำลังสร้างเอกสาร…";
                 if (embed) { embed.classList.remove("hidden"); embed.innerHTML = '<div class="skeleton h-[600px] w-full"></div>'; }
                 DCR.fetchBlobUrl(path).then(function (url) {
-                    if (embed) embed.innerHTML = '<iframe src="' + url + '" title="ISMS-3FM-011" class="h-[600px] w-full"></iframe>';
-                    if (status) status.textContent = "แสดงตัวอย่างเอกสารที่สร้างจากระบบ (ISMS-3FM-011)";
+                    if (embed) embed.innerHTML = '<iframe src="' + url + '" title="' + formName + '" class="h-[600px] w-full"></iframe>';
+                    if (status) status.textContent = "แสดงตัวอย่างเอกสารที่สร้างจากระบบ (" + formName + ")";
                 }).catch(function () {
                     if (embed) embed.innerHTML = '<p class="p-6 text-sm text-slate-400">ไม่สามารถแสดงตัวอย่างได้ — ใช้ปุ่ม “เปิดในแท็บใหม่” หรือ “ดาวน์โหลด PDF”</p>';
                     if (status) status.textContent = "";
                 });
             };
             if (status) status.textContent = "พร้อมดาวน์โหลด";
+        }
+
+        /* ---------- แบบบันทึก Standard Change (ISMS-3FM-012) ---------- */
+        function setupStandardTab(req) {
+            if (!req || !req.standardPreApproved) return;
+            if (req.status === "DRAFT") return; // ร่าง Standard — ยังไม่สร้างแบบบันทึก ISMS-3FM-012
+            var tb = E("tab-standard");
+            if (tb) tb.classList.remove("hidden");
+            loadStandardRecord();
+        }
+
+        function stdFileList(cat) {
+            const items = (ATTACHMENTS || []).filter(function (a) { return (a.category || "GENERAL") === cat; });
+            if (!items.length) return '<p class="text-xs text-slate-400">ยังไม่มีไฟล์ในหมวดนี้</p>';
+            return items.map(function (a) {
+                return '<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 dark:bg-slate-800/40">' +
+                    '<span class="min-w-0 truncate text-sm text-slate-700 dark:text-slate-200">📎 ' + DCR.escapeHtml(a.fileName) + '</span>' +
+                    '<span class="flex shrink-0 gap-2">' +
+                    '<button type="button" data-att-view="/attachments/' + a.attachmentId + '/view" class="text-xs font-semibold text-brand-700 hover:underline">ดู</button>' +
+                    '<button type="button" data-att-download="/attachments/' + a.attachmentId + '/download" data-name="' + DCR.escapeHtml(a.fileName) + '" class="text-xs font-semibold text-slate-500 hover:underline">ดาวน์โหลด</button>' +
+                    '<button type="button" data-std-remove="' + a.attachmentId + '" data-std-name="' + DCR.escapeHtml(a.fileName) + '" class="text-xs font-semibold text-rose-600 hover:underline">ลบ</button>' +
+                    '</span></div>';
+            }).join("");
+        }
+
+        /* อัปเดตรายการไฟล์แนบของ Standard แบบทันที (ทั้งแท็บและ modal ที่เปิดอยู่) */
+        function refreshStdFiles() {
+            ["TEST_RESULT", "ROLLBACK_PLAN"].forEach(function (cat) {
+                document.querySelectorAll('[id="std-files-' + cat + '"]').forEach(function (box) {
+                    box.innerHTML = stdFileList(cat);
+                });
+            });
+            const tab = E("standard-rec");
+            if (tab) { wireFileActions(tab); wireStdFiles(tab); }
+            const modalForm = document.querySelector("#modal-root [data-form]");
+            if (modalForm) { wireFileActions(modalForm); wireStdFiles(modalForm); }
+        }
+
+        function wireStdFiles(scope) {
+            scope.querySelectorAll("[data-std-remove]").forEach(function (b) {
+                if (b.dataset.wired) return;
+                b.dataset.wired = "1";
+                b.addEventListener("click", function (e) {
+                    e.stopPropagation();
+                    const name = b.getAttribute("data-std-name") || "ไฟล์นี้";
+                    if (!window.confirm('ยืนยันลบไฟล์ "' + name + '" ? การลบไม่สามารถย้อนกลับได้')) return;
+                    DCR.api("/attachments/" + b.getAttribute("data-std-remove"), { method: "DELETE" })
+                        .then(function () { DCR.toast("ลบไฟล์แล้ว", "success"); loadAttachments(); })
+                        .catch(function (err) { DCR.toast(err.message, "error"); });
+                });
+            });
+        }
+
+        function stdAttach(cat) {
+            pickAndUpload("CHANGE_REQUEST", id, cat, function () { loadAttachments(); });
+        }
+
+        function loadStandardRecord() {
+            DCR.api("/change-requests/" + id + "/standard-record").then(function (d) {
+                renderStandardRecord(d);
+            }).catch(function () {
+                E("standard-rec").outerHTML = '<div id="standard-rec">' + empty("ไม่พบแบบบันทึก Standard Change") + '</div>';
+            });
+        }
+
+        function renderStandardRecord(d) {
+            const host = E("standard-rec");
+            if (!host) return;
+            const acked = d.ackStatus === "ACKNOWLEDGED";
+            const awaiting = d.recordStatus === "AWAITING_ACK";
+            const editable = !!d.editable;
+            const badge = acked
+                ? '<span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200">รับทราบแล้ว (ล็อก)</span>'
+                : (awaiting ? '<span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-200">รอผู้ดูแลระบบรับทราบ</span>'
+                            : '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">กำลังกรอก</span>');
+            const meta = '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<p class="text-sm font-bold text-slate-700 dark:text-slate-200">แบบบันทึกรายการเปลี่ยนแปลง (Standard Change) + แผนกู้คืนระบบ</p>' + badge + '</div>' +
+                '<dl class="mt-2 divide-y divide-slate-100">' +
+                infoRow("เลขที่คำขอ", DCR.escapeHtml(d.changeCode || "—")) +
+                infoRow("เลขอ้างอิงเหตุการณ์ (Incident ID)", DCR.escapeHtml(d.incidentId || "—")) +
+                infoRow("ระบบที่เกี่ยวข้อง", DCR.escapeHtml(d.systemName || "—")) +
+                infoRow("ประเภทระบบ (Hardware/Application)", d.changeDomain ? (d.changeDomain === "HARDWARE" ? "Hardware" : "Application") : "—") +
+                infoRow("หัวข้อการเปลี่ยนแปลง", DCR.escapeHtml(d.changeDetails || "—")) +
+                infoRow("ผู้ดำเนินการเปลี่ยนแปลง", DCR.escapeHtml(d.operatorName || "—")) +
+                infoRow("ตำแหน่ง / หน่วยงาน", DCR.escapeHtml((d.operatorPosition || "—") + " / " + (d.operatorDepartment || "—"))) +
+                infoRow("วันที่ดำเนินการ", d.operatorAt ? DCR.fmtDateTime(d.operatorAt) : "—") +
+                (acked ? infoRow("รับทราบโดย", DCR.escapeHtml(d.acknowledgedByName || "—") + (d.acknowledgedAt ? " · " + DCR.fmtDateTime(d.acknowledgedAt) : "")) : "") +
+                '</dl></div>';
+
+            const form = '<div class="space-y-4">' + standardFormFields(d) +
+                '<div class="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">' +
+                '<button type="button" id="std-submit" class="' + B.primary + '">บันทึกและส่งให้ผู้ดูแลระบบรับทราบ</button>' +
+                '<button type="button" id="std-pdf" class="' + B.secondary + '">ดาวน์โหลด PDF (ISMS-3FM-012)</button>' +
+                '</div></div>';
+
+            const ro =
+                '<div class="space-y-3"><dl class="divide-y divide-slate-100">' +
+                infoRow("ขั้นตอนแนวทางการดำเนินการ", '<span class="whitespace-pre-line">' + DCR.escapeHtml(d.steps || "—") + '</span>') +
+                infoRow("ผลการดำเนินงาน", '<span class="whitespace-pre-line">' + DCR.escapeHtml(d.resultDetail || "—") + '</span>') +
+                infoRow("ผลการทดสอบระบบ", d.testResult ? DCR.escapeHtml(DCR.TEST_RESULT_LABELS[d.testResult] || d.testResult) : "—") +
+                (d.testResult === "FAILED" ? infoRow("เหตุผลที่ไม่ผ่าน", DCR.escapeHtml(d.testFailReason || "—")) : "") +
+                infoRow("ผู้ทดสอบระบบ", DCR.escapeHtml(d.testerName || "—")) +
+                '</dl>' +
+                '<div class="rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                '<p class="text-sm font-semibold text-slate-700 dark:text-slate-200">เอกสารแนบผลการทดสอบระบบ</p>' +
+                '<div class="mt-2 space-y-1">' + stdFileList("TEST_RESULT") + '</div></div>' +
+                (d.hasRollback
+                    ? '<div class="rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                      '<p class="text-sm font-bold text-slate-700 dark:text-slate-200">แผนกู้คืนระบบ</p><dl class="mt-2 divide-y divide-slate-100">' +
+                      infoRow("สาเหตุ", DCR.escapeHtml(d.rollbackReason || "—")) +
+                      infoRow("ขั้นตอนกู้คืน", DCR.escapeHtml(d.rollbackSteps || "—")) +
+                      infoRow("ผลการกู้คืน", DCR.escapeHtml(d.rollbackResult || "—")) +
+                      infoRow("ผลการทดสอบการกู้คืน", d.rollbackTestResult ? DCR.escapeHtml(DCR.TEST_RESULT_LABELS[d.rollbackTestResult] || d.rollbackTestResult) : "—") +
+                      (d.rollbackTestResult === "FAILED" ? infoRow("เหตุผลที่ไม่ผ่าน", DCR.escapeHtml(d.rollbackTestFailReason || "—")) : "") +
+                      infoRow("ผู้ทดสอบการกู้คืน", DCR.escapeHtml(d.rollbackTester || "—")) +
+                      '</dl><p class="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">เอกสารแนบแผนการกู้คืน</p>' +
+                      '<div class="mt-2 space-y-1">' + stdFileList("ROLLBACK_PLAN") + '</div></div>'
+                    : '<div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500 dark:bg-slate-800/40">ไม่มีการกู้คืนระบบในรอบนี้ (ระบบดำเนินการเป็นไปตามผลที่คาดหวัง)</div>') +
+                '<div class="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">' +
+                (d.canAcknowledge ? '<button type="button" id="std-ack" class="' + B.primary + '">รับทราบแบบบันทึก Standard Change</button>' : "") +
+                '<button type="button" id="std-pdf" class="' + B.secondary + '">ดาวน์โหลด PDF (ISMS-3FM-012)</button>' +
+                '</div></div>';
+
+            host.outerHTML = '<div id="standard-rec" class="space-y-4">' + meta + (editable ? form : ro) + '</div>';
+            const scope = E("standard-rec");
+            wireFileActions(scope);
+            wireStdFiles(scope);
+            scope.querySelectorAll("[data-std-attach]").forEach(function (b) {
+                b.addEventListener("click", function () { stdAttach(b.getAttribute("data-std-attach")); });
+            });
+            const submitBtn = E("std-submit"); if (submitBtn) submitBtn.addEventListener("click", function () { standardSave(true); });
+            const ackBtn = E("std-ack"); if (ackBtn) ackBtn.addEventListener("click", standardAck);
+            const pdfBtn = E("std-pdf"); if (pdfBtn) pdfBtn.addEventListener("click", function () { DCR.downloadFile(exportPdfPath(), exportPdfName()); });
+
+            wireStdToggles(scope);
+        }
+
+        /* ฟิลด์ฟอร์ม ISMS-3FM-012 (ใช้ทั้งแท็บและ modal) */
+        function standardFormFields(d) {
+            const trOpts = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"]];
+            return fld("ขั้นตอนแนวทางการดำเนินการ", textarea("steps", "อธิบายขั้นตอนที่ดำเนินการ", d.steps), true) +
+                fld("ผลการดำเนินงาน", textarea("resultDetail", "ผลลัพธ์หลังดำเนินการ", d.resultDetail), true) +
+                '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">' +
+                fld("ผลการทดสอบระบบ", select("testResult", trOpts, true, d.testResult), true) +
+                fld("ผู้ทดสอบระบบ", '<input type="text" name="testerName" class="' + inputCls + '" value="' + DCR.escapeHtml(d.testerName || "") + '"/>', true) +
+                '</div>' +
+                '<div id="std-fail" class="' + (d.testResult === "FAILED" ? "" : "hidden") + '">' + fld("เหตุผลที่ทดสอบไม่ผ่าน", textarea("testFailReason", "ระบุเหตุผล", d.testFailReason), false) + '</div>' +
+                '<div class="rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                '<div class="flex items-center justify-between"><p class="text-sm font-semibold text-slate-700 dark:text-slate-200">เอกสารแนบผลการทดสอบระบบ</p>' +
+                '<button type="button" data-std-attach="TEST_RESULT" class="rounded-lg border border-brand-200 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แนบไฟล์</button></div>' +
+                '<div id="std-files-TEST_RESULT" class="mt-2 space-y-1">' + stdFileList("TEST_RESULT") + '</div></div>' +
+                fld("ระบบไม่เป็นไปตามผลที่คาดหวัง ต้องมีแผนกู้คืนระบบ", select("hasRollback", [["false", "ไม่มี"], ["true", "มี"]], false, d.hasRollback ? "true" : "false"), true) +
+                '<div id="std-rb" class="' + (d.hasRollback ? "" : "hidden") + ' space-y-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                fld("สาเหตุที่ต้องกู้คืนระบบ", textarea("rollbackReason", "", d.rollbackReason), false) +
+                fld("ขั้นตอนกู้คืนระบบ", textarea("rollbackSteps", "", d.rollbackSteps), false) +
+                fld("ผลการดำเนินงานกู้คืน", textarea("rollbackResult", "", d.rollbackResult), false) +
+                '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">' +
+                fld("ผลการทดสอบการกู้คืน", select("rollbackTestResult", trOpts, true, d.rollbackTestResult), false) +
+                fld("ผู้ทดสอบการกู้คืน", '<input type="text" name="rollbackTester" class="' + inputCls + '" value="' + DCR.escapeHtml(d.rollbackTester || "") + '"/>', false) +
+                '</div>' +
+                '<div id="std-rbfail" class="' + (d.rollbackTestResult === "FAILED" ? "" : "hidden") + '">' + fld("เหตุผลที่ทดสอบการกู้คืนไม่ผ่าน", textarea("rollbackTestFailReason", "", d.rollbackTestFailReason), false) + '</div>' +
+                '<div class="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800"><p class="text-sm font-semibold text-slate-700 dark:text-slate-200">เอกสารแนบแผนการกู้คืน</p>' +
+                '<button type="button" data-std-attach="ROLLBACK_PLAN" class="rounded-lg border border-brand-200 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">แนบไฟล์</button></div>' +
+                '<div id="std-files-ROLLBACK_PLAN" class="space-y-1">' + stdFileList("ROLLBACK_PLAN") + '</div>' +
+                '</div>';
+        }
+
+        function wireStdToggles(scope) {
+            const t = function (selName, boxId, matchVal) {
+                const sel = scope.querySelector('[name="' + selName + '"]');
+                const box = scope.querySelector('#' + boxId);
+                if (!sel || !box) return;
+                const sync = function () { box.classList.toggle("hidden", sel.value !== matchVal); };
+                sel.addEventListener("change", sync);
+                sync();
+            };
+            t("testResult", "std-fail", "FAILED");
+            t("hasRollback", "std-rb", "true");
+            t("rollbackTestResult", "std-rbfail", "FAILED");
+        }
+
+        async function standardSaveFrom(scope, submit) {
+            const g = function (n) { const el = scope.querySelector('[name="' + n + '"]'); return el ? el.value : null; };
+            const hasR = g("hasRollback") === "true";
+            const body = {
+                steps: g("steps"), resultDetail: g("resultDetail"),
+                testResult: g("testResult"), testFailReason: g("testFailReason"),
+                testerName: g("testerName"),
+                hasRollback: hasR,
+                rollbackReason: hasR ? g("rollbackReason") : null,
+                rollbackSteps: hasR ? g("rollbackSteps") : null,
+                rollbackResult: hasR ? g("rollbackResult") : null,
+                rollbackTestResult: hasR ? g("rollbackTestResult") : null,
+                rollbackTestFailReason: hasR ? g("rollbackTestFailReason") : null,
+                rollbackTester: hasR ? g("rollbackTester") : null
+            };
+            await DCR.api("/change-requests/" + id + "/standard-record", { method: "PUT", body: body });
+            if (submit) {
+                await DCR.api("/change-requests/" + id + "/standard-record/submit", { method: "POST" });
+            }
+        }
+
+        async function standardSave(submit) {
+            try {
+                await standardSaveFrom(E("standard-rec"), submit);
+                DCR.toast(submit ? "ส่งแบบบันทึกให้ผู้ดูแลระบบรับทราบแล้ว" : "บันทึกแบบบันทึกแล้ว", "success");
+                reload(); loadStandardRecord();
+            } catch (err) { DCR.toast(err.message, "error"); }
+        }
+
+        /* เปิดการ์ด (modal) ให้กรอก/แก้ไข ISMS-3FM-012 */
+        function openStandardModal() {
+            DCR.api("/change-requests/" + id + "/standard-record").then(function (d) {
+                const close = modal({
+                    title: "บันทึกรายการเปลี่ยนแปลง (ISMS-3FM-012)",
+                    submitLabel: "บันทึกและส่งให้ผู้ดูแลระบบรับทราบ",
+                    body: standardFormFields(d),
+                    onSubmit: async function (form, closeFn) {
+                        await standardSaveFrom(form, true);
+                        closeFn(); DCR.toast("บันทึกและส่งให้ผู้ดูแลระบบรับทราบแล้ว", "success");
+                        reload(); loadStandardRecord();
+                    }
+                });
+                const scope = document.querySelector('#modal-root [data-form]');
+                wireStdToggles(scope);
+                scope.querySelectorAll("[data-std-attach]").forEach(function (b) {
+                    b.addEventListener("click", function () { stdAttach(b.getAttribute("data-std-attach")); });
+                });
+                wireFileActions(scope);
+                wireStdFiles(scope);
+            }).catch(function (err) { DCR.toast(err.message, "error"); });
+        }
+
+        function standardAck() {
+            confirmAction({
+                title: "รับทราบแบบบันทึก Standard Change", submitLabel: "ยืนยันรับทราบ",
+                message: "ยืนยันรับทราบแบบบันทึกนี้? ระบบจะปิดคำร้องทันที (ไม่มีขั้นไม่อนุมัติ)",
+                path: "/change-requests/" + id + "/standard-record/acknowledge", successMsg: "รับทราบแบบบันทึกแล้ว",
+                after: function () { reload(); loadStandardRecord(); }
+            });
+        }
+
+        /* ================= Major Change workflow (ISMS-3FM-011) ================= */
+        var MAJOR_STEPS = [
+            "เสนอคำร้อง / เชิญประชุม CAB",
+            "ประชุม CAB วิเคราะห์ผลกระทบ + กำหนดผู้รับผิดชอบ",
+            "บันทึกการประชุม / มติ",
+            "จัดทำ Change Plan + Roll Back Plan",
+            "CAB พิจารณาแผน",
+            "สำรองข้อมูล + ดำเนินการเปลี่ยนแปลง",
+            "กู้คืนระบบ (กรณีไม่สำเร็จ)",
+            "เฝ้าระวังผลกระทบ",
+            "CAB ลงนามรับทราบผล",
+            "ปิดคำขอสำเร็จ"
+        ];
+        var MAJOR_STAGE = {
+            CAB_MEETING_SCHEDULED: 1, CAB_ANALYZING: 2, PLAN_PREPARATION: 4,
+            CAB_REVIEW: 5, IMPLEMENTING: 6, ROLLED_BACK: 7, MONITORING: 8,
+            AWAITING_CAB_ACK: 9, CLOSED_SUCCESS: 10, CLOSED_FAILED: 10, REJECTED: 5
+        };
+
+        function setupMajorTab(req) {
+            if (!req || req.changeType !== "MAJOR") return;
+            var tb = E("tab-major");
+            if (tb) tb.classList.remove("hidden");
+            loadMajorState();
+        }
+
+        function loadMajorState() {
+            DCR.api("/change-requests/" + id + "/major").then(renderMajorState).catch(function () {
+                var h = E("major-state");
+                if (h) h.outerHTML = '<div id="major-state">' + empty("โหลด workflow Major ไม่สำเร็จ") + '</div>';
+            });
+        }
+
+        function majorTimeline(status) {
+            var idx = MAJOR_STAGE[status] || 0;
+            var html = '<ol class="grid grid-cols-1 gap-1 sm:grid-cols-2">';
+            MAJOR_STEPS.forEach(function (s, i) {
+                var n = i + 1;
+                var done = idx && n < idx, cur = idx && n === idx;
+                var cls = cur ? "bg-brand-50 font-bold text-brand-700 dark:bg-brand-900/30 dark:text-brand-200"
+                    : (done ? "text-emerald-600" : "text-slate-400");
+                html += '<li class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ' + cls + '">' +
+                    '<span class="inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border text-xs">' +
+                    (done ? "✓" : n) + '</span>' + DCR.escapeHtml(s) + '</li>';
+            });
+            return html + '</ol>';
+        }
+
+        function majorPost(path, body) {
+            DCR.api("/change-requests/" + id + "/major/" + path, { method: "POST", body: body || {} })
+                .then(function () { DCR.toast("บันทึกแล้ว", "success"); reload(); loadMajorState(); })
+                .catch(function (e) { DCR.toast(e.message || "ดำเนินการไม่สำเร็จ", "error"); });
+        }
+
+        async function renderMajorState(d) {
+            var host = E("major-state");
+            if (!host) return;
+            var s = d.status;
+            var badge = '<span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">' +
+                DCR.escapeHtml(s) + '</span>';
+            var roundBadge = d.round ? '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">รอบที่ ' + d.round + '</span>' : '';
+            var meta = '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<p class="text-sm font-bold text-slate-700 dark:text-slate-200">Workflow การเปลี่ยนแปลงระดับ Major</p>' +
+                '<span class="flex flex-wrap gap-2">' + badge + roundBadge + '</span></div>' +
+                '<div class="mt-3">' + majorTimeline(s) + '</div></div>';
+
+            var body = "";
+            var canCM = has("CHANGE_MANAGER"), canCAB = has("CAB"), canASG = has("ASSIGNEE"), canSO = has("SYSTEM_OWNER");
+
+            if (s === "CAB_MEETING_SCHEDULED") {
+                if (canCM) {
+                    body += panel("1) กำหนด/เชิญประชุม CAB",
+                        fld("วันที่ประชุม", '<input type="date" name="meetingDate" class="' + inputCls + '" value="' + (d.meetingDate || "") + '"/>', false) +
+                        fld("เวลา", '<input type="time" name="meetingTime" class="' + inputCls + '" value="' + (d.meetingTime || "") + '"/>', false) +
+                        fld("สถานที่", '<input type="text" name="location" class="' + inputCls + '" value="' + DCR.escapeHtml(d.location || "") + '"/>', false) +
+                        fld("ผู้เข้าประชุม CAB (คั่นด้วย ,)", textarea("cabAttendees", "เช่น ประธาน CAB, System Owner, Security", d.cabAttendees), false) +
+                        fld("วาระ", textarea("agenda", "วาระการประชุม", d.agenda), false) +
+                        '<button type="button" id="mj-meeting" class="' + B.primary + '">บันทึกกำหนดประชุม</button>');
+                }
+                if (canCM || canSO) {
+                    body += panel("2) วิเคราะห์ผลกระทบ 4 หัวข้อ + กำหนดผู้รับผิดชอบ",
+                        fld("ระบบ/กระบวนการที่เกี่ยวข้อง", textarea("mjAffected", "", d.affectedSystems), true) +
+                        fld("ภาวะเสี่ยง/จุดอ่อน", textarea("mjRisks", "", d.risks), true) +
+                        fld("ผลกระทบที่อาจเกิด", textarea("mjImpact", "", d.potentialImpact), true) +
+                        fld("มาตรการป้องกัน/ลดผลกระทบ", textarea("mjMitigation", "", d.mitigationMeasures), true) +
+                        '<label class="mt-2 block text-xs font-semibold text-slate-500">ผู้รับผิดชอบ (Assignee)</label>' +
+                        '<select id="mj-assignee" class="' + inputCls + '"></select>' +
+                        fld("หน้าที่", '<input type="text" name="mjDuty" class="' + inputCls + '"/>', false) +
+                        '<button type="button" id="mj-analysis" class="' + B.primary + '">บันทึกผลวิเคราะห์</button>');
+                }
+            } else if (s === "CAB_ANALYZING") {
+                if (canCM) {
+                    body += panel("3) บันทึกการประชุม/มติ",
+                        fld("รายงานการประชุม", textarea("mjMinutes", "", d.minutes), true) +
+                        fld("มติที่ประชุม", textarea("mjResolution", "", d.resolution), false) +
+                        '<button type="button" id="mj-minutes" class="' + B.primary + '">บันทึกมติ → จัดทำแผน</button>');
+                }
+            } else if (s === "PLAN_PREPARATION") {
+                if (canCM || canASG) {
+                    body += panel("4) Change Plan + Roll Back Plan",
+                        fld("แผนการดำเนินงาน (สาเหตุ/กำหนดการ/ผู้เกี่ยวข้อง/แผนทดสอบ/ทรัพยากร)", textarea("mjChangePlan", "", d.changePlanDetail), false) +
+                        '<label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" id="mjHasChange" ' + (d.hasChangePlan ? "checked" : "") + '/> มีแผนการดำเนินงาน</label>' +
+                        fld("แผนกู้คืนระบบ (Roll Back Plan)", textarea("mjRollback", "", d.rollbackPlanDetail), false) +
+                        '<label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" id="mjHasRollback" ' + (d.hasRollbackPlan ? "checked" : "") + '/> มีแผนกู้คืนระบบ</label>' +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="mj-plan" class="' + B.secondary + '">บันทึกแผน</button>' +
+                        (canCM ? '<button type="button" id="mj-submit-review" class="' + B.primary + '">ส่งให้ CAB พิจารณา</button>' : '') + '</div>');
+                }
+            } else if (s === "CAB_REVIEW") {
+                if (canCAB) {
+                    body += panel("5) CAB พิจารณาแผน",
+                        fld("เหตุผล/ความเห็น", textarea("mjCabReason", "", ""), false) +
+                        '<label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" id="mjTerminate"/> ยุติคำขอ (REJECTED) ถ้าไม่อนุมัติ</label>' +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="mj-cab-approve" class="' + B.primary + '">อนุมัติ</button>' +
+                        '<button type="button" id="mj-cab-reject" class="' + B.danger + '">ไม่อนุมัติ</button></div>');
+                }
+            } else if (s === "IMPLEMENTING") {
+                if (canASG) {
+                    body += panel("6-7) ผลการดำเนินการเปลี่ยนแปลง",
+                        fld("วันที่ดำเนินการ", '<input type="date" name="mjExecDate" class="' + inputCls + '"/>', false) +
+                        fld("บันทึกผล", textarea("mjResultNotes", "", ""), false) +
+                        fld("สาเหตุ (ถ้าไม่สำเร็จ)", textarea("mjFailReason", "", ""), false) +
+                        '<label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" id="mjRollbackPerformed"/> กู้คืนระบบแล้ว</label>' +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="mj-result-success" class="' + B.primary + '">สำเร็จ</button>' +
+                        '<button type="button" id="mj-result-fail" class="' + B.danger + '">ไม่สำเร็จ</button></div>');
+                }
+            } else if (s === "ROLLED_BACK") {
+                if (canCM) {
+                    body += panel("7) กู้คืนระบบแล้ว",
+                        '<p class="mb-3 text-sm text-slate-500">กลับไปปรับแผน (Change Plan / Roll Back Plan) ใหม่</p>' +
+                        '<button type="button" id="mj-revise" class="' + B.primary + '">กลับไปปรับแผน</button>');
+                }
+            } else if (s === "MONITORING") {
+                if (canASG) {
+                    body += panel("8) เฝ้าระวังผลกระทบ",
+                        fld("บันทึก", textarea("mjMonNote", "", ""), false) +
+                        '<label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" id="mjImpactFound"/> พบผลกระทบ (กลับไปปรับแผน)</label>' +
+                        '<button type="button" id="mj-close-mon" class="' + B.primary + ' mt-3">ยืนยันผลเฝ้าระวัง</button>');
+                }
+            } else if (s === "AWAITING_CAB_ACK") {
+                if (canCAB) {
+                    body += panel("9-10) CAB ลงนามรับทราบผล",
+                        fld("หมายเหตุ", textarea("mjAckNote", "", ""), false) +
+                        '<button type="button" id="mj-cab-ack" class="' + B.primary + ' mt-3">รับทราบและปิดคำขอ</button>');
+                }
+            } else if (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED" || s === "REJECTED") {
+                body += panel("สถานะสิ้นสุด", '<p class="text-sm text-slate-500">คำร้องสิ้นสุดที่สถานะ ' + DCR.escapeHtml(s) + '</p>');
+            }
+
+            var cancellable = s === "CAB_MEETING_SCHEDULED" || s === "CAB_ANALYZING" || s === "PLAN_PREPARATION" || s === "CAB_REVIEW";
+            var cancelPanel = (cancellable && (canCM || isOwner(REQ)))
+                ? panel("ยกเลิกคำร้อง", '<p class="mb-3 text-sm text-slate-500">ยกเลิกได้เฉพาะก่อนเข้าขั้นดำเนินการ (IMPLEMENTING) และต้องระบุเหตุผล</p>' +
+                    '<button type="button" id="mj-cancel" class="' + B.danger + '">ยกเลิกคำร้อง Major</button>')
+                : "";
+            host.outerHTML = '<div id="major-state" class="space-y-4">' + meta + body + cancelPanel + '</div>';
+            wireMajorActions(d);
+        }
+
+        function panel(title, inner) {
+            return '<div class="rounded-xl border border-slate-100 p-4 dark:border-slate-800">' +
+                '<p class="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">' + title + '</p>' + inner + '</div>';
+        }
+
+        async function wireMajorActions(d) {
+            var scope = E("major-state");
+            var g = function (n) { var e = document.querySelector('#major-state [name="' + n + '"]'); return e ? e.value : null; };
+            var chk = function (id) { var e = E(id); return e ? e.checked : false; };
+
+            var meetingBtn = E("mj-meeting");
+            if (meetingBtn) meetingBtn.addEventListener("click", function () {
+                majorPost("meeting", { meetingDate: g("meetingDate") || null, meetingTime: g("meetingTime") || null, location: g("location"), cabAttendees: g("cabAttendees"), agenda: g("agenda") });
+            });
+
+            var asgSel = E("mj-assignee");
+            if (asgSel) {
+                try {
+                    var users = await DCR.api("/users?size=200");
+                    var arr = users && users.content ? users.content : (Array.isArray(users) ? users : []);
+                    asgSel.innerHTML = arr.map(function (u) { return '<option value="' + u.id + '">' + DCR.escapeHtml(u.fullName || u.username) + '</option>'; }).join("");
+                } catch (e) {
+                    asgSel.innerHTML = '<option value="">(กรอก UUID ผู้รับผิดชอบแทน)</option>';
+                }
+            }
+            var analysisBtn = E("mj-analysis");
+            if (analysisBtn) analysisBtn.addEventListener("click", function () {
+                var uid = g("mj-assignee");
+                var assignees = uid ? [{ userId: uid, duty: g("mjDuty") }] : [];
+                majorPost("analysis", { affectedSystems: g("mjAffected"), risks: g("mjRisks"), potentialImpact: g("mjImpact"), mitigationMeasures: g("mjMitigation"), assignees: assignees });
+            });
+
+            var minutesBtn = E("mj-minutes");
+            if (minutesBtn) minutesBtn.addEventListener("click", function () { majorPost("minutes", { minutes: g("mjMinutes"), resolution: g("mjResolution") }); });
+
+            var planBtn = E("mj-plan");
+            if (planBtn) planBtn.addEventListener("click", function () {
+                majorPost("plan", { changePlanDetail: g("mjChangePlan"), hasChangePlan: chk("mjHasChange"), rollbackPlanDetail: g("mjRollback"), hasRollbackPlan: chk("mjHasRollback") });
+            });
+            var submitBtn = E("mj-submit-review");
+            if (submitBtn) submitBtn.addEventListener("click", function () { majorPost("submit-review", {}); });
+
+            var approveBtn = E("mj-cab-approve");
+            if (approveBtn) approveBtn.addEventListener("click", function () { majorPost("cab-decision", { decision: "APPROVED", reason: g("mjCabReason") }); });
+            var rejectBtn = E("mj-cab-reject");
+            if (rejectBtn) rejectBtn.addEventListener("click", function () { majorPost("cab-decision", { decision: "REJECTED", reason: g("mjCabReason"), terminate: chk("mjTerminate") }); });
+
+            var okBtn = E("mj-result-success");
+            if (okBtn) okBtn.addEventListener("click", function () { majorPost("result", { success: true, executionDate: g("mjExecDate") || null, notes: g("mjResultNotes") }); });
+            var failBtn = E("mj-result-fail");
+            if (failBtn) failBtn.addEventListener("click", function () { majorPost("result", { success: false, failureReason: g("mjFailReason"), rollbackPerformed: chk("mjRollbackPerformed"), notes: g("mjResultNotes") }); });
+
+            var reviseBtn = E("mj-revise");
+            if (reviseBtn) reviseBtn.addEventListener("click", function () { majorPost("revise", {}); });
+
+            var closeMonBtn = E("mj-close-mon");
+            if (closeMonBtn) closeMonBtn.addEventListener("click", function () { majorPost("close", { impactFound: chk("mjImpactFound"), note: g("mjMonNote") }); });
+
+            var cabAckBtn = E("mj-cab-ack");
+            if (cabAckBtn) cabAckBtn.addEventListener("click", function () { majorPost("cab-ack", { ackNote: g("mjAckNote") }); });
+
+            var cancelBtn = E("mj-cancel");
+            if (cancelBtn) cancelBtn.addEventListener("click", function () {
+                var reason = window.prompt("ระบุเหตุผลการยกเลิกคำร้อง Major:");
+                if (!reason) return;
+                majorPost("cancel", { reason: reason });
+            });
+        }
+
+        /* ================= Emergency workflow (ISMS 2569-V1.0) ================= */
+        var EM_STEPS = [
+            "ส่งคำขอ", "จัดประเภท Emergency + Assignee", "จัดทำแผน (ถ้าเลือกไว้)",
+            "ดำเนินการเปลี่ยนแปลง", "กู้คืนระบบ (ถ้าไม่สำเร็จ)", "เฝ้าระวังผลกระทบ",
+            "Service Owner รับทราบ", "ปิดสำเร็จ"
+        ];
+        var EM_STAGE = {
+            EMERGENCY_ASSIGNED: 1, PLAN_PREPARATION: 2, IMPLEMENTING: 3, ROLLED_BACK: 4,
+            MONITORING: 5, AWAITING_ACK: 6, CLOSED_SUCCESS: 7, CANCELLED: 7, REJECTED: 7
+        };
+
+        function setupEmergencyTab(req) {
+            if (!req || req.changeType !== "EMERGENCY") return;
+            var tb = E("tab-emergency");
+            if (tb) tb.classList.remove("hidden");
+            loadEmergencyState();
+        }
+        function loadEmergencyState() {
+            DCR.api("/change-requests/" + id + "/emergency").then(renderEmergencyState).catch(function () {
+                var h = E("emergency-state");
+                if (h) h.outerHTML = '<div id="emergency-state">' + empty("โหลด Emergency ไม่ผ่าน") + '</div>';
+            });
+        }
+        function emPost(path, body) {
+            DCR.api("/change-requests/" + id + "/emergency/" + path, { method: "POST", body: body || {} })
+                .then(function () { DCR.toast("บันทึกแล้ว", "success"); reload(); loadEmergencyState(); })
+                .catch(function (e) { DCR.toast(e.message || "ดำเนินการไม่สำเร็จ", "error"); });
+        }
+        function emTimeline(status) {
+            var idx = EM_STAGE[status] || 0;
+            var html = '<ol class="grid grid-cols-1 gap-1 sm:grid-cols-2">';
+            EM_STEPS.forEach(function (s, i) {
+                var n = i + 1, done = idx && n < idx, cur = idx && n === idx;
+                var cls = cur ? "bg-rose-50 font-bold text-rose-700 dark:bg-rose-900/30 dark:text-rose-200"
+                    : (done ? "text-emerald-600" : "text-slate-400");
+                html += '<li class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ' + cls + '">' +
+                    '<span class="inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border text-xs">' +
+                    (done ? "✓" : n) + '</span>' + DCR.escapeHtml(s) + '</li>';
+            });
+            return html + '</ol>';
+        }
+        function renderEmergencyState(d) {
+            var host = E("emergency-state");
+            if (!host) return;
+            var s = d.status;
+            var badges = '<span class="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 dark:bg-rose-900/40 dark:text-rose-200">' +
+                DCR.escapeHtml(s) + '</span>';
+            if (d.round) badges += '<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">รอบที่ ' + d.round + '</span>';
+            if (d.targetAt) badges += '<span class="rounded-full px-3 py-1 text-xs font-bold ' + (d.targetOverdue ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600') + '">เป้า 12 ชม.: ' + DCR.fmtDateTime(d.targetAt) + (d.targetOverdue ? ' (เกินกำหนด)' : '') + '</span>';
+            if (d.backfillDueAt) badges += '<span class="rounded-full px-3 py-1 text-xs font-bold ' + (d.backfillOverdue ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600') + '">บันทึกย้อนหลังภายใน: ' + DCR.fmtDateTime(d.backfillDueAt) + (d.backfillOverdue ? ' (overdue)' : '') + '</span>';
+            if (d.earliestCloseDate) badges += '<span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">ปิดได้เร็วที่สุด: ' + DCR.fmtDate(d.earliestCloseDate) + '</span>';
+
+            var meta = '<div class="rounded-xl border border-slate-100 px-4 py-3 dark:border-slate-800">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2"><p class="text-sm font-bold text-slate-700 dark:text-slate-200">Workflow การเปลี่ยนแปลงระดับ Emergency</p>' +
+                '<span class="flex flex-wrap gap-2">' + badges + '</span></div>' +
+                '<div class="mt-3">' + emTimeline(s) + '</div></div>';
+
+            var body = "";
+            var canCM = has("CHANGE_MANAGER"), canSO = has("SYSTEM_OWNER"), canASG = has("ASSIGNEE"), canSV = has("SERVICE_OWNER"), owner = isOwner(REQ);
+
+            if (s === "EMERGENCY_ASSIGNED") {
+                if (canCM || canSO) {
+                    body += panel("จัดประเภท Emergency + กำหนดผู้รับผิดชอบ",
+                        '<label class="mb-1.5 block text-sm font-semibold text-slate-700">ผู้รับผิดชอบ (Assignee)</label><select id="em-assignee" class="' + inputCls + '"></select>' +
+                        fld("หน้าที่", '<input type="text" name="emDuty" class="' + inputCls + '"/>', false) +
+                        '<button type="button" id="em-declare" class="' + B.primary + ' mt-2">ยืนยันจัดประเภท + กำหนด Assignee</button>');
+                }
+                if (canASG) {
+                    body += panel("เลือกเส้นทาง",
+                        '<div class="flex flex-wrap gap-2"><button type="button" id="em-start-plan" class="' + B.secondary + '">ทำแผนก่อนดำเนินการ</button>' +
+                        '<button type="button" id="em-start-impl" class="' + B.primary + '">ลัด: ลงมือก่อน แล้วบันทึกย้อนหลัง</button></div>');
+                }
+            } else if (s === "PLAN_PREPARATION") {
+                if (canASG) {
+                    body += panel("วิเคราะห์ผลกระทบ + กำหนดแผน (รอบ " + (d.round || 1) + ")",
+                        fld("ระบบ/กระบวนการที่เกี่ยวข้อง", textarea("emAffected", "", d.affectedSystems), false) +
+                        fld("ภาวะเสี่ยง/จุดอ่อน", textarea("emRisks", "", d.risks), false) +
+                        fld("มาตรการป้องกัน/ลดผลกระทบ", textarea("emMitigation", "", d.mitigationMeasures), false) +
+                        fld("แผนการดำเนินงาน", textarea("emChangePlan", "", d.changePlanDetail), false) +
+                        '<label class="flex items-center gap-2 text-sm"><input type="checkbox" id="emHasChange" ' + (d.hasChangePlan ? "checked" : "") + '/> มี Change Plan (ต้องแนบไฟล์ CHANGE_PLAN)</label>' +
+                        fld("แผนกู้คืนระบบ", textarea("emRollbackPlan", "", d.rollbackPlanDetail), false) +
+                        '<label class="flex items-center gap-2 text-sm"><input type="checkbox" id="emHasRollback" ' + (d.hasRollbackPlan ? "checked" : "") + '/> มี Roll Back Plan (ต้องแนบไฟล์ ROLLBACK_PLAN)</label>' +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="em-save-plan" class="' + B.secondary + '">บันทึกผลกระทบ/แผน</button>' +
+                        '<button type="button" id="em-begin" class="' + B.primary + '">เริ่มดำเนินการ</button></div>');
+                }
+            } else if (s === "IMPLEMENTING") {
+                if (canASG) {
+                    body += panel("ผลการดำเนินการ",
+                        fld("วันที่ดำเนินการ", '<input type="date" name="emExecDate" class="' + inputCls + '"/>', false) +
+                        fld("บันทึกผล", textarea("emNotes", "", ""), false) +
+                        fld("สาเหตุ (ถ้าไม่สำเร็จ)", textarea("emFailReason", "", ""), false) +
+                        '<label class="flex items-center gap-2 text-sm"><input type="checkbox" id="emRollback"/> กู้คืนระบบแล้ว</label>' +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="em-result-ok" class="' + B.primary + '">สำเร็จ</button>' +
+                        '<button type="button" id="em-result-fail" class="' + B.danger + '">ไม่สำเร็จ</button></div>');
+                }
+            } else if (s === "ROLLED_BACK") {
+                if (canASG) body += panel("กู้คืนระบบแล้ว", '<button type="button" id="em-revise" class="' + B.primary + '">กลับไปกำหนดแผนใหม่</button>');
+            } else if (s === "MONITORING") {
+                if (canASG) {
+                    body += panel("เฝ้าระวังผลกระทบ",
+                        fld("บันทึกผลการเฝ้าระวัง", textarea("emMonNote", "", ""), false) +
+                        '<div class="mt-3 flex flex-wrap gap-2"><button type="button" id="em-close" class="' + B.primary + '">ไม่พบผลกระทบ — ส่งรับทราบ</button>' +
+                        '<button type="button" id="em-impact" class="' + B.danger + '">พบผลกระทบ (บันทึก)</button></div>');
+                }
+            } else if (s === "AWAITING_ACK") {
+                if (canSV) body += panel("Service Owner รับทราบ", '<button type="button" id="em-sv-ack" class="' + B.primary + '">ลงนามรับทราบผล</button>');
+            }
+
+            // การอนุมัติของ Service Owner — ทำได้ตลอดหลัง SUBMITTED ก่อนปิด
+            if (canSV && s !== "CLOSED_SUCCESS" && s !== "CANCELLED" && s !== "REJECTED") {
+                body += panel("พิจารณาอนุมัติ (Service Owner)",
+                    fld("เหตุผล/ความเห็น", textarea("emApproveReason", "", d.approvalReason || ""), false) +
+                    '<p class="mb-2 text-xs text-slate-400">อนุมัติย้อนหลังต้องแนบไฟล์หนังสืออนุมัติ (APPROVAL_LETTER)</p>' +
+                    '<div class="flex flex-wrap gap-2"><button type="button" id="em-approve" class="' + B.primary + '">อนุมัติ</button>' +
+                    '<button type="button" id="em-reject" class="' + B.danger + '">ไม่อนุมัติ</button></div>');
+            }
+
+            if (s === "DRAFT" || s === "SUBMITTED") {
+                if (owner) body += panel("ยกเลิกคำร้อง", '<button type="button" id="em-cancel" class="' + B.danger + '">ยกเลิกคำร้อง Emergency</button>');
+            }
+
+            if (s === "CLOSED_SUCCESS") {
+                var chk = function (by, at, label) {
+                    return '<li class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm dark:bg-slate-800/40">' +
+                        '<span>' + label + '</span><span class="text-xs ' + (by ? 'text-emerald-600 font-semibold' : 'text-slate-400') + '">' +
+                        (by ? DCR.escapeHtml(by) + (at ? ' · ' + DCR.fmtDateTime(at) : '') : 'ยังไม่ทำ') + '</span></li>';
+                };
+                body += panel("งานหลังปิด (3 งานขนาน)",
+                    '<ul class="space-y-1">' +
+                    chk(d.soReviewByName, d.soReviewAt, "1) System Owner ตรวจสอบการเปลี่ยนแปลง") +
+                    chk(d.cmReportByName, d.cmReportAt, "2) Change Manager รายงาน + แจ้งผู้ร้องขอ" + (d.requesterNotifiedAt ? ' (แจ้งแล้ว)' : '')) +
+                    chk(d.approvalByName, d.approvalAt, "3) Service Owner ลงนามรับทราบผล") +
+                    '</ul>' +
+                    '<div class="mt-3 flex flex-wrap gap-2">' +
+                    (canSO ? '<button type="button" id="em-so-review" class="' + B.secondary + '">บันทึกการตรวจสอบ (SO)</button>' : '') +
+                    (canCM ? '<button type="button" id="em-cm-report" class="' + B.secondary + '">บันทึกรายงาน + แจ้ง requester (CM)</button>' : '') +
+                    '</div>');
+            }
+
+            host.outerHTML = '<div id="emergency-state" class="space-y-4">' + meta + body + '</div>';
+            wireEmergencyActions(d);
+        }
+        async function wireEmergencyActions(d) {
+            var g = function (n) { var e = document.querySelector('#emergency-state [name="' + n + '"]'); return e ? e.value : null; };
+            var chk = function (i) { var e = E(i); return e ? e.checked : false; };
+
+            var asgSel = E("em-assignee");
+            if (asgSel) {
+                try {
+                    var users = await DCR.api("/users?role=ASSIGNEE&size=50");
+                    var arr = users && users.content ? users.content : (Array.isArray(users) ? users : []);
+                    asgSel.innerHTML = arr.map(function (u) { return '<option value="' + u.id + '">' + DCR.escapeHtml(u.fullName || u.username) + '</option>'; }).join("");
+                } catch (e) { asgSel.innerHTML = '<option value="">(ไม่มีผู้ใช้ ASSIGNEE)</option>'; }
+            }
+            var declareBtn = E("em-declare");
+            if (declareBtn) declareBtn.addEventListener("click", function () {
+                var uid = g("em-assignee");
+                if (!uid) { DCR.toast("กรุณาเลือก Assignee", "error"); return; }
+                emPost("declare", { assignees: [{ userId: uid, duty: g("emDuty") }] });
+            });
+            var sp = E("em-start-plan"); if (sp) sp.addEventListener("click", function () { emPost("start-plan", {}); });
+            var si = E("em-start-impl"); if (si) si.addEventListener("click", function () { emPost("start-implement", {}); });
+            var savePlan = E("em-save-plan");
+            if (savePlan) savePlan.addEventListener("click", function () {
+                emPost("plan", { affectedSystems: g("emAffected"), risks: g("emRisks"), mitigationMeasures: g("emMitigation"), changePlanDetail: g("emChangePlan"), hasChangePlan: chk("emHasChange"), rollbackPlanDetail: g("emRollbackPlan"), hasRollbackPlan: chk("emHasRollback") });
+            });
+            var begin = E("em-begin"); if (begin) begin.addEventListener("click", function () { emPost("begin-implement", {}); });
+            var rok = E("em-result-ok"); if (rok) rok.addEventListener("click", function () { emPost("result", { success: true, executionDate: g("emExecDate") || null, notes: g("emNotes") }); });
+            var rfail = E("em-result-fail"); if (rfail) rfail.addEventListener("click", function () { emPost("result", { success: false, failureReason: g("emFailReason"), rollbackPerformed: chk("emRollback"), executionDate: g("emExecDate") || null, notes: g("emNotes") }); });
+            var revise = E("em-revise"); if (revise) revise.addEventListener("click", function () { emPost("revise", {}); });
+            var closeBtn = E("em-close"); if (closeBtn) closeBtn.addEventListener("click", function () { emPost("close", { note: g("emMonNote") }); });
+            var impactBtn = E("em-impact"); if (impactBtn) impactBtn.addEventListener("click", function () { emPost("impact", { note: g("emMonNote") }); });
+            var svAck = E("em-sv-ack"); if (svAck) svAck.addEventListener("click", function () { emPost("sv-ack", {}); });
+            var approveBtn = E("em-approve"); if (approveBtn) approveBtn.addEventListener("click", function () { emPost("approve", { decision: "APPROVED", reason: g("emApproveReason") }); });
+            var rejectBtn = E("em-reject"); if (rejectBtn) rejectBtn.addEventListener("click", function () {
+                var reason = window.prompt("ระบุเหตุผลที่ไม่อนุมัติ:");
+                if (!reason) return;
+                emPost("approve", { decision: "REJECTED", reason: reason });
+            });
+            var cancelBtn = E("em-cancel");
+            if (cancelBtn) cancelBtn.addEventListener("click", function () {
+                var reason = window.prompt("ระบุเหตุผลการยกเลิก:");
+                if (!reason) return;
+                emPost("cancel", { reason: reason });
+            });
+            var soRev = E("em-so-review");
+            if (soRev) soRev.addEventListener("click", function () {
+                var note = window.prompt("หมายเหตุการตรวจสอบ (System Owner):") || "";
+                emPost("so-review", { note: note });
+            });
+            var cmRep = E("em-cm-report");
+            if (cmRep) cmRep.addEventListener("click", function () {
+                var notified = window.confirm("แจ้งผู้ร้องขอแล้วหรือยัง? (OK = แจ้งแล้ว)");
+                emPost("cm-report", { note: "", requesterNotified: notified });
+            });
         }
 
         function loadApprovals() {
@@ -606,11 +1428,12 @@
         function isImageFile(name) { return /\.(png|jpe?g|gif|webp)$/i.test(name || ""); }
 
         function loadAttachments() {
-            DCR.api("/attachments/by-change-request/" + id).then(function (list) {
+            return DCR.api("/attachments/by-change-request/" + id).then(function (list) {
                 ATTACHMENTS = list || [];
                 updateFilesCount();
                 renderAttachmentGroups();
                 renderAcknowledge();
+                refreshStdFiles();
             }).catch(function () { ATTACHMENTS = []; updateFilesCount(); renderAttachmentGroups(); renderAcknowledge(); });
         }
 
@@ -880,6 +1703,8 @@
             const add = function (bucket, action, label, hint) { bucket.push({ action: action, label: label, hint: hint }); };
 
             // ใช้สิทธิ์ที่ backend คำนวณมาให้ (source of truth) แทนการเดาจาก role ฝั่ง client
+            // ขั้นพิจารณารับคำร้องเบื้องต้น (คนละ action กับ classify)
+            if (req.canInitialDecide) add(primary, "initial-approve", "อนุมัติรับคำร้อง", "พิจารณารับคำร้องเบื้องต้น — อนุมัติเพื่อเข้าสู่ขั้นจัดประเภท");
             // ขั้นตอนถัดไป (primary)
             if (req.canClassify) add(primary, "classify", "จัดประเภท & วิเคราะห์", "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
             if (req.canAnalyze && s === "SCREENING") add(primary, "impact", "บันทึกผลวิเคราะห์ + มอบหมาย", "กรอกผลกระทบ/แผน และเลือกผู้รับผิดชอบ (Assignee)");
@@ -890,6 +1715,9 @@
             if (req.canClose && s === "EXECUTION_FAILED") add(primary, "close", "ปิดคำร้อง", "ยุติ/ปิดคำร้องที่ไม่สำเร็จ");
             if (req.canResubmit) add(primary, "resubmit", "แก้ไขและส่งใหม่", "แก้ข้อมูลแล้วส่งคำร้องอีกครั้ง");
             if (req.canSubmit) add(primary, "submit-draft", "ส่งคำขอ", "ตรวจสอบ/กรอกข้อมูลให้ครบแล้วยืนยันส่ง");
+            // Standard (Pre-Approved): แบบบันทึก ISMS-3FM-012
+            if (req.canEditStandard) add(primary, "standard-open", req.standardRecordFilled ? "แก้ไขคำร้อง" : "บันทึกรายการเปลี่ยนแปลง", "กรอก/แก้ไขแบบบันทึก ISMS-3FM-012 แล้วส่งให้ผู้ดูแลระบบรับทราบ");
+            if (req.canAcknowledgeStandard) add(primary, "standard-ack", "รับทราบแบบบันทึก Standard Change", "รับทราบผล (System Owner / Change Manager)");
 
             // ตัวเลือกเพิ่มเติม (secondary)
             if (req.canAnalyze && s === "PENDING_REVIEW") add(secondary, "impact", "แก้ไขผลวิเคราะห์ + มอบหมาย", "ปรับผลกระทบ/ผู้รับผิดชอบเพิ่มเติม");
@@ -898,9 +1726,11 @@
             if (req.canRollback) add(secondary, "rollback", "เปิดคำร้องกู้คืนระบบ", "พบปัญหา ต้องกู้คืนระบบ (Rollback)");
             if (req.canAcknowledge) add(secondary, "acknowledge", "ลงนามรับทราบ", "รับทราบผลการปิดคำร้อง (Service Owner)");
             if (req.canEditDraft) add(secondary, "edit-draft", "แก้ไขร่าง", "แก้รายละเอียด/ระบบ/วันที่ (ยังไม่ส่ง)");
+            if (req.canEditAny && s !== "DRAFT") add(secondary, "edit-fields", "แก้ไขข้อมูล", "แก้ไขรายละเอียด/ระบบ/วันที่ (ผู้ดูแลระบบ)");
             if (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED" || s === "CANCELLED") add(secondary, "clone", "ส่งคำขอใหม่ (คัดลอก)", "สร้างคำร้องใหม่จากคำร้องนี้");
 
             // ดำเนินการด้วยความระมัดระวัง (danger)
+            if (req.canInitialDecide) add(danger, "initial-reject", "ไม่อนุมัติรับคำร้อง", "ปฏิเสธคำร้องตั้งแต่ขั้นพิจารณาเบื้องต้น (จบ flow)");
             if (req.canMonitorIssue) add(danger, "monitor-issue", "พบปัญหา – ส่งกลับดำเนินการใหม่", "ให้ทีมแก้ไขก่อนปิดคำร้อง");
             if (req.canCancel) add(danger, "cancel", "ยกเลิกคำร้อง", "ยกเลิกก่อนเริ่มดำเนินการ");
 
@@ -949,7 +1779,11 @@
                 CLOSED_SUCCESS: "Service Owner (ลงนามรับทราบ)", CLOSED_FAILED: "Service Owner (ลงนามรับทราบ)",
                 REJECTED: "ผู้ยื่นคำขอ", CANCELLED: "—"
             };
-            const nextOwner = responsibleByStatus[s] || "—";
+            const nextOwner = (req.standardPreApproved && (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED"))
+                ? "เสร็จสิ้นกระบวนการ"
+                : (req.standardPreApproved && s === "IN_PROGRESS")
+                    ? (req.standardRecordStatus === "AWAITING_ACK" ? "System Owner (รอรับทราบแบบบันทึก)" : "ผู้ดำเนินการเปลี่ยนแปลง (ผู้ร้องขอ)")
+                    : (responsibleByStatus[s] || "—");
             if (E("sidebar-status")) E("sidebar-status").textContent = DCR.statusLabel(s);
             if (E("sidebar-responsible")) E("sidebar-responsible").textContent = "ผู้รับผิดชอบถัดไป: " + nextOwner;
             if (E("action-status-m")) E("action-status-m").textContent = "สถานะปัจจุบัน: " + DCR.statusLabel(s) + " · " + nextOwner;
@@ -995,6 +1829,7 @@
                 loadRollbacks();
                 loadMeeting();
                 renderAcknowledge();
+                if (REQ.standardPreApproved) loadStandardRecord();
             } catch (e) { /* ignore */ }
         }
 
@@ -1046,6 +1881,8 @@
                 message: "ยืนยันลงนามรับทราบผลการปิดคำร้องนี้?",
                 path: "/change-requests/" + id + "/acknowledge", successMsg: "ลงนามรับทราบแล้ว"
             });
+            if (action === "initial-approve") return modalInitialDecision(true);
+            if (action === "initial-reject") return modalInitialDecision(false);
             if (action === "classify") return modalClassify();
             if (action === "impact") return modalImpact();
             if (action === "review") return modalReview();
@@ -1058,6 +1895,9 @@
             if (action === "resubmit") return modalResubmit();
             if (action === "submit-draft") return modalDraft(true);
             if (action === "edit-draft") return modalDraft(false);
+            if (action === "edit-fields") return modalDraft(false, true);
+            if (action === "standard-open") return openStandardModal();
+            if (action === "standard-ack") return standardAck();
             if (action === "clone") return modalClone();
         }
 
@@ -1069,15 +1909,17 @@
                 fld("เหตุผลการเปลี่ยนแปลง (จำเป็นเมื่อส่งคำขอ)", '<textarea name="changeReason" rows="3" class="' + inputCls + '">' + DCR.escapeHtml(req.changeReason || "") + '</textarea>', false) +
                 fld("เลขอ้างอิงเหตุการณ์ (Incident ID)", '<input type="text" name="incidentId" class="' + inputCls + '" value="' + DCR.escapeHtml(req.incidentId || "") + '"/>', false) +
                 fld("ความเร่งด่วน", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], false), true) +
+                fld("ประเภทการเปลี่ยนแปลง (Hardware/Application)", select("changeCategory", [["HARDWARE", "Hardware"], ["APPLICATION", "Application"]], true, req.changeCategory), true) +
                 fld("ระบบที่เกี่ยวข้อง", '<select name="systemId" class="' + inputCls + '"><option value="">— เลือกระบบ —</option>' + systemOptions + '</select>', true) +
-                fld("วันที่คาดว่าจะเสร็จ (ถ้ามี)", '<input type="date" name="expectedCompletionDate" class="' + inputCls + '" value="' + DCR.escapeHtml(req.expectedCompletionDate || "") + '"/>', false);
+                fld("วันที่คาดว่าจะเสร็จ (ถ้ามี)", '<input type="date" name="expectedCompletionDate" class="' + inputCls + '" value="' + DCR.escapeHtml(req.expectedCompletionDate || "") + '"/>', false) +
+                fld("ประเภทคำขอ", '<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="standardPreApproved" ' + (req.standardPreApproved ? "checked" : "") + '/> Standard Change (Pre-Approved) — ดำเนินการได้ทันที ไม่ต้องผ่านการอนุมัติ แล้วบันทึกผลด้วย ISMS-3FM-012</label>', false);
         }
 
-        function modalDraft(submit) {
+        function modalDraft(submit, adminEdit) {
             DCR.api("/systems").then(function (systems) {
                 modal({
-                    title: submit ? "ตรวจสอบและส่งคำขอ" : "แก้ไขร่างคำขอ",
-                    submitLabel: submit ? "ยืนยันส่งคำขอ" : "บันทึกร่าง",
+                    title: submit ? "ตรวจสอบและส่งคำขอ" : (adminEdit ? "แก้ไขข้อมูลคำร้อง (ผู้ดูแลระบบ)" : "แก้ไขร่างคำขอ"),
+                    submitLabel: submit ? "ยืนยันส่งคำขอ" : (adminEdit ? "บันทึก" : "บันทึกร่าง"),
                     body: submit
                         ? '<div class="rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-700">เมื่อยืนยันส่ง คำขอจะเข้าสู่สถานะ “ส่งคำขอแล้ว” และรอการตรวจสอบ</div>' + draftFormHtml(REQ, systems)
                         : draftFormHtml(REQ, systems),
@@ -1087,12 +1929,15 @@
                             changeReason: form.changeReason.value.trim(),
                             incidentId: form.incidentId ? (form.incidentId.value.trim() || null) : null,
                             urgency: form.urgency.value,
+                            changeCategory: form.changeCategory.value || null,
                             systemId: form.systemId.value || null,
-                            expectedCompletionDate: form.expectedCompletionDate.value || null
+                            expectedCompletionDate: form.expectedCompletionDate.value || null,
+                            standardPreApproved: form.standardPreApproved ? !!form.standardPreApproved.checked : !!REQ.standardPreApproved
                         };
                         if (!body.changeDetails) throw new Error("กรุณาระบุรายละเอียดการเปลี่ยนแปลง");
                         if (submit && !body.changeReason) throw new Error("กรุณาระบุเหตุผลการเปลี่ยนแปลง");
                         if (!body.urgency) throw new Error("กรุณาเลือกความเร่งด่วน");
+                        if (submit && !body.changeCategory) throw new Error("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
                         if (submit && !body.systemId) throw new Error("กรุณาเลือกระบบที่เกี่ยวข้องก่อนส่ง");
                         await DCR.api("/change-requests/" + id + (submit ? "/submit" : ""), { method: submit ? "POST" : "PUT", body: body });
                         close(); DCR.toast(submit ? "ส่งคำขอแล้ว" : "บันทึกร่างแล้ว", "success"); reload();
@@ -1207,17 +2052,47 @@
                 DCR.escapeHtml(value || "—") + '</div></div>';
         }
         function domainLabel() { return REQ && REQ.changeCategory ? (REQ.changeCategory === "HARDWARE" ? "Hardware" : "Application") : "—"; }
+        // ช่องแนบไฟล์แบบ staged (แสดงเมื่อเลือก "มี" — ยังไม่อัปโหลดจนกว่าจะกดบันทึก)
+        function impactFileBlock(key, categoryLabel) {
+            return '<div id="impact-file-' + key + '" class="mt-2 hidden rounded-xl border border-dashed border-slate-200 p-2 dark:border-slate-700">' +
+                '<input type="file" data-impact-file="' + key + '" accept="application/pdf,image/png,image/jpeg" class="block w-full text-xs text-slate-500"/>' +
+                '<p class="mt-1 text-[11px] text-slate-400">' + DCR.escapeHtml(categoryLabel) + ' · PDF/รูปภาพ · ไม่เกิน 25MB</p>' +
+                '<p data-impact-name="' + key + '" class="mt-1 hidden truncate text-xs font-semibold text-brand-700 dark:text-brand-300"></p>' +
+                '</div>';
+        }
         // ใช้ค่าประเภทงานที่ผู้ร้องขอเลือกโดยตรง (HARDWARE / APPLICATION)
         function deriveSystemCategory() {
             return REQ && REQ.changeCategory ? REQ.changeCategory : null;
+        }
+
+        function modalInitialDecision(approve) {
+            modal({
+                title: approve ? "อนุมัติรับคำร้อง" : "ไม่อนุมัติรับคำร้อง",
+                submitLabel: approve ? "ยืนยันอนุมัติ" : "ยืนยันไม่อนุมัติ",
+                body: '<p class="text-sm text-slate-600">' +
+                    (approve ? "ยืนยันรับคำร้องนี้เข้าสู่ขั้น “จัดประเภท & จัดระดับ”"
+                             : "ยืนยันไม่อนุมัติคำร้องนี้ — คำร้องจะจบการดำเนินการทันที") + '</p>' +
+                    fld(approve ? "หมายเหตุ (ถ้ามี)" : "เหตุผลในการไม่อนุมัติ", textarea("note", approve ? "เช่น รับเข้าพิจารณา" : "ระบุเหตุผล"), !approve),
+                onSubmit: async function (form, close) {
+                    const note = form.note.value.trim();
+                    if (!approve && !note) throw new Error("กรุณาระบุเหตุผลในการไม่อนุมัติ");
+                    await DCR.api("/change-requests/" + id + "/initial-decision", {
+                        method: "POST",
+                        body: { decision: approve ? "APPROVED" : "REJECTED", note: note || null }
+                    });
+                    close();
+                    DCR.toast(approve ? "อนุมัติรับคำร้องแล้ว" : "ไม่อนุมัติรับคำร้องแล้ว", approve ? "success" : "error");
+                    reload();
+                }
+            });
         }
 
         function modalClassify() {
             modal({
                 title: "จัดประเภทการเปลี่ยนแปลง", submitLabel: "บันทึกการจัดประเภท",
                 body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
-                    fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["LOW", "ต่ำ"], ["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true), true) +
-                    fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["STANDARD", "มาตรฐาน"], ["MINOR", "เล็กน้อย"], ["MAJOR", "ใหญ่"], ["EMERGENCY", "ฉุกเฉิน"]], true), true),
+                    fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true), true) +
+                        fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true), true),
                 onSubmit: async function (form, close) {
                     await DCR.api("/change-requests/" + id + "/classify", { method: "POST", body: { impactLevel: form.impactLevel.value, changeType: form.changeType.value } });
                     close(); DCR.toast("จัดประเภทสำเร็จ", "success"); reload();
@@ -1225,7 +2100,7 @@
             });
         }
 
-        function modalImpact() {
+        function modalImpact(editMode) {
             Promise.all([
                 DCR.api("/users?role=ASSIGNEE").catch(function () { return []; }),
                 DCR.api("/change-requests/" + id + "/system-analysis").catch(function () { return null; })
@@ -1242,18 +2117,22 @@
                         '<span class="ml-2 text-xs text-slate-400">' + DCR.escapeHtml(u.email || "") + '</span></span></label>';
                 }).join("");
                 const yesNo = [["true", "มี"], ["false", "ไม่มี"]];
-                const tf = function (v) { return v === true ? "true" : (v === false ? "false" : ""); };
+                const tf = function (v) { return v === true ? "true" : "false"; }; // ค่าเริ่มต้น = ไม่มี
+                // staged files (client เท่านั้น) — key: change|backup|rollback
+                const staged = { change: null, backup: null, rollback: null };
+                const CAT_OF = { change: "CHANGE_PLAN", backup: "IMPACT_ANALYSIS", rollback: "ROLLBACK_PLAN" };
 
                 modal({
-                    title: "วิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบ", submitLabel: "บันทึกผลวิเคราะห์",
+                    title: editMode ? "แก้ไขผลวิเคราะห์ผลกระทบ" : "วิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบ", submitLabel: "บันทึกผลวิเคราะห์",
                     body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
                         fld("ระบบ/บริการที่ได้รับผลกระทบ", textarea("affectSystems", "", d.affectedSystems), true) +
                         fld("ความเสี่ยง/จุดอ่อน", textarea("risks", "", d.risks), true) +
                         fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures", "", d.mitigationMeasures), true) +
-                        '<div class="grid grid-cols-3 gap-3">' +
-                        fld("มีแผนดำเนินงาน", select("hasChangePlan", yesNo, false, tf(d.hasChangePlan)), false) +
-                        fld("มีแผนสำรองข้อมูล", select("hasBackupPlan", yesNo, false, tf(d.hasBackupPlan)), false) +
-                        fld("มีแผนกู้คืนระบบ", select("hasRollBackPlan", yesNo, false, tf(d.hasRollbackPlan)), false) + '</div>' +
+                        '<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">' +
+                        '<div>' + fld("มีแผนดำเนินงาน", select("hasChangePlan", yesNo, false, tf(d.hasChangePlan)), false) + impactFileBlock("change", "เอกสารแนบแผนการดำเนินการ") + '</div>' +
+                        '<div>' + fld("มีแผนสำรองข้อมูล", select("hasBackupPlan", yesNo, false, tf(d.hasBackupPlan)), false) + impactFileBlock("backup", "เอกสารประกอบการวิเคราะห์ผลกระทบ") + '</div>' +
+                        '<div>' + fld("มีแผนกู้คืนระบบ", select("hasRollBackPlan", yesNo, false, tf(d.hasRollbackPlan)), false) + impactFileBlock("rollback", "เอกสารแนบแผนการกู้คืน") + '</div>' +
+                        '</div>' +
                         fld("รายละเอียดแผนดำเนินงาน", textarea("chanePlanDetail", "", d.changePlanDetail), false) +
                         fld("รายละเอียดแผนกู้คืน", textarea("rollbackPlanDetail", "", d.rollbackPlanDetail), false) +
                         fld("รายละเอียดการสำรองข้อมูล", textarea("backupDetail", "", d.backupDetail), false) +
@@ -1265,6 +2144,14 @@
                         const ids = Array.prototype.slice.call(form.querySelectorAll('input[name=assignee]:checked')).map(function (c) { return c.value; });
                         // บังคับเลือกผู้รับผิดชอบเมื่อยังอยู่ขั้นจัดประเภท (SCREENING); ขั้นรออนุมัติแก้ไขได้โดยไม่จำเป็นต้องเลือกใหม่
                         if (REQ.status === "SCREENING" && !ids.length) throw new Error("กรุณาเลือกผู้รับผิดชอบอย่างน้อย 1 คน");
+                        // ถ้าเลือก "มี" แผนดำเนินงาน/แผนกู้คืน → ต้องมีไฟล์แนบ (ที่เพิ่งเลือก หรือที่มีอยู่แล้ว) ไม่งั้นบันทึกไม่ได้
+                        const hasAtt = function (cat) { return (ATTACHMENTS || []).some(function (a) { return (a.category || "GENERAL") === cat; }); };
+                        if (form.hasChangePlan.value === "true" && !staged.change && !hasAtt("CHANGE_PLAN")) {
+                            throw new Error("เลือก “มีแผนดำเนินงาน” ต้องแนบไฟล์ “เอกสารแนบแผนการดำเนินการ” ก่อนบันทึก");
+                        }
+                        if (form.hasRollBackPlan.value === "true" && !staged.rollback && !hasAtt("ROLLBACK_PLAN")) {
+                            throw new Error("เลือก “มีแผนกู้คืนระบบ” ต้องแนบไฟล์ “เอกสารแนบแผนการกู้คืน” ก่อนบันทึก");
+                        }
                         await DCR.api("/change-requests/" + id + "/system-analysis", {
                             method: "POST", body: {
                                 systemCategory: deriveSystemCategory(),
@@ -1275,11 +2162,49 @@
                                 hasRollBackPlan: form.hasRollBackPlan.value === "true",
                                 chanePlanDetail: form.chanePlanDetail.value, rollbackPlanDetail: form.rollbackPlanDetail.value,
                                 backupDetail: form.backupDetail.value, otherDetail: form.otherDetail.value,
-                                assignees: ids.map(function (v) { return { assigneeId: v }; })
+                                assignees: ids.map(function (v) { return { assigneeId: v }; }),
+                                keepStatus: !!editMode
                             }
                         });
-                        close(); DCR.toast("บันทึกผลวิเคราะห์และมอบหมายแล้ว", "success"); reload(); loadImpact();
+                        // อัปโหลดไฟล์ที่ staged ไว้ (หลังบันทึกฟอร์มสำเร็จแล้ว)
+                        const failed = [];
+                        for (const fk of ["change", "backup", "rollback"]) {
+                            if (!staged[fk]) continue;
+                            const ok = await uploadAttachment(staged[fk], "CHANGE_REQUEST", id, CAT_OF[fk], null, true);
+                            if (!ok) failed.push(fk);
+                        }
+                        close();
+                        if (failed.length) {
+                            DCR.toast("บันทึกผลวิเคราะห์แล้ว แต่แนบไฟล์บางรายการไม่สำเร็จ — กรุณาแนบใหม่ที่แท็บไฟล์แนบ", "error");
+                        } else {
+                            DCR.toast("บันทึกผลวิเคราะห์และมอบหมายแล้ว", "success");
+                        }
+                        reload(); loadImpact(); loadAttachments();
                     }
+                });
+                // toggle "มี/ไม่มี" → แสดง/ซ่อนช่องแนบไฟล์ + staged
+                [["change", "hasChangePlan"], ["backup", "hasBackupPlan"], ["rollback", "hasRollBackPlan"]].forEach(function (pair) {
+                    const fk = pair[0], sn = pair[1];
+                    const sel = document.querySelector('#modal-root [name="' + sn + '"]');
+                    const box = document.getElementById("impact-file-" + fk);
+                    if (!box) return;
+                    const inp = box.querySelector('[data-impact-file="' + fk + '"]');
+                    const nameEl = box.querySelector('[data-impact-name="' + fk + '"]');
+                    const applyVis = function () {
+                        const yes = sel && sel.value === "true";
+                        box.classList.toggle("hidden", !yes);
+                        if (!yes) { staged[fk] = null; if (inp) inp.value = ""; if (nameEl) { nameEl.classList.add("hidden"); nameEl.textContent = ""; } }
+                    };
+                    if (sel) sel.addEventListener("change", applyVis);
+                    if (inp) inp.addEventListener("change", function () {
+                        const f = inp.files && inp.files[0];
+                        if (!f) { staged[fk] = null; if (nameEl) nameEl.classList.add("hidden"); return; }
+                        if (!/\.(pdf|png|jpg|jpeg)$/i.test(f.name)) { DCR.toast("รับเฉพาะไฟล์ PDF/รูปภาพ", "error"); inp.value = ""; staged[fk] = null; if (nameEl) nameEl.classList.add("hidden"); return; }
+                        if (f.size > 25 * 1024 * 1024) { DCR.toast("ไฟล์ใหญ่เกิน 25MB", "error"); inp.value = ""; staged[fk] = null; if (nameEl) nameEl.classList.add("hidden"); return; }
+                        staged[fk] = f;
+                        if (nameEl) { nameEl.textContent = "เลือกแล้ว: " + f.name; nameEl.classList.remove("hidden"); }
+                    });
+                    applyVis();
                 });
             }).catch(function (err) { DCR.toast(err.message, "error"); });
         }
@@ -1312,7 +2237,7 @@
             });
         }
 
-        function modalExecution() {
+        function modalExecution(editMode) {
             const tr = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"], ["PASSED_WITH_CONDITIONS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ไม่มีการทดสอบ"]];
             const testBlock = function (label, key) {
                 return '<div class="mt-4 rounded-xl border border-slate-100 p-3">' +
@@ -1328,7 +2253,7 @@
             };
 
             modal({
-                title: "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
+                title: editMode ? "แก้ไขผลการดำเนินงาน" : "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
                 body: fld("ผลการดำเนินงาน", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false), true) +
                     fld("สาเหตุที่ไม่สำเร็จ (เมื่อไม่สำเร็จ)", textarea("failureReason"), false) +
                     fld("มีการกู้คืนระบบหรือไม่", select("rollbackPerformed", [["false", "ไม่กู้คืน"], ["true", "กู้คืนแล้ว"]], false), true) +
@@ -1365,6 +2290,7 @@
                     await DCR.api("/change-requests/" + id + "/execution-result", {
                         method: "POST", body: {
                             success: success, failureReason: failureReason,
+                            keepStatus: !!editMode,
                             rollbackPerformed: form.rollbackPerformed.value === "true",
                             rollbackNotes: form.rollbackNotes.value,
                             executionDate: form.executionDate.value || null,

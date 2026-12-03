@@ -15,15 +15,27 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $users = @(
-    @{ username = "admin";     password = "admin1234";    fullName = "ผู้ดูแลระบบ";        email = "admin@test.local"; roles = @("ADMIN", "CHANGE_MANAGER"); position = "ผู้ดูแลระบบ";                      phone = "021234567"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "requester"; password = "requester123"; fullName = "สมชาย ผู้ขอ";        email = "req@test.local";   roles = @("REQUESTER");               position = "นักวิเคราะห์ระบบ";                phone = "0811111111"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "sysowner";  password = "sysowner123";  fullName = "วิชัย System Owner (legacy)"; email = "sys@test.local";   roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ (legacy)"; phone = "0822222222"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "so1";       password = "so1123456";    fullName = "อรุณ System Owner (ระบบ A)";  email = "so1@test.local";  roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ A"; phone = "0861000001"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "so2";       password = "so2123456";    fullName = "กิตติ System Owner (ระบบ B)"; email = "so2@test.local";  roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ B"; phone = "0861000002"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "so3";       password = "so3123456";    fullName = "สมหญิง System Owner (ระบบ C)"; email = "so3@test.local"; roles = @("SYSTEM_OWNER");            position = "ผู้ดูแลระบบ C"; phone = "0861000003"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "svcowner";  password = "svcowner123";  fullName = "มานี Service Owner"; email = "svc@test.local";   roles = @("SERVICE_OWNER");           position = "เจ้าของบริการ";                    phone = "0833333333"; department = "ฝ่ายปฏิบัติการ" },
-    @{ username = "assignee";  password = "assignee123";  fullName = "สมปอง ผู้ดำเนินการ";  email = "asg@test.local";   roles = @("ASSIGNEE");                position = "วิศวกรระบบ";                      phone = "0844444444"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
-    @{ username = "changemanager"; password = "cm123456";  fullName = "ประธาน Change Manager"; email = "cm@test.local"; roles = @("CHANGE_MANAGER");         position = "Change Manager";                  phone = "0855555555"; department = "ฝ่ายบริหารความเปลี่ยนแปลง" }
+    # ---- ชุดมาตรฐาน (รหัสเดิม) ----
+    @{ username = "admin";         password = "admin1234";    fullName = "ผู้ดูแลระบบ";             email = "admin@test.local";  roles = @("ADMIN", "CHANGE_MANAGER"); position = "ผู้ดูแลระบบ";        phone = "021234567"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "requester";     password = "requester123"; fullName = "สมชาย ผู้ขอ";             email = "req@test.local";    roles = @("REQUESTER");               position = "นักวิเคราะห์ระบบ";  phone = "0811111111"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "svcowner";      password = "svcowner123";  fullName = "มานี Service Owner";      email = "svc@test.local";    roles = @("SERVICE_OWNER");           position = "เจ้าของบริการ";      phone = "0833333333"; department = "ฝ่ายปฏิบัติการ" },
+    @{ username = "assignee";      password = "assignee123";  fullName = "สมปอง ผู้ดำเนินการ";       email = "asg@test.local";    roles = @("ASSIGNEE");                position = "วิศวกรระบบ";         phone = "0844444444"; department = "ฝ่ายเทคโนโลยีสารสนเทศ" },
+    @{ username = "changemanager"; password = "cm123456";     fullName = "ประธาน Change Manager";   email = "cm@test.local";     roles = @("CHANGE_MANAGER");          position = "Change Manager";     phone = "0855555555"; department = "ฝ่ายบริหารความเปลี่ยนแปลง" },
+    @{ username = "cab1";          password = "cab112345";    fullName = "ประธาน CAB";              email = "cab1@test.local";   roles = @("CAB");                     position = "กรรมการ CAB";         phone = "0861000004"; department = "คณะกรรมการบริหารการเปลี่ยนแปลง" },
+    # ---- ชุด mock เพิ่มเติม (รหัส Password123!) ให้ตรงกับ MockDataSeeder ----
+    @{ username = "cm1";    password = "Password123!"; fullName = "ประธาน Change Manager 1"; email = "cm1@seed.test";    roles = @("CHANGE_MANAGER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "cm2";    password = "Password123!"; fullName = "รอง Change Manager 2";    email = "cm2@seed.test";    roles = @("CHANGE_MANAGER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "cab2";   password = "Password123!"; fullName = "กรรมการ CAB (Security)";  email = "cab2@seed.test";   roles = @("CAB");            position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "so_hw1";  password = "Password123!"; fullName = "อรุณ System Owner (Hardware 1)"; email = "so_hw1@seed.test";  roles = @("SYSTEM_OWNER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "so_hw2";  password = "Password123!"; fullName = "วิชัย System Owner (Hardware 2)"; email = "so_hw2@seed.test";  roles = @("SYSTEM_OWNER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "so_app1"; password = "Password123!"; fullName = "กิตติ System Owner (Application 1)"; email = "so_app1@seed.test"; roles = @("SYSTEM_OWNER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "so_app2"; password = "Password123!"; fullName = "สมหญิง System Owner (Application 2)"; email = "so_app2@seed.test"; roles = @("SYSTEM_OWNER"); position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "asg1";   password = "Password123!"; fullName = "สมปอง ผู้ดำเนินการ 1";     email = "asg1@seed.test";   roles = @("ASSIGNEE");       position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "asg2";   password = "Password123!"; fullName = "วิภา ผู้ดำเนินการ 2";      email = "asg2@seed.test";   roles = @("ASSIGNEE");       position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "asg3";   password = "Password123!"; fullName = "ธนา ผู้ดำเนินการ 3";       email = "asg3@seed.test";   roles = @("ASSIGNEE");       position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "req1";   password = "Password123!"; fullName = "สมชาย ผู้ร้องขอ 1";        email = "req1@seed.test";   roles = @("REQUESTER");      position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "req2";   password = "Password123!"; fullName = "สมหญิง ผู้ร้องขอ 2";       email = "req2@seed.test";   roles = @("REQUESTER");      position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" },
+    @{ username = "req3";   password = "Password123!"; fullName = "ประเสริฐ ผู้ร้องขอ 3";     email = "req3@seed.test";   roles = @("REQUESTER");      position = "ทดสอบระบบ"; phone = "0800000000"; department = "ฝ่ายทดสอบ (Mock)" }
 )
 
 function Get-Utf8Body($obj) {
@@ -39,8 +51,11 @@ function Invoke-Json {
 function Get-Json {
     param([string]$Url, $Headers)
     $resp = Invoke-WebRequest -Uri $Url -Headers $Headers -UseBasicParsing
-    if ([string]::IsNullOrWhiteSpace($resp.Content)) { return $null }
-    return ($resp.Content | ConvertFrom-Json)
+    $ms = $resp.RawContentStream
+    $ms.Position = 0
+    $txt = [System.Text.Encoding]::UTF8.GetString($ms.ToArray())
+    if ([string]::IsNullOrWhiteSpace($txt)) { return $null }
+    return ($txt | ConvertFrom-Json)
 }
 # คืน "content" ถ้าเป็น response แบบ Page
 function Get-JsonList {
@@ -136,9 +151,16 @@ try {
     foreach ($x in $allUsers2) { $u[$x.username] = $x }
 
     $systemPlan = @(
-        @{ name = "ระบบ A"; owner = "so1" },
-        @{ name = "ระบบ B"; owner = "so3" },
-        @{ name = "ระบบ C"; owner = "so2" }
+        @{ name = "ระบบทะเบียนนิติบุคคล"; owner = "so_hw1"; suffix = "1" },
+        @{ name = "ระบบจดทะเบียนพาณิชย์"; owner = "so_app2"; suffix = "2" },
+        @{ name = "ระบบ e-Service"; owner = "so_hw1"; suffix = "1" },
+        @{ name = "ระบบบัญชีและการเงิน"; owner = "so_app2"; suffix = "2" },
+        @{ name = "ระบบฐานข้อมูลกลาง"; owner = "so_hw1"; suffix = "1" },
+        @{ name = "ระบบเครือข่ายและความมั่นคงปลอดภัย"; owner = "so_app2"; suffix = "2" },
+        @{ name = "ระบบจดหมายอิเล็กทรอนิกส์"; owner = "so_hw1"; suffix = "1" },
+        @{ name = "ระบบรายงานผู้บริหาร"; owner = "so_app2"; suffix = "2" },
+        @{ name = "ระบบจัดเก็บเอกสาร"; owner = "so_hw1"; suffix = "1" },
+        @{ name = "ระบบศูนย์บริการข้อมูล"; owner = "so_app2"; suffix = "2" }
     )
     $systems = Get-JsonList -Url "$BaseUrl/systems" -Headers $headers
     $sysIdByName = @{}
@@ -164,11 +186,12 @@ try {
     #  ระบบ A: HARDWARE = so1, APPLICATION = so2   (so1 ไม่เห็นงาน Application ของ A)
     #  ระบบ B: HARDWARE = so3                    (so1/so2 ไม่เห็นงานของ B เลย)
     #  ระบบ C: ไม่มี assignment                    (โชว์เคสไม่มีผู้ดูแล → คิวกลาง/Admin)
-    $assignmentPlan = @(
-        @{ system = "ระบบ A"; user = "so1"; type = "HARDWARE" },
-        @{ system = "ระบบ A"; user = "so2"; type = "APPLICATION" },
-        @{ system = "ระบบ B"; user = "so3"; type = "HARDWARE" }
-    )
+    # การมอบหมาย (ตรงกับ mock): ทุกระบบ → so_hw{1|2} = HARDWARE, so_app{1|2} = APPLICATION (กระจายต่อระบบ)
+    $assignmentPlan = @()
+    foreach ($sp in $systemPlan) {
+        $assignmentPlan += @{ system = $sp.name; user = ("so_hw" + $sp.suffix);  type = "HARDWARE" }
+        $assignmentPlan += @{ system = $sp.name; user = ("so_app" + $sp.suffix); type = "APPLICATION" }
+    }
     foreach ($a in $assignmentPlan) {
         $sysId = $sysIdByName[$a.system]
         if ($u[$a.user] -and $sysId) {
@@ -181,10 +204,10 @@ try {
     if ($reqToken) {
         $rHeaders = @{ Authorization = "Bearer $reqToken" }
         $crPlan = @(
-            @{ systemName = "ระบบ A"; domain = "HARDWARE"; details = "ตัวอย่าง: ปรับปรุงอุปกรณ์ฮาร์ดแวร์ ของระบบ A"; urgency = "NON_URGENT" },
-            @{ systemName = "ระบบ A"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์/ฟังก์ชัน ของระบบ A"; urgency = "URGENT" },
-            @{ systemName = "ระบบ B"; domain = "HARDWARE"; details = "ตัวอย่าง: เปลี่ยนอุปกรณ์เครือข่าย ของระบบ B"; urgency = "NON_URGENT" },
-            @{ systemName = "ระบบ C"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์ ของระบบ C (ยังไม่มีผู้ดูแล)"; urgency = "NON_URGENT" }
+            @{ systemName = "ระบบทะเบียนนิติบุคคล"; domain = "HARDWARE"; details = "ตัวอย่าง: ปรับปรุงอุปกรณ์ฮาร์ดแวร์"; urgency = "NON_URGENT" },
+            @{ systemName = "ระบบจดทะเบียนพาณิชย์"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์/ฟังก์ชัน"; urgency = "URGENT" },
+            @{ systemName = "ระบบ e-Service"; domain = "HARDWARE"; details = "ตัวอย่าง: เปลี่ยนอุปกรณ์เครือข่าย"; urgency = "NON_URGENT" },
+            @{ systemName = "ระบบฐานข้อมูลกลาง"; domain = "APPLICATION"; details = "ตัวอย่าง: ปรับปรุงซอฟต์แวร์"; urgency = "NON_URGENT" }
         )
         foreach ($c in $crPlan) {
             $sysId = $sysIdByName[$c.systemName]

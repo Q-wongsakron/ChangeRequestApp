@@ -111,7 +111,7 @@ class AuditReportServiceImplRenderTest {
             r.setStatus(i % 4 == 0 ? ChangeStatus.CLOSED_FAILED
                     : (i % 2 == 0 ? ChangeStatus.CLOSED_SUCCESS : ChangeStatus.IN_PROGRESS));
             r.setUrgency(i % 2 == 0 ? UrgencyLevel.URGENT : UrgencyLevel.NON_URGENT);
-            r.setImpactLevel(i % 3 == 0 ? ImpactLevel.HIGH : ImpactLevel.LOW);
+            r.setImpactLevel(i % 3 == 0 ? ImpactLevel.HIGH : ImpactLevel.MEDIUM);
             r.setRequesterName("ผู้ยื่น → " + (i % 6));
             r.setAssigneeNames("Assignee 🚀 " + (i % 3));
             r.setCreatedAt(LocalDateTime.now().minusDays(9L * i));

@@ -5,9 +5,13 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.StandardAckStatus;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.StandardRecordStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.TestResult;
 import com.wongsakronDBD.ChangeRequest.mappers.ApprovalMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
@@ -60,8 +64,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final StatusHistoryRepository statusHistoryRepository;
 
     private final com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService;
+    private final com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository;
+    private final com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow;
+    private final com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow;
+    private final com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService;
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService, com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -77,6 +85,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.statusHistoryRepository = statusHistoryRepository;
         this.attachmentRepository = attachmentRepository;
         this.systemOwnerAssignmentService = systemOwnerAssignmentService;
+        this.standardChangeRecordRepository = standardChangeRecordRepository;
+        this.majorChangeWorkflow = majorChangeWorkflow;
+        this.emergencyChangeWorkflow = emergencyChangeWorkflow;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -84,6 +96,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
         ChangeRequest cr  = changeRequestMapper.toEntity(dto, currentUser);
         cr.setStatus(ChangeStatus.DRAFT);
+        // Standard (Pre-Approved) เลือกได้ตั้งแต่สร้างร่าง (ค่า null = ไม่ใช่ Standard)
+        cr.setStandardPreApproved(Boolean.TRUE.equals(dto.getStandardPreApproved()));
         if (dto.getSponsorSystemAdminId() != null) {
             cr.setSponsorSystemAdmin(userRepository.findById(dto.getSponsorSystemAdminId())
                     .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน")));
@@ -121,23 +135,50 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         boolean closed = (s == ChangeStatus.CLOSED_SUCCESS || s == ChangeStatus.CLOSED_FAILED);
 
         dto.setAssignedToMe(assigned);
-        dto.setCanSubmit(s == ChangeStatus.DRAFT && owner);
-        dto.setCanEditDraft(s == ChangeStatus.DRAFT && owner);
-        dto.setCanCancel((s == ChangeStatus.DRAFT || s == ChangeStatus.SUBMITTED) && owner);
-        dto.setCanResubmit(s == ChangeStatus.REJECTED && owner);
-        dto.setCanClassify(s == ChangeStatus.SUBMITTED && (sysOwner || cm));
-        dto.setCanAnalyze((s == ChangeStatus.SCREENING || s == ChangeStatus.PENDING_REVIEW) && (sysOwner || cm));
+        dto.setCanSubmit(s == ChangeStatus.DRAFT && (owner || admin));
+        dto.setCanEditDraft(s == ChangeStatus.DRAFT && (owner || admin));
+        dto.setCanEditAny(admin);
+        dto.setCanCancel((s == ChangeStatus.DRAFT || s == ChangeStatus.SUBMITTED) && (owner || admin));
+        dto.setCanResubmit(s == ChangeStatus.REJECTED && (owner || admin));
+        boolean initialApprovedOrLegacy = cr.getInitialDecision() == null || cr.getInitialDecision() == InitialDecision.APPROVED;
+        boolean initialPending = cr.getInitialDecision() == InitialDecision.PENDING;
+        // พิจารณารับคำร้องเบื้องต้น (CM / System Owner ที่มอบหมาย / ADMIN)
+        dto.setCanInitialDecide(s == ChangeStatus.SUBMITTED && initialPending && (cm || sysOwner || admin));
+        dto.setCanClassify(s == ChangeStatus.SUBMITTED && initialApprovedOrLegacy && (sysOwner || cm || admin));
+        dto.setInitialDecision(cr.getInitialDecision());
+        dto.setRejectedStage(cr.getRejectedStage());
+        dto.setInitialDecisionNote(cr.getInitialDecisionNote());
+        dto.setInitialDecidedByName(cr.getInitialDecidedBy() != null ? cr.getInitialDecidedBy().getFullName() : null);
+        dto.setInitialDecidedAt(cr.getInitialDecidedAt());
+        dto.setCanAnalyze((s == ChangeStatus.SCREENING || s == ChangeStatus.PENDING_REVIEW) && (sysOwner || cm || admin));
         dto.setCanReview(s == ChangeStatus.PENDING_REVIEW && (cm || admin));
         dto.setCanApprove(s == ChangeStatus.PENDING_APPROVAL && isApproverFor(cr, user));
-        dto.setCanExecute((s == ChangeStatus.APPROVED || s == ChangeStatus.IN_PROGRESS) && assigned);
+        dto.setCanExecute((s == ChangeStatus.APPROVED || s == ChangeStatus.IN_PROGRESS) && (assigned || admin));
         // D5: ปิดได้เฉพาะ Assignee ที่ถูกมอบหมาย (หรือ ADMIN)
         dto.setCanClose((s == ChangeStatus.MONITORING || s == ChangeStatus.EXECUTION_FAILED) && (assigned || admin));
         dto.setCanMonitorLog(s == ChangeStatus.MONITORING && (sysOwner || assigned || cm || admin));
         dto.setCanMonitorIssue(s == ChangeStatus.MONITORING && (sysOwner || cm || admin));
         dto.setCanRetry(s == ChangeStatus.EXECUTION_FAILED && (assigned || sysOwner || cm || admin));
         dto.setCanRollback((s == ChangeStatus.APPROVED || s == ChangeStatus.MONITORING || s == ChangeStatus.CLOSED_SUCCESS)
-                && (assigned || sysOwner || cm));
-        dto.setCanAcknowledge(closed && svcOwner && cr.getAcknowledgedBy() == null);
+                && (assigned || sysOwner || cm || admin) && !cr.isStandardPreApproved());
+        dto.setCanAcknowledge(closed && (svcOwner || admin) && cr.getAcknowledgedBy() == null && !cr.isStandardPreApproved());
+
+        // ----- Standard (Pre-Approved): แบบบันทึก ISMS-3FM-012 -----
+        boolean standard = cr.isStandardPreApproved();
+        StandardChangeRecord stdRec = standard
+                ? standardChangeRecordRepository.findByChangeRequestChangeId(cr.getChangeId()).orElse(null)
+                : null;
+        StandardRecordStatus stdStatus = stdRec != null ? stdRec.getRecordStatus() : null;
+        boolean stdAcked = stdRec != null && stdRec.getAckStatus() == StandardAckStatus.ACKNOWLEDGED;
+        dto.setStandardPreApproved(standard);
+        dto.setStandardRecordStatus(stdStatus != null ? stdStatus.name() : null);
+        dto.setCanClaimStandard(false);
+        dto.setCanEditStandard(standard && s == ChangeStatus.IN_PROGRESS && (owner || admin) && !stdAcked);
+        dto.setCanSubmitStandardAck(standard && s == ChangeStatus.IN_PROGRESS && (owner || admin) && !stdAcked);
+        dto.setStandardRecordFilled(stdRec != null && !isBlank(stdRec.getSteps())
+                && !isBlank(stdRec.getResultDetail()) && stdRec.getTestResult() != null);
+        dto.setCanAcknowledgeStandard(standard && s == ChangeStatus.IN_PROGRESS
+                && stdStatus == StandardRecordStatus.AWAITING_ACK && !stdAcked && (sysOwner || cm || admin));
     }
 
     @Override
@@ -162,12 +203,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if(dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if(dto.getUrgency() != null) cr.setUrgencyLevel(dto.getUrgency());
         if(dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
+        if(dto.getStandardPreApproved() != null) cr.setStandardPreApproved(dto.getStandardPreApproved());
         if(dto.getSystemId() != null){
             SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
             cr.setSystem(system);
         }
 
         if(dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
+
+        // ถ้ามีการกำหนด ระบบ/สาย ในการบันทึกนี้ → ต้องมี System Owner ของ (ระบบ + สาย) มิฉะนั้นห้ามบันทึก
+        if (dto.getSystemId() != null || dto.getChangeCategory() != null) {
+            requireSystemOwnerConfigured(cr);
+        }
 
         // ข้อมูลผู้ร้องขอบุคคลภายนอก
         if(dto.getExternalRequester() != null) cr.setExternalRequester(dto.getExternalRequester());
@@ -200,7 +247,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         cr.setUrgencyLevel(dto.getUrgency());
         cr.setRequesterUrgency(dto.getUrgency());
         cr.setSystem(system);
-        cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
+        // อย่าเซ็ตทับเป็น null ถ้าไม่ส่งค่ามา (ค่าที่บันทึกไว้ตอนขั้นก่อนหน้าต้องคงอยู่)
+        if (dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
         if (dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
 
         // ประเภทการเปลี่ยนแปลง (Hardware/Application) — บังคับเลือกก่อนส่ง
@@ -209,6 +257,23 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
         if (cr.getChangeCategory() == null) {
             throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
+        }
+        // ต้องมี System Owner ของ (ระบบ + สาย) ก่อนจึงจะส่งคำร้องได้
+        requireSystemOwnerConfigured(cr);
+
+        // คำร้องที่ส่งเข้ามาใหม่ → รอพิจารณารับคำร้องเบื้องต้น (PENDING)
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setRejectedStage(null);
+
+        // Standard (Pre-Approved): ข้ามขั้นอนุมัติทั้งหมด → เริ่มดำเนินการทันที
+        // (คงค่าไว้ถ้าร่างถูกสร้างเป็น Standard ไว้แล้ว แม้ body ที่ส่งมาไม่ระบุ)
+        boolean standard = Boolean.TRUE.equals(dto.getStandardPreApproved()) || cr.isStandardPreApproved();
+        cr.setStandardPreApproved(standard);
+        if (standard) {
+            cr.setChangeType(ChangeType.STANDARD);
+            cr.setRequiresCabApproval(false);
+            cr.setInitialDecision(InitialDecision.APPROVED);
+            cr.setInitialDecisionNote("Standard (Pre-Approved) — ดำเนินการได้ทันที");
         }
 
         // ฟอร์มหน้า 1 กำหนดให้กรอก "รายละเอียด พร้อมด้วยเหตุผล"
@@ -221,14 +286,73 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         applyExternalRequester(cr, dto);
 
         ChangeStatus oldStatus = cr.getStatus();
-        cr.setStatus(ChangeStatus.SUBMITTED);
+        cr.setStatus(standard ? ChangeStatus.IN_PROGRESS : ChangeStatus.SUBMITTED);
         cr.setSubmittedAt(LocalDateTime.now());
 
         cr.setChangeCode(generateChangeCode());
 
         ChangeRequest saved = changeRequestRepository.save(cr);
-        statusHistoryService.record(saved, oldStatus, ChangeStatus.SUBMITTED, currentUser, "ผู้ร้องขอยืนยันส่งคำร้อง");
+        statusHistoryService.record(saved, oldStatus, saved.getStatus(), currentUser,
+                standard ? "ยืนยันส่งคำร้อง (Standard Pre-Approved) — เริ่มดำเนินการทันที" : "ผู้ร้องขอยืนยันส่งคำร้อง");
 
+        // Standard (Pre-Approved): สร้างแบบบันทึก ISMS-3FM-012 (1:1) ให้อัตโนมัติ โดยผู้ดำเนินการ = ผู้ร้องขอ
+        if (standard && standardChangeRecordRepository.findByChangeRequestChangeId(saved.getChangeId()).isEmpty()) {
+            StandardChangeRecord rec = new StandardChangeRecord();
+            rec.setChangeRequest(saved);
+            rec.setOperator(saved.getRequester());
+            rec.setOperatorAt(LocalDateTime.now());
+            rec.setRecordStatus(StandardRecordStatus.IN_PROGRESS);
+            standardChangeRecordRepository.save(rec);
+        }
+
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public ChangeRequestResponseDto initialDecision(UUID id, InitialDecisionDto dto, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
+
+        // state guard: เฉพาะ SUBMITTED
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.SUBMITTED) {
+            throw new IllegalStateException("พิจารณารับคำร้องได้เฉพาะคำร้องที่อยู่ในสถานะ 'ส่งคำขอแล้ว' เท่านั้น");
+        }
+        if (cr.getInitialDecision() == InitialDecision.APPROVED) {
+            throw new IllegalStateException("คำร้องนี้ผ่านการพิจารณารับแล้ว");
+        }
+        if (cr.getInitialDecision() == InitialDecision.REJECTED) {
+            throw new IllegalStateException("คำร้องนี้ถูกไม่อนุมัติไปแล้ว");
+        }
+
+        // สิทธิ์: Change Manager หรือ System Owner ที่ถูกมอบหมาย (ระบบ+สาย) เท่านั้น (ไม่รวม ADMIN)
+        boolean cm = hasRole(currentUser, Role.CHANGE_MANAGER);
+        boolean assignedSysOwner = hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr);
+        if (!cm && !assignedSysOwner) {
+            throw new AccessDeniedException("เฉพาะ Change Manager หรือ System Owner ที่ถูกมอบหมายของระบบและสายนี้เท่านั้น");
+        }
+
+        if (dto.getDecision() == ApprovalDecision.REJECTED && (dto.getNote() == null || dto.getNote().isBlank())) {
+            throw new IllegalArgumentException("กรุณาระบุเหตุผลในการไม่อนุมัติ");
+        }
+
+        cr.setInitialDecidedBy(currentUser);
+        cr.setInitialDecidedAt(LocalDateTime.now());
+        cr.setInitialDecisionNote(dto.getNote());
+
+        ChangeStatus oldStatus = cr.getStatus();
+        if (dto.getDecision() == ApprovalDecision.APPROVED) {
+            cr.setInitialDecision(InitialDecision.APPROVED);
+            ChangeRequest saved = changeRequestRepository.save(cr);
+            statusHistoryService.record(saved, oldStatus, ChangeStatus.SUBMITTED, currentUser,
+                    "พิจารณารับคำร้องเบื้องต้น: อนุมัติ");
+            return changeRequestMapper.toDto(saved);
+        }
+        cr.setInitialDecision(InitialDecision.REJECTED);
+        cr.setRejectedStage(RejectedStage.INITIAL);
+        cr.setStatus(ChangeStatus.REJECTED);
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        statusHistoryService.record(saved, oldStatus, ChangeStatus.REJECTED, currentUser,
+                "พิจารณารับคำร้องเบื้องต้น: ไม่อนุมัติ เหตุผล: " + dto.getNote());
         return changeRequestMapper.toDto(saved);
     }
 
@@ -236,10 +360,27 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
-        if(cr.getStatus() != ChangeStatus.SUBMITTED){
+        if(!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.SUBMITTED){
             throw new IllegalStateException("คำร้องนี้ต้องถูกส่งก่อนจึงจะจัดประเภทได้");
         }
-        requireSystemOwner(cr, currentUser);
+        // ต้องผ่านการพิจารณารับคำร้องเบื้องต้น (อนุมัติ) ก่อน (NULL = คำร้องเก่า ถือว่าผ่านแล้ว)
+        if (cr.getInitialDecision() != null && cr.getInitialDecision() != InitialDecision.APPROVED) {
+            throw new IllegalStateException("ต้องพิจารณารับคำร้องเบื้องต้น (อนุมัติ) ก่อนจึงจะจัดประเภทได้");
+        }
+        // ===== จุดแยกเส้นทางเดียว =====
+        // MAJOR: Change Manager; EMERGENCY: Change Manager หรือ System Owner; อื่น ๆ: System Owner ของระบบ+สาย
+        if (dto.getChangeType() == ChangeType.MAJOR) {
+            if (!hasRole(currentUser, Role.CHANGE_MANAGER) && !hasRole(currentUser, Role.ADMIN)) {
+                throw new AccessDeniedException("จัดประเภทเป็น Major ได้เฉพาะ Change Manager เท่านั้น");
+            }
+        } else if (dto.getChangeType() == ChangeType.EMERGENCY) {
+            if (!hasRole(currentUser, Role.CHANGE_MANAGER) && !hasRole(currentUser, Role.SYSTEM_OWNER)
+                    && !hasRole(currentUser, Role.ADMIN)) {
+                throw new AccessDeniedException("จัดประเภทเป็น Emergency ได้เฉพาะ Change Manager หรือ System Owner เท่านั้น");
+            }
+        } else {
+            requireSystemOwner(cr, currentUser);
+        }
 
         cr.setImpactLevel(dto.getImpactLevel());
         cr.setChangeType(dto.getChangeType());
@@ -253,17 +394,33 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             cr.setUrgencyLevel(dto.getUrgency());
         }
 
-        // MAJOR / EMERGENCY ต้องผ่านการอนุมัติของ CAB (ไม่ใช่ Service Owner ตาม flow Minor)
-        boolean majorOrEmergency = dto.getChangeType() == ChangeType.MAJOR
-                || dto.getChangeType() == ChangeType.EMERGENCY;
-        cr.setRequiresCabApproval(majorOrEmergency);
+        // เฉพาะ MAJOR ที่อนุมัติโดย CAB; EMERGENCY ใช้ Service Owner (ไม่ใช่ CAB)
+        boolean major = dto.getChangeType() == ChangeType.MAJOR;
+        boolean emergency = dto.getChangeType() == ChangeType.EMERGENCY;
+        cr.setRequiresCabApproval(major);
 
         ChangeStatus oldStatus = cr.getStatus();
-        cr.setStatus(ChangeStatus.SCREENING);
+        // ===== จุดแยกเส้นทางเดียวของระบบ =====
+        ChangeStatus next;
+        if (major) {
+            next = majorChangeWorkflow.initialStatus();
+        } else if (emergency) {
+            next = emergencyChangeWorkflow.initialStatus();
+        } else {
+            next = ChangeStatus.SCREENING;
+        }
+        cr.setStatus(next);
 
         ChangeRequest saved = changeRequestRepository.save(cr);
-        statusHistoryService.record(saved, oldStatus, ChangeStatus.SCREENING, currentUser,
-                "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง" + (majorOrEmergency ? " (ต้องอนุมัติโดย CAB)" : ""));
+        String note;
+        if (major) {
+            note = "จัดประเภท Major (ISMS-3FM-011) — เริ่มขั้นตอน CAB";
+        } else if (emergency) {
+            note = "จัดประเภท Emergency (ISMS 2569-V1.0) — เริ่มขั้นตอน Emergency";
+        } else {
+            note = "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง";
+        }
+        statusHistoryService.record(saved, oldStatus, next, currentUser, note);
         return changeRequestMapper.toDto(saved);
     }
 
@@ -291,9 +448,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         boolean isCM = hasRole(currentUser, Role.CHANGE_MANAGER);
         boolean isAdmin = hasRole(currentUser, Role.ADMIN);
 
-        // SUBMITTED: รอจัดประเภท — System Owner ที่ถูกมอบหมาย (ระบบ+สาย) / Change Manager / Admin
+        // SUBMITTED: รอพิจารณารับคำร้อง (PENDING) หรือ รอจัดประเภท (approved/legacy) — CM หรือ System Owner ที่ถูกมอบหมาย
         addByStatus(result, seen, ChangeStatus.SUBMITTED,
-                cr -> (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr)) || isCM || isAdmin);
+                cr -> isCM || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr)));
 
         // SCREENING: รอวิเคราะห์ผลกระทบ & มอบหมาย — System Owner ที่ถูกมอบหมาย / Change Manager / Admin
         addByStatus(result, seen, ChangeStatus.SCREENING,
@@ -305,9 +462,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         // PENDING_APPROVAL: รอ Service Owner (Minor) หรือ CAB (Major/Emergency) พิจารณา
         addByStatus(result, seen, ChangeStatus.PENDING_APPROVAL, cr -> isApproverFor(cr, currentUser));
 
-        // APPROVED / IN_PROGRESS: รอ Assignee ที่ถูกมอบหมายบันทึกผลการดำเนินงาน
-        addByStatus(result, seen, ChangeStatus.APPROVED, cr -> isAssignedTo(cr, currentUser));
-        addByStatus(result, seen, ChangeStatus.IN_PROGRESS, cr -> isAssignedTo(cr, currentUser));
+        // APPROVED / IN_PROGRESS: รอ Assignee ที่ถูกมอบหมายบันทึกผลการดำเนินงาน (ยกเว้น Standard ซึ่งมีคิวเฉพาะด้านล่าง)
+        addByStatus(result, seen, ChangeStatus.APPROVED, cr -> !cr.isStandardPreApproved() && isAssignedTo(cr, currentUser));
+        addByStatus(result, seen, ChangeStatus.IN_PROGRESS, cr -> !cr.isStandardPreApproved() && isAssignedTo(cr, currentUser));
 
         // EXECUTION_FAILED: รอ Assignee/System Owner(ที่ถูกมอบหมาย)/CM/Admin ตัดสินใจลองใหม่หรือปิด
         addByStatus(result, seen, ChangeStatus.EXECUTION_FAILED,
@@ -320,13 +477,44 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 cr -> (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))
                         || isAssignedTo(cr, currentUser) || isCM || isAdmin);
 
-        // CLOSED_*: รอ Service Owner ลงนามรับทราบ (เฉพาะที่ยังไม่ลงนาม)
+        // CLOSED_*: รอ Service Owner ลงนามรับทราบ (เฉพาะที่ยังไม่ลงนาม) — ยกเว้น Standard (ปิดด้วยการรับทราบแบบบันทึกแล้ว)
         addByStatus(result, seen, ChangeStatus.CLOSED_SUCCESS,
-                cr -> cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
+                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
         addByStatus(result, seen, ChangeStatus.CLOSED_FAILED,
-                cr -> cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
+                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
 
-        return result.stream().map(changeRequestMapper::toDto).toList();
+        // ----- Standard (Pre-Approved): คิวเฉพาะของแบบบันทึก ISMS-3FM-012 -----
+        //  (ก) ผู้ร้องขอ (ผู้ดำเนินการ) เห็นเพื่อกรอก/ส่งแบบบันทึก
+        //  (ข) System Owner สายตรง / Change Manager เห็นเมื่อรอรับทราบ
+        UUID uid = currentUser.getId();
+        for (ChangeRequest cr : changeRequestRepository.findByStatus(ChangeStatus.IN_PROGRESS)) {
+            if (!cr.isStandardPreApproved()) {
+                continue;
+            }
+            StandardChangeRecord rec = standardChangeRecordRepository
+                    .findByChangeRequestChangeId(cr.getChangeId()).orElse(null);
+            boolean ackPending = rec != null && rec.getRecordStatus() == StandardRecordStatus.AWAITING_ACK
+                    && rec.getAckStatus() != StandardAckStatus.ACKNOWLEDGED;
+            boolean requester = cr.getRequester() != null && cr.getRequester().getId().equals(uid);
+            boolean canAck = (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))
+                    || isCM;
+            if ((requester || (ackPending && canAck)) && seen.add(cr.getChangeId())) {
+                result.add(cr);
+            }
+        }
+
+        return result.stream().map(cr -> {
+            ChangeRequestResponseDto dto = changeRequestMapper.toDto(cr);
+            if (cr.isStandardPreApproved()) {
+                dto.setStandardPreApproved(true);
+                StandardChangeRecord rec = standardChangeRecordRepository
+                        .findByChangeRequestChangeId(cr.getChangeId()).orElse(null);
+                if (rec != null) {
+                    dto.setStandardRecordStatus(rec.getRecordStatus() != null ? rec.getRecordStatus().name() : null);
+                }
+            }
+            return dto;
+        }).toList();
     }
 
     /** เพิ่มคำร้องที่ตรงเงื่อนไขของ action ที่รออยู่ (กันรายการซ้ำด้วย changeId) */
@@ -339,22 +527,52 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
     }
 
-    /** ผู้อนุมัติที่ถูกต้องของคำร้องนี้: CAB (Major/Emergency) หรือ Service Owner (Minor) และต้องผ่านการลงนามทบทวนแล้ว */
+    /**
+     * ผู้อนุมัติที่ถูกต้องของคำร้องนี้ (และผ่านการลงนามทบทวนแล้ว):
+     * - Service Owner ของระบบนั้น (กรณี Minor/Standard)
+     * - CAB (กรณี Major/Emergency — requiresCabApproval)
+     * - System Owner ที่ถูกมอบหมาย "สายเดียวกับคำร้อง" (Hardware/Application) → กันส่งผิดฝั่ง
+     * - Change Manager
+     */
     private boolean isApproverFor(ChangeRequest cr, User user) {
-        boolean requiresCab = Boolean.TRUE.equals(cr.getRequiresCabApproval());
-        boolean roleOk = requiresCab ? hasRole(user, Role.CAB) : isServiceOwnerOf(cr, user);
-        if (!roleOk) {
+        if (user == null) {
             return false;
         }
-        // สอดคล้องกับ gate ใน decide(): ถ้ามีผลวิเคราะห์แต่ยังไม่ลงนามทบทวน → ยังอนุมัติไม่ได้
-        return impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())
+        // ADMIN อนุมัติได้ทุกคำร้อง
+        if (hasRole(user, Role.ADMIN)) {
+            return true;
+        }
+        // gate: ถ้ามีผลวิเคราะห์แต่ยังไม่ลงนามทบทวน → ยังอนุมัติไม่ได้
+        boolean reviewed = impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())
                 .map(ia -> ia.getReviewedBy() != null)
                 .orElse(true);
+        if (!reviewed) {
+            return false;
+        }
+        if (hasRole(user, Role.CHANGE_MANAGER)) {
+            return true;
+        }
+        // System Owner: ต้องเป็นสาย (ระบบ+changeCategory) ที่ตรงกับคำร้องเท่านั้น
+        if (hasRole(user, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(user, cr)) {
+            return true;
+        }
+        boolean requiresCab = Boolean.TRUE.equals(cr.getRequiresCabApproval());
+        return requiresCab ? hasRole(user, Role.CAB) : isServiceOwnerOf(cr, user);
     }
 
     @Override
     public List<TrackingItemDto> getMyTracking(User currentUser) {
         UUID uid = currentUser.getId();
+
+        // ADMIN: แสดงทุกคำร้องในระบบ (เพื่อเข้าไปแก้ไข/ดำเนินการได้ทุกคำร้อง)
+        if (hasRole(currentUser, Role.ADMIN)) {
+            return changeRequestRepository.findAll().stream()
+                    .map(cr -> toTrackingDto(cr, java.util.Set.of("ADMIN"),
+                            cr.getUpdatedAt() != null ? cr.getUpdatedAt() : cr.getCreatedAt()))
+                    .sorted(java.util.Comparator.comparing(TrackingItemDto::getMyLastActionAt,
+                            java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                    .toList();
+        }
 
         java.util.LinkedHashMap<UUID, ChangeRequest> crs = new java.util.LinkedHashMap<>();
         java.util.LinkedHashMap<UUID, java.util.LinkedHashSet<String>> roles = new java.util.LinkedHashMap<>();
@@ -461,6 +679,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (!canAccessAudit(user)) {
             throw new AccessDeniedException("คุณไม่มีสิทธิ์เข้าถึงรายงานย้อนหลัง");
         }
+    }
+
+    @Override
+    public boolean isAssignedSystemOwner(UUID changeRequestId, User user) {
+        if (user == null || !hasRole(user, Role.SYSTEM_OWNER)) {
+            return false;
+        }
+        ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElse(null);
+        return cr != null && isAssignedToChangeRequest(user, cr);
     }
 
     /** สร้างเงื่อนไขกรอง (AND) จากตัวกรองของหน้ารายงานย้อนหลัง */
@@ -778,7 +1005,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ImpactAnalysisResponseDto submitImpactAnalysis(UUID changeRequestId, ImpactAnalysisDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(changeRequestId).orElseThrow(()-> new RuntimeException("ไม่พบคำร้องนี้"));
 
-        if(cr.getStatus() != ChangeStatus.SCREENING && cr.getStatus() != ChangeStatus.PENDING_REVIEW){
+        if(!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.SCREENING && cr.getStatus() != ChangeStatus.PENDING_REVIEW){
             throw new IllegalStateException("คำร้องนี้ต้องถูกจัดประเภทก่อนจึงจะวิเคราะห์ผลกระทบได้");
         }
         requireSystemOwner(cr, currentUser);
@@ -825,14 +1052,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
 
         // System Owner กรอกผลกระทบ + มอบหมายเสร็จ → ส่งต่อให้ Change Manager ลงนามทบทวน (PENDING_REVIEW)
-        ChangeStatus oldStatus = cr.getStatus();
-        cr.setStatus(ChangeStatus.PENDING_REVIEW);
-        ChangeRequest savedCr = changeRequestRepository.save(cr);
-        if (oldStatus != ChangeStatus.PENDING_REVIEW) {
-            statusHistoryService.record(savedCr, oldStatus, ChangeStatus.PENDING_REVIEW, currentUser,
-                    requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
-                            : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size()
-                                    + " คน — ส่งให้ Change Manager ลงนามทบทวน");
+        // แต่ถ้าเป็น ADMIN ที่กด "แก้ไขข้อมูล" (keepStatus) → บันทึกโดยไม่เปลี่ยนสถานะ
+        boolean impactKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus()) && hasRole(currentUser, Role.ADMIN);
+        if (!impactKeepStatus) {
+            ChangeStatus oldStatus = cr.getStatus();
+            cr.setStatus(ChangeStatus.PENDING_REVIEW);
+            ChangeRequest savedCr = changeRequestRepository.save(cr);
+            if (oldStatus != ChangeStatus.PENDING_REVIEW) {
+                statusHistoryService.record(savedCr, oldStatus, ChangeStatus.PENDING_REVIEW, currentUser,
+                        requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
+                                : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size()
+                                        + " คน — ส่งให้ Change Manager ลงนามทบทวน");
+            }
         }
 
         return impactAnalysisMapper.toDto(saved);
@@ -860,7 +1091,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
 
         // บังคับลำดับขั้นตอน: ลงนามทบทวนได้เฉพาะเมื่อผ่านการวิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบแล้ว (สถานะ PENDING_REVIEW)
-        if (cr.getStatus() != ChangeStatus.PENDING_REVIEW) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.PENDING_REVIEW) {
             throw new IllegalStateException("ลงนามทบทวนได้เฉพาะเมื่อคำร้องอยู่ในสถานะ 'รอทบทวนผลวิเคราะห์' (ต้องผ่านการวิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบก่อน)");
         }
 
@@ -921,7 +1152,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         // มอบหมายได้โดย System Owner ของระบบ (หรือ CM/Admin)
         // NOTE (ออกแบบใหม่): System Owner มอบหมายผู้รับผิดชอบพร้อมกับวิเคราะห์ผลกระทบ
         //       ส่วน Service Owner มีหน้าที่เฉพาะ "อนุมัติ" (decide)
-        if (cr.getStatus() != ChangeStatus.SCREENING && cr.getStatus() != ChangeStatus.PENDING_APPROVAL) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.SCREENING && cr.getStatus() != ChangeStatus.PENDING_APPROVAL) {
             throw new IllegalStateException("คำร้องนี้ต้องอยู่ในขั้นจัดประเภท/รออนุมัติก่อนจึงจะมอบหมายผู้รับผิดชอบได้");
         }
         requireSystemOwner(cr, currentUser);
@@ -989,13 +1220,13 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
         // NOTE (ออกแบบใหม่): System Owner วิเคราะห์ผลกระทบ + มอบหมาย ก่อน แล้ว Service Owner จึงอนุมัติในขั้นนี้
-        if(cr.getStatus() != ChangeStatus.PENDING_APPROVAL){
+        if(!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.PENDING_APPROVAL){
             throw new IllegalStateException("คำร้องนี้ต้องมอบหมายผู้รับผิดชอบก่อน");
         }
 
         // ต้องให้ Change Manager ลงนามทบทวนผลการวิเคราะห์ก่อนอนุมัติ
         ImpactAnalyses reviewedImpact = impactAnalysisRepository.findByChangeRequestChangeId(id).orElse(null);
-        if (reviewedImpact != null && reviewedImpact.getReviewedBy() == null) {
+        if (!hasRole(currentUser, Role.ADMIN) && reviewedImpact != null && reviewedImpact.getReviewedBy() == null) {
             throw new IllegalStateException("ต้องให้ Change Manager ลงนามทบทวนผลการวิเคราะห์ก่อนอนุมัติ");
         }
 
@@ -1004,15 +1235,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalArgumentException("กรุณาระบุเหตุผลในการไม่อนุมัติ");
         }
 
-        // ตรวจว่าผู้อนุมัติต้องเป็นใครตามประเภทการเปลี่ยนแปลง
-        boolean requiresCab = Boolean.TRUE.equals(cr.getRequiresCabApproval());
-        boolean isCab = currentUser.getRoles().stream().anyMatch(r -> r.getRole() == Role.CAB);
-        if (requiresCab) {
-            if (!isCab) {
-                throw new AccessDeniedException("คำร้องประเภท Major/Emergency ต้องอนุมัติโดย CAB เท่านั้น");
-            }
-        } else {
-            requireServiceOwner(cr, currentUser);
+        // ตรวจสิทธิ์อนุมัติ: Service Owner (Minor) / CAB (Major-Emergency) / System Owner สายที่ตรงกับคำร้อง / Change Manager
+        if (!isApproverFor(cr, currentUser)) {
+            throw new AccessDeniedException("คุณไม่มีสิทธิ์อนุมัติคำร้องนี้ (ต้องเป็น Service Owner/CAB หรือ System Owner ของสายที่ตรงกับคำร้อง หรือ Change Manager)");
         }
 
         Approvals approval = new Approvals();
@@ -1027,9 +1252,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 ? ChangeStatus.APPROVED
                 : ChangeStatus.REJECTED;
         cr.setStatus(newStatus);
+        if (newStatus == ChangeStatus.REJECTED) {
+            cr.setRejectedStage(RejectedStage.APPROVAL);
+        }
         changeRequestRepository.save(cr);
 
-        String approverLabel = requiresCab ? "CAB" : "Service Owner";
+        String approverLabel = hasRole(currentUser, Role.CAB) ? "CAB"
+                : hasRole(currentUser, Role.CHANGE_MANAGER) ? "Change Manager"
+                : hasRole(currentUser, Role.SYSTEM_OWNER) ? "System Owner"
+                : "Service Owner";
         String note = (dto.getDecision() == ApprovalDecision.APPROVED)
                 ? approverLabel + " อนุมัติคำร้อง"
                 : approverLabel + " ไม่อนุมัติคำร้อง เหตุผล: " + dto.getReason();
@@ -1058,7 +1289,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
         // ต้องผ่านการอนุมัติ (หรืออยู่ระหว่างลองใหม่หลังกู้คืน) จึงจะบันทึกผลได้
-        if (cr.getStatus() != ChangeStatus.APPROVED && cr.getStatus() != ChangeStatus.IN_PROGRESS) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.APPROVED && cr.getStatus() != ChangeStatus.IN_PROGRESS) {
             throw new IllegalStateException("คำร้องนี้ยังไม่ผ่านการอนุมัติ ไม่สามารถบันทึกผลดำเนินการได้");
         }
 
@@ -1069,7 +1300,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         boolean isAssigned = assignees.stream()
                 .anyMatch(a -> a.getUser() != null && Objects.equals(a.getUser().getId(), currentUser.getId()));
 
-        if (!isAssigned) {
+        if (!isAssigned && !hasRole(currentUser, Role.ADMIN)) {
             throw new IllegalStateException("คุณไม่ได้รับมอบหมายให้ดำเนินการคำร้องนี้");
         }
 
@@ -1122,28 +1353,26 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ExecutionResults saved = executionResultRepository.save(results);
 
 
-        // next status depend on result
-        ChangeStatus oldStatus = cr.getStatus();
-        ChangeStatus newStatus;
-        String note;
-
-        // กำหนดสถานะถัดไปตามผลการดำเนินงาน
-        if (success) {
-            newStatus = ChangeStatus.MONITORING;
-            note = "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
-        } else if (Boolean.TRUE.equals(dto.getRollbackPerformed())) {
-            newStatus = ChangeStatus.IN_PROGRESS;
-            note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
-        } else {
-            // ดำเนินการไม่สำเร็จและไม่ได้กู้คืน → ปิดคำร้องเป็น "ไม่สำเร็จ" ทันที
-            newStatus = ChangeStatus.CLOSED_FAILED;
-            note = "ดำเนินการไม่สำเร็จ ปิดคำร้องเป็นไม่สำเร็จ: " + dto.getFailureReason();
+        // next status depend on result — แต่ถ้าเป็น ADMIN "แก้ไขข้อมูล" (keepStatus) → ไม่เปลี่ยนสถานะ
+        boolean execKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus()) && hasRole(currentUser, Role.ADMIN);
+        if (!execKeepStatus) {
+            ChangeStatus oldStatus = cr.getStatus();
+            ChangeStatus newStatus;
+            String note;
+            if (success) {
+                newStatus = ChangeStatus.MONITORING;
+                note = "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
+            } else if (Boolean.TRUE.equals(dto.getRollbackPerformed())) {
+                newStatus = ChangeStatus.IN_PROGRESS;
+                note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
+            } else {
+                newStatus = ChangeStatus.CLOSED_FAILED;
+                note = "ดำเนินการไม่สำเร็จ ปิดคำร้องเป็นไม่สำเร็จ: " + dto.getFailureReason();
+            }
+            cr.setStatus(newStatus);
+            changeRequestRepository.save(cr);
+            statusHistoryService.record(cr, oldStatus, newStatus, currentUser, note);
         }
-
-        // save history
-        cr.setStatus(newStatus);
-        changeRequestRepository.save(cr);
-        statusHistoryService.record(cr,oldStatus,newStatus, currentUser, note);
 
         return executionResultMapper.toDto(results);
     }
@@ -1235,7 +1464,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
 
         // ยกเลิกได้แค่ตอนยังไม่เริ่มดำเนินการจริง
-        if (cr.getStatus() != ChangeStatus.DRAFT && cr.getStatus() != ChangeStatus.SUBMITTED) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.DRAFT && cr.getStatus() != ChangeStatus.SUBMITTED) {
             throw new IllegalStateException("ไม่สามารถยกเลิกคำร้องที่เริ่มดำเนินการแล้วได้");
         }
 
@@ -1254,7 +1483,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
-        if (cr.getStatus() != ChangeStatus.CLOSED_SUCCESS && cr.getStatus() != ChangeStatus.CLOSED_FAILED) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.CLOSED_SUCCESS && cr.getStatus() != ChangeStatus.CLOSED_FAILED) {
             throw new IllegalStateException("คำร้องนี้ยังไม่ถูกปิด ไม่สามารถลงนามรับทราบได้");
         }
         if (cr.getAcknowledgedBy() != null) {
@@ -1280,7 +1509,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
-        if (cr.getStatus() != ChangeStatus.EXECUTION_FAILED) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.EXECUTION_FAILED) {
             throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในสถานะที่ลองดำเนินการใหม่ได้");
         }
         if (!(isAssignedTo(cr, currentUser) || isSystemOwnerOf(cr, currentUser) || hasRole(currentUser, Role.CHANGE_MANAGER) || hasRole(currentUser, Role.ADMIN))) {
@@ -1303,7 +1532,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
-        if (cr.getStatus() != ChangeStatus.REJECTED) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.REJECTED) {
             throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในสถานะที่ถูกปฏิเสธ");
         }
         if (!cr.getRequester().getId().equals(currentUser.getId())) {
@@ -1317,7 +1546,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         cr.setUrgencyLevel(dto.getUrgency());
         cr.setRequesterUrgency(dto.getUrgency());
         cr.setSystem(system);
-        cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
+        if (dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
         if (dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if (dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
         if (cr.getChangeCategory() == null) {
@@ -1451,7 +1680,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ChangeRequestResponseDto logMonitoring(UUID id, MonitoringLogDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
-        if (cr.getStatus() != ChangeStatus.MONITORING) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.MONITORING) {
             throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในช่วงเฝ้าระวัง");
         }
         if (!(isSystemOwnerOf(cr, currentUser) || isAssignedTo(cr, currentUser) || hasRole(currentUser, Role.CHANGE_MANAGER) || hasRole(currentUser, Role.ADMIN))) {
@@ -1470,7 +1699,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ChangeRequestResponseDto reportMonitoringIssue(UUID id, MonitoringLogDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
-        if (cr.getStatus() != ChangeStatus.MONITORING) {
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.MONITORING) {
             throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในช่วงเฝ้าระวัง");
         }
         requireSystemOwner(cr, currentUser);
@@ -1509,6 +1738,30 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
      * - ถ้า CR มีระบบ + changeCategory → ต้องมี system_owner_assignment ตรง (user, system, สาย)
      * - ถ้า CR ไม่มี category (ข้อมูลเก่า) → fallback เป็นเจ้าของระบบเดิม (systems.system_owner_id)
      */
+    /** ถ้า (ระบบ + สาย) ยังไม่มี System Owner → แจ้งเตือน CM/Admin และห้ามบันทึก/ส่งคำร้อง */
+    private void requireSystemOwnerConfigured(ChangeRequest cr) {
+        if (cr.getSystem() == null || cr.getChangeCategory() == null
+                || systemOwnerAssignmentService.hasOwner(cr.getSystem().getSystemId(), cr.getChangeCategory())) {
+            return;
+        }
+        String side = cr.getChangeCategory() == ChangeCategory.HARDWARE ? "Hardware" : "Application";
+        String sys = cr.getSystem().getName();
+        String code = cr.getChangeCode() != null ? cr.getChangeCode() : "(ร่าง)";
+        String alert = "คำร้อง " + code + ": ระบบ \"" + sys + "\" ยังไม่มี System Owner สาย " + side
+                + " — กรุณาแจ้งผู้ดูแลระบบเพื่อตั้งค่า System Owner ของระบบนี้ก่อน จึงจะบันทึก/ส่งคำร้องได้";
+        // แจ้งเตือน "ผู้ร้องขอ (ผู้เพิ่มคำร้อง)" เสมอ แม้จะเป็นผู้กดเอง
+        try {
+            User requester = cr.getRequester();
+            if (requester != null && requester.getId() != null) {
+                notificationService.notifyIndependent(requester, cr, alert);
+            }
+        } catch (Exception ignored) {
+            // แจ้งเตือนไม่ใช่ส่วนบังคับ — อย่าให้กระทบการบล็อก
+        }
+        throw new IllegalStateException("ระบบ \"" + sys + "\" ยังไม่มี System Owner สาย " + side
+                + " — กรุณาตั้งค่า System Owner ของระบบนี้ก่อนบันทึก/ส่งคำร้อง");
+    }
+
     private boolean isAssignedToChangeRequest(User user, ChangeRequest cr) {
         if (user == null || cr == null) {
             return false;
@@ -1552,6 +1805,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 cr.getChangeRequestAssignees().stream()
                         .anyMatch(assignee -> assignee.getUser() != null
                                 && assignee.getUser().getId().equals(user.getId()))) {
+            return true;
+        }
+
+        // Major (ISMS-3FM-011): CAB เป็นบทบาทระดับองค์กร ต้องเข้าถึงคำร้อง Major ได้ (ไม่กระทบ Minor/Standard)
+        if (cr.getChangeType() == ChangeType.MAJOR && hasRole(user, Role.CAB)) {
             return true;
         }
 

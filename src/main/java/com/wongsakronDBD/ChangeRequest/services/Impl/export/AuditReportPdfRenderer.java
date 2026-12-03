@@ -1,10 +1,11 @@
 package com.wongsakronDBD.ChangeRequest.services.Impl.export;
 
-import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditItemDto;
-import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditExportRow;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditItemDto;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -25,6 +26,7 @@ import java.io.InputStream;
 import java.text.BreakIterator;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,8 +34,13 @@ import java.util.Map;
 
 /**
  * สร้าง "รายงานสรุปการเปลี่ยนแปลงระบบ (Change Request)" สำหรับผู้บริหาร (PDFBox)
- * - หน้าปก / Executive Summary / กราฟ (วาดเอง) / ตารางรายละเอียดจัดกลุ่มตามระบบ
- * - ใช้ฟอนต์ไทย THSarabunNew (embed) + โทนสีม่วง/indigo ของระบบ
+ *
+ * ลำดับหน้า: ปก → (สารบัญ) → Executive Summary → สัดส่วนตามประเภท (Major/Minor/Standard/Emergency)
+ *            → ผู้มีส่วนร่วม → ความเสี่ยง/Rollback → Bottleneck → แนวโน้ม/Heatmap
+ *            → รายละเอียดคำร้อง (จัดกลุ่ม ประเภท → ระบบ)
+ *
+ * ออกแบบ: โทนม่วง/indigo, การ์ดมุมโค้ง + เงา, แถบหัวหน้า, สีประจำประเภทใช้ร่วมกับ Excel (AuditTypeStats)
+ * ฟอนต์ไทย THSarabunNew (embed)
  */
 @Component
 public class AuditReportPdfRenderer {
@@ -51,12 +58,18 @@ public class AuditReportPdfRenderer {
     private static final Color MUTED = new Color(0x64, 0x74, 0x8B);
     private static final Color LIGHT = new Color(0xF1, 0xF5, 0xF9);
     private static final Color BORDER = new Color(0xE2, 0xE8, 0xF0);
+    private static final Color SHADOW = new Color(0xE8, 0xEC, 0xF4);
     private static final Color EMERALD = new Color(0x10, 0xB9, 0x81);
     private static final Color AMBER = new Color(0xF5, 0x9E, 0x0B);
     private static final Color ROSE = new Color(0xE1, 0x1D, 0x48);
     private static final Color CYAN = new Color(0x08, 0x91, 0xB2);
 
     private static final int MAX_TABLE_ROWS = 300;
+    private static final float ROW_H = 17f;
+    /** ความสูงต่อบรรทัดเมื่อข้อความในแถวตารางรายละเอียดต้องขึ้นบรรทัดใหม่ (ยาวเกินคอลัมน์) */
+    private static final float ROW_LINE_H = 12f;
+    /** เส้นตายล่างของเนื้อหา (เหนือเส้น footer ที่ y=38) — เนื้อหาต้องไม่ต่ำกว่านี้ */
+    private static final float CONTENT_BOTTOM = 48f;
 
     // ---- Font size scale (สม่ำเสมอทั้งเอกสาร) ----
     private static final float S_TITLE = 28f;   // ชื่อรายงาน (หน้าปก)
@@ -67,7 +80,7 @@ public class AuditReportPdfRenderer {
     private static final float S_SMALL = 9f;    // ตาราง/footer/meta
 
     private static final Color CHIP_BG = new Color(0xEE, 0xEA, 0xFE);
-    private static final Color WM = new Color(0xEA, 0xED, 0xF6);
+    private static final Color WM = new Color(0xEA, 0xED, 0xF6); // สี watermark
 
     private final String regularFontLocation;
     private final String boldFontLocation;
@@ -91,9 +104,27 @@ public class AuditReportPdfRenderer {
                 bold = font;
             }
 
-            coverPage(doc, font, bold, m);
+            // ---- สถิติแยกตามประเภท (คำนวณจาก rows) + map เลขที่คำขอ → ประเภท (ใช้กับตารางรายละเอียด) ----
+            List<AuditExportRow> rows = m.getRows() == null ? List.of() : m.getRows();
+            List<AuditTypeStats.TypeStat> types = AuditTypeStats.compute(rows);
+            Map<String, String> typeByCode = new HashMap<>();
+            for (AuditExportRow r : rows) {
+                if (r.getChangeCode() != null) {
+                    typeByCode.put(r.getChangeCode(), AuditTypeStats.keyOf(r));
+                }
+            }
+            long typeTotal = types.stream().mapToLong(AuditTypeStats.TypeStat::total).sum();
+
+            coverPage(doc, font, bold, m, types);
+            // สร้างหน้าสารบัญไว้ที่ index 1 ตั้งแต่ต้น (แล้วเติมเนื้อหาทีหลัง) — เลี่ยงปัญหา insertBefore/หน้าซ้ำ
+            PDPage tocPage = m.isIncludeToc() ? portraitPage(doc) : null;
             int summaryIdx = doc.getNumberOfPages();
             summaryPage(doc, font, bold, m);
+            Integer typeIdx = null;
+            if (typeTotal > 0) {
+                typeIdx = doc.getNumberOfPages();
+                typePage(doc, font, bold, types);
+            }
             Integer peopleIdx = null;
             boolean hasPeople = (m.isIncludeRequesters() && m.getTopRequesters() != null && !m.getTopRequesters().isEmpty())
                     || (m.isIncludeAssignees() && m.getTopAssignees() != null && !m.getTopAssignees().isEmpty());
@@ -119,10 +150,14 @@ public class AuditReportPdfRenderer {
                 trendPage(doc, font, bold, m);
             }
             int detailIdx = doc.getNumberOfPages();
-            detailPages(doc, font, bold, m);
+            detailPages(doc, font, bold, m, types, typeByCode);
 
-            if (m.isIncludeToc() && doc.getNumberOfPages() > 3) {
-                insertToc(doc, font, bold, m, summaryIdx, peopleIdx, riskIdx, bottleneckIdx, trendIdx, detailIdx);
+            if (tocPage != null) {
+                if (doc.getNumberOfPages() > 3) {
+                    fillToc(doc, tocPage, font, bold, summaryIdx, typeIdx, peopleIdx, riskIdx, bottleneckIdx, trendIdx, detailIdx);
+                } else {
+                    doc.getPages().remove(tocPage); // รายงานสั้น — ไม่ต้องมีสารบัญ (กันหน้าเปล่า)
+                }
             }
             if (m.isIncludeWatermark()) {
                 applyWatermarks(doc, font, m);
@@ -139,35 +174,39 @@ public class AuditReportPdfRenderer {
 
     /* ============================== PAGES ============================== */
 
-    /** แทรกหน้าสารบัญที่ตำแหน่งหลังหน้าปก (index 1) — เลขหน้าแสดงเป็นเลขหลังแทรกแล้ว */
-    private void insertToc(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m,
-                           int summaryIdx, Integer peopleIdx, Integer riskIdx, Integer bottleneckIdx, Integer trendIdx, int detailIdx) throws IOException {
-        PDPage toc = portraitPage(doc);
+    /** เติมเนื้อหาสารบัญลงในหน้าที่สร้างไว้แล้ว (index 1) — เลขหน้าแสดงตามตำแหน่งจริงหลังมีสารบัญ */
+    private void fillToc(PDDocument doc, PDPage toc, PDType0Font font, PDType0Font bold,
+                         int summaryIdx, Integer typeIdx, Integer peopleIdx, Integer riskIdx,
+                         Integer bottleneckIdx, Integer trendIdx, int detailIdx) throws IOException {
         PDRectangle box = toc.getMediaBox();
         float w = box.getWidth();
         float margin = 56;
         float y = box.getHeight() - 70;
-        try (PDPageContentStream cs = new PDPageContentStream(doc, toc)) {
+        try (PDPageContentStream cs = new PDPageContentStream(doc, toc, PDPageContentStream.AppendMode.APPEND, true, true)) {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, "สารบัญ (Table of Contents)");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
             y -= 34;
 
             List<String[]> entries = new ArrayList<>();
-            entries.add(new String[]{"บทสรุปผู้บริหาร (Executive Summary)", String.valueOf(summaryIdx + 2)});
+            entries.add(new String[]{"บทสรุปผู้บริหาร (Executive Summary)", String.valueOf(summaryIdx + 1)});
+            if (typeIdx != null) {
+                entries.add(new String[]{"สัดส่วนตามประเภทการเปลี่ยนแปลง (Major / Minor / Standard / Emergency)", String.valueOf(typeIdx + 1)});
+            }
             if (peopleIdx != null) {
-                entries.add(new String[]{"ผู้มีส่วนร่วมมากที่สุด (Requesters / Assignees)", String.valueOf(peopleIdx + 2)});
+                entries.add(new String[]{"ผู้มีส่วนร่วมมากที่สุด (Requesters / Assignees)", String.valueOf(peopleIdx + 1)});
             }
             if (riskIdx != null) {
-                entries.add(new String[]{"ความเสี่ยง & การกู้คืนระบบ (Risk & Rollback)", String.valueOf(riskIdx + 2)});
+                entries.add(new String[]{"ความเสี่ยง & การกู้คืนระบบ (Risk & Rollback)", String.valueOf(riskIdx + 1)});
             }
             if (bottleneckIdx != null) {
-                entries.add(new String[]{"คอขวดของกระบวนการ (Bottleneck)", String.valueOf(bottleneckIdx + 2)});
+                entries.add(new String[]{"คอขวดของกระบวนการ (Bottleneck)", String.valueOf(bottleneckIdx + 1)});
             }
             if (trendIdx != null) {
-                entries.add(new String[]{"แนวโน้ม & ความถี่รายวัน", String.valueOf(trendIdx + 2)});
+                entries.add(new String[]{"แนวโน้ม & ความถี่รายวัน", String.valueOf(trendIdx + 1)});
             }
-            entries.add(new String[]{"รายละเอียดคำร้องทั้งหมด", String.valueOf(detailIdx + 2)});
+            entries.add(new String[]{"รายละเอียดคำร้องทั้งหมด (จัดกลุ่มตามประเภทและระบบ)", String.valueOf(detailIdx + 1)});
 
             for (String[] e : entries) {
                 show(cs, font, S_BODY, INK, margin, y, e[0]);
@@ -177,33 +216,10 @@ public class AuditReportPdfRenderer {
                 y -= 26;
             }
         }
-        doc.getPages().insertBefore(doc.getPage(1), toc);
     }
 
-    /** watermark จางๆ ทุกหน้า (มุมล่างซ้าย เอียงเล็กน้อย) */
-    private void applyWatermarks(PDDocument doc, PDType0Font font, AuditReportModel m) throws IOException {
-        String text = m.getWatermarkText();
-        if (font == null || text == null || text.isBlank()) {
-            return;
-        }
-        int total = doc.getNumberOfPages();
-        for (int i = 0; i < total; i++) {
-            PDPage p = doc.getPage(i);
-            try (PDPageContentStream cs = new PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true, true)) {
-                cs.setNonStrokingColor(WM);
-                cs.beginText();
-                cs.setFont(font, 30);
-                cs.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(24), 120, 150));
-                String wm = supported(font, sanitize(text));
-                if (!wm.isEmpty()) {
-                    cs.showText(wm);
-                }
-                cs.endText();
-            }
-        }
-    }
-
-    private void coverPage(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m) throws IOException {
+    private void coverPage(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m,
+                           List<AuditTypeStats.TypeStat> types) throws IOException {
         PDPage page = portraitPage(doc);
         PDRectangle box = page.getMediaBox();
         float w = box.getWidth();
@@ -211,19 +227,23 @@ public class AuditReportPdfRenderer {
         float margin = 56;
 
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
-            // พื้นหลังส่วนหัว (แบรนด์)
+            // พื้นหลังส่วนหัว (แบรนด์) + แถบไล่โทน
             cs.setNonStrokingColor(INDIGO);
             cs.addRect(0, h - 210, w, 210);
+            cs.fill();
+            cs.setNonStrokingColor(new Color(0x5B, 0x4F, 0xE9));
+            cs.addRect(0, h - 210, w, 70);
             cs.fill();
             cs.setNonStrokingColor(BRAND);
             cs.addRect(0, h - 218, w, 8);
             cs.fill();
+            // วงกลมตกแต่งจาง ๆ มุมขวาบน
+            fillCircle(cs, w - 40, h - 40, 120, new Color(0x63, 0x59, 0xEC));
+            fillCircle(cs, w - 10, h - 150, 60, new Color(0x6D, 0x4B, 0xEF));
 
             // โลโก้ (ถ้ามี) + ชื่อระบบ
             if (!drawLogo(doc, cs, m, margin, h - 96, 40)) {
-                cs.setNonStrokingColor(Color.WHITE);
-                cs.addRect(margin, h - 96, 40, 40);
-                cs.fill();
+                fillRound(cs, margin, h - 96, 40, 40, 9, Color.WHITE);
                 show(cs, bold, 20, INDIGO, margin + 11, h - 82, "CR");
             }
             show(cs, bold, 16, Color.WHITE, margin + 54, h - 74, "Digital Change Request");
@@ -244,23 +264,49 @@ public class AuditReportPdfRenderer {
             if (rangeText.isEmpty()) {
                 rangeText = "ทั้งหมด";
             }
-            List<String> filterLines = wrap(font, 12, filterText, w - margin * 2 - 32);
-            float boxH = 96 + filterLines.size() * 16;
+            // คอลัมน์ค่า (label: value) เริ่มที่ margin+170 ส่วนกล่องกว้าง w-margin*2 มี padding ขวา 16
+            // จึงต้องคำนวณความกว้างที่เหลือจริงให้ wrap/ตัดคำ ไม่ให้ข้อความไหลเกินขอบกล่อง/ขอบกระดาษ
+            float infoValueX = margin + 170;
+            float infoValueMaxW = (margin + (w - margin * 2)) - 16 - infoValueX;
+            List<String> filterLines = wrap(font, 13, filterText, infoValueMaxW);
+            float boxH = 98 + filterLines.size() * 18;
             float boxY = h - 360 - boxH;
             roundedBox(cs, margin, boxY, w - margin * 2, boxH, 10, new Color(0xF7, 0xF8, 0xFE), BORDER);
 
             float ty = h - 386;
-            show(cs, bold, 12, INDIGO, margin + 16, ty, "ช่วงเวลาที่ครอบคลุม");
-            show(cs, font, 12, INK, margin + 170, ty, rangeText);
-            ty -= 22;
-            show(cs, bold, 12, INDIGO, margin + 16, ty, "วันที่ออกรายงาน");
-            show(cs, font, 12, INK, margin + 170, ty, m.getGeneratedAt() == null ? "-" : m.getGeneratedAt().format(DT) + " น.");
-            ty -= 22;
-            show(cs, bold, 12, INDIGO, margin + 16, ty, "ตัวกรองที่ใช้");
+            show(cs, bold, 13, INDIGO, margin + 16, ty, "ช่วงเวลาที่ครอบคลุม");
+            show(cs, font, 13, INK, infoValueX, ty, truncate(font, 13, rangeText, infoValueMaxW));
+            ty -= 23;
+            show(cs, bold, 13, INDIGO, margin + 16, ty, "วันที่ออกรายงาน");
+            show(cs, font, 13, INK, infoValueX, ty,
+                    truncate(font, 13, m.getGeneratedAt() == null ? "-" : m.getGeneratedAt().format(DT) + " น.", infoValueMaxW));
+            ty -= 23;
+            show(cs, bold, 13, INDIGO, margin + 16, ty, "ตัวกรองที่ใช้");
             float fy = ty;
             for (String ln : filterLines) {
-                show(cs, font, 12, MUTED, margin + 170, fy, ln);
-                fy -= 16;
+                show(cs, font, 13, MUTED, infoValueX, fy, ln);
+                fy -= 18;
+            }
+
+            // ชิปสรุปตามประเภท (Major / Minor / Standard / Emergency)
+            if (types != null && !types.isEmpty()) {
+                float chipTop = boxY - 30;
+                show(cs, bold, 12, INDIGO, margin, chipTop + 8, "สัดส่วนตามประเภทการเปลี่ยนแปลง");
+                int n = Math.min(4, types.size());
+                float gap = 10;
+                float cwid = (w - margin * 2 - gap * (n - 1)) / n;
+                for (int i = 0; i < n; i++) {
+                    AuditTypeStats.TypeStat t = types.get(i);
+                    Color tc = new Color(t.rgb());
+                    float cx = margin + i * (cwid + gap);
+                    fillRound(cs, cx, chipTop - 56, cwid, 50, 8, blend(tc, 0.12f));
+                    fillRound(cs, cx, chipTop - 56, 4, 50, 2, tc);
+                    show(cs, bold, 12, tc, cx + 14, chipTop - 22, t.label());
+                    String num = String.valueOf(t.total());
+                    show(cs, bold, 18, INK, cx + 14, chipTop - 44, num);
+                    show(cs, font, S_SMALL, MUTED, cx + 14 + textWidth(bold, 18, num) + 6, chipTop - 44,
+                            "รายการ · " + t.sharePct() + "%");
+                }
             }
 
             // แถบล่าง + หมายเหตุ
@@ -322,6 +368,7 @@ public class AuditReportPdfRenderer {
 
         PDPageContentStream cs = new PDPageContentStream(doc, page);
         try {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, "บทสรุปผู้บริหาร (Executive Summary)");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
@@ -329,15 +376,22 @@ public class AuditReportPdfRenderer {
 
             // Executive narrative (bullet)
             if (m.getNarrative() != null && !m.getNarrative().isEmpty()) {
-                show(cs, bold, S_BODY, INDIGO, margin, y, "สรุปผู้บริหารโดยย่อ");
+                float nTop = y + 14;
+                float nh = 22;
+                for (String line : m.getNarrative()) {
+                    nh += wrap(font, S_BODY, "- " + line, w - margin * 2 - 28).size() * 14;
+                }
+                fillRound(cs, margin, nTop - nh - 4, w - margin * 2, nh + 10, 8, new Color(0xF7, 0xF8, 0xFE));
+                strokeRound(cs, margin, nTop - nh - 4, w - margin * 2, nh + 10, 8, BORDER, 0.8f);
+                show(cs, bold, S_BODY, INDIGO, margin + 14, y, "สรุปผู้บริหารโดยย่อ");
                 y -= 16;
                 for (String line : m.getNarrative()) {
-                    for (String wl : wrap(font, S_BODY, "- " + line, w - margin * 2)) {
-                        show(cs, font, S_BODY, INK, margin, y, wl);
+                    for (String wl : wrap(font, S_BODY, "- " + line, w - margin * 2 - 28)) {
+                        show(cs, font, S_BODY, INK, margin + 14, y, wl);
                         y -= 14;
                     }
                 }
-                y -= 12;
+                y -= 22;
             }
 
             // KPI cards (2 x 3)
@@ -367,11 +421,20 @@ public class AuditReportPdfRenderer {
             }
             y -= 12;
 
-            // trend line (wrap + dynamic height)
+            // trend line (wrap + dynamic height) — เช็คพื้นที่ก่อนวาด ไม่ให้ก้อนข้อความเกิน footer
             if (m.getSummary() != null && m.getSummary().getPrevFrom() != null) {
                 String t = "แนวโน้มเทียบช่วงก่อนหน้า (" + m.getSummary().getPrevFrom().format(D) + " – " + m.getSummary().getPrevTo().format(D) + "): "
                         + m.getSummary().getPrevTotal() + " รายการ" + delta(m.getSummary().getTotal(), m.getSummary().getPrevTotal());
                 List<String> lines = wrap(font, 12, t, w - margin * 2);
+                float neededTrend = lines.size() * 16 + 8;
+                if (y - neededTrend < bottom) {
+                    cs.close();
+                    page = portraitPage(doc);
+                    box = page.getMediaBox();
+                    cs = new PDPageContentStream(doc, page);
+                    topStrip(cs, box);
+                    y = box.getHeight() - 70;
+                }
                 for (String ln : lines) {
                     show(cs, font, 12, MUTED, margin, y, ln);
                     y -= 16;
@@ -379,13 +442,31 @@ public class AuditReportPdfRenderer {
                 y -= 8;
             }
 
-            // status distribution (donut) + legend
+            // status distribution (donut) + legend — ทั้งหัวข้อและกราฟต้องอยู่หน้าเดียวกัน ย้ายทั้งก้อนถ้าไม่พอ
+            float neededDonut = 26 + 176;
+            if (y - neededDonut < bottom) {
+                cs.close();
+                page = portraitPage(doc);
+                box = page.getMediaBox();
+                cs = new PDPageContentStream(doc, page);
+                topStrip(cs, box);
+                y = box.getHeight() - 70;
+            }
             sectionTitle(cs, bold, margin, y, w - margin * 2, "สัดส่วนตามสถานะ");
             y -= 26;
             donutChart(cs, font, bold, margin, y, w - margin * 2, v);
             y -= 176;
 
-            // cross-tab: urgency x impact
+            // cross-tab: urgency x impact — ย้ายทั้งก้อน (หัวข้อ+หัวตาราง+2 แถว) ถ้าพื้นที่ไม่พอ
+            float neededCross = 26 + 22 * 3;
+            if (y - neededCross < bottom) {
+                cs.close();
+                page = portraitPage(doc);
+                box = page.getMediaBox();
+                cs = new PDPageContentStream(doc, page);
+                topStrip(cs, box);
+                y = box.getHeight() - 70;
+            }
             sectionTitle(cs, bold, margin, y, w - margin * 2, "สรุปตามความเร่งด่วน × ระดับผลกระทบ");
             y -= 26;
             y = urgencyImpactTable(cs, font, bold, margin, y, m);
@@ -397,6 +478,7 @@ public class AuditReportPdfRenderer {
                 page = portraitPage(doc);
                 box = page.getMediaBox();
                 cs = new PDPageContentStream(doc, page);
+                topStrip(cs, box);
                 y = box.getHeight() - 70;
             }
             sectionTitle(cs, bold, margin, y, w - margin * 2, "ระบบที่มีการเปลี่ยนแปลงมากที่สุด (Top 5)");
@@ -406,6 +488,288 @@ public class AuditReportPdfRenderer {
             cs.close();
         }
     }
+
+    /* ============================== หน้าแยกตามประเภท ============================== */
+
+    private void typePage(PDDocument doc, PDType0Font font, PDType0Font bold,
+                          List<AuditTypeStats.TypeStat> types) throws IOException {
+        PDPage page = portraitPage(doc);
+        PDRectangle box = page.getMediaBox();
+        float w = box.getWidth();
+        float margin = 56;
+        float bottom = 64;
+        float y = box.getHeight() - 70;
+
+        PDPageContentStream cs = new PDPageContentStream(doc, page);
+        try {
+            topStrip(cs, box);
+            show(cs, bold, S_H1, INDIGO, margin, y, "สัดส่วนตามประเภทการเปลี่ยนแปลง");
+            y -= 12;
+            line(cs, margin, y, w - margin, y, BORDER);
+            y -= 24;
+
+            // ข้อสังเกตสั้น ๆ
+            for (String s : typeInsights(types)) {
+                for (String wl : wrap(font, S_BODY, "- " + s, w - margin * 2)) {
+                    show(cs, font, S_BODY, INK, margin, y, wl);
+                    y -= 14;
+                }
+            }
+            y -= 12;
+
+            sectionTitle(cs, bold, margin, y, w - margin * 2, "สัดส่วนจำนวน CR แยกตามประเภท");
+            y -= 30;
+            y = stackedShareBar(cs, font, bold, margin, y, w - margin * 2, types);
+            y -= 14;
+
+            sectionTitle(cs, bold, margin, y, w - margin * 2, "สรุปรายประเภท");
+            y -= 30;
+            float gap = 14;
+            float cw = (w - margin * 2 - gap) / 2f;
+            float chh = 132;
+            for (int i = 0; i < types.size(); i += 2) {
+                if (y - chh < bottom) {
+                    cs.close();
+                    page = portraitPage(doc);
+                    box = page.getMediaBox();
+                    cs = new PDPageContentStream(doc, page);
+                    topStrip(cs, box);
+                    y = box.getHeight() - 70;
+                }
+                typeCard(cs, font, bold, margin, y, cw, chh, types.get(i));
+                if (i + 1 < types.size()) {
+                    typeCard(cs, font, bold, margin + cw + gap, y, cw, chh, types.get(i + 1));
+                }
+                y -= chh + gap;
+            }
+
+            float need = 30 + 20 + (types.size() + 1) * 20 + 30;
+            if (y - need < bottom) {
+                cs.close();
+                page = portraitPage(doc);
+                box = page.getMediaBox();
+                cs = new PDPageContentStream(doc, page);
+                topStrip(cs, box);
+                y = box.getHeight() - 70;
+            }
+            sectionTitle(cs, bold, margin, y, w - margin * 2, "ตารางเปรียบเทียบระหว่างประเภท");
+            y -= 30;
+            y = typeTable(cs, font, bold, margin, y, types);
+            show(cs, font, S_SMALL, MUTED, margin, y - 6,
+                    "* ยุติ/ยกเลิก รวมคำร้องที่ไม่อนุมัติ  ·  อัตราสำเร็จ = ปิดสำเร็จ ÷ (ปิดสำเร็จ + ยุติ/ยกเลิก)  ·  เฉลี่ย คิดจากรายการที่ปิดแล้ว");
+        } finally {
+            cs.close();
+        }
+    }
+
+    private List<String> typeInsights(List<AuditTypeStats.TypeStat> types) {
+        List<String> out = new ArrayList<>();
+        long all = types.stream().mapToLong(AuditTypeStats.TypeStat::total).sum();
+        if (all <= 0) {
+            out.add("ไม่พบคำร้องตามตัวกรอง จึงไม่มีข้อมูลแยกตามประเภท");
+            return out;
+        }
+        AuditTypeStats.TypeStat top = null;
+        AuditTypeStats.TypeStat fast = null;
+        AuditTypeStats.TypeStat slow = null;
+        AuditTypeStats.TypeStat risk = null;
+        for (AuditTypeStats.TypeStat t : types) {
+            if (top == null || t.total() > top.total()) {
+                top = t;
+            }
+            if (t.avgClosureDays() >= 0) {
+                if (fast == null || t.avgClosureDays() < fast.avgClosureDays()) {
+                    fast = t;
+                }
+                if (slow == null || t.avgClosureDays() > slow.avgClosureDays()) {
+                    slow = t;
+                }
+            }
+            if (t.failed() > 0 && (risk == null || t.failed() > risk.failed())) {
+                risk = t;
+            }
+        }
+        out.add("ประเภทที่มีการยื่นมากที่สุด: " + top.label() + " " + top.total() + " รายการ (" + top.sharePct() + "% ของทั้งหมด)");
+        if (fast != null && slow != null) {
+            if (fast == slow) {
+                out.add("ระยะเวลาปิดเฉลี่ยของ " + fast.label() + ": " + formatDays(fast.avgClosureDays()) + " วัน");
+            } else {
+                out.add("ปิดเร็วที่สุด: " + fast.label() + " (เฉลี่ย " + formatDays(fast.avgClosureDays())
+                        + " วัน)  ·  ช้าที่สุด: " + slow.label() + " (เฉลี่ย " + formatDays(slow.avgClosureDays()) + " วัน)");
+            }
+        }
+        if (risk != null) {
+            out.add("ประเภทที่ยุติ/ไม่อนุมัติ/ยกเลิกมากที่สุด: " + risk.label() + " " + risk.failed() + " รายการ");
+        }
+        return out;
+    }
+
+    /** แถบสัดส่วน 100% แยกตามประเภท + legend — คืน y ถัดจาก legend */
+    private float stackedShareBar(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y, float w,
+                                  List<AuditTypeStats.TypeStat> types) throws IOException {
+        long total = types.stream().mapToLong(AuditTypeStats.TypeStat::total).sum();
+        float h = 26;
+        if (total <= 0) {
+            fillRound(cs, x, y - h, w, h, 6, LIGHT);
+            show(cs, font, S_BODY, MUTED, x + 12, y - 18, "ไม่มีข้อมูล");
+            return y - h - 12;
+        }
+        float cx = x;
+        for (AuditTypeStats.TypeStat t : types) {
+            if (t.total() <= 0) {
+                continue;
+            }
+            float sw = w * t.total() / total;
+            cs.setNonStrokingColor(new Color(t.rgb()));
+            cs.addRect(cx, y - h, Math.max(1f, sw - 1.5f), h);
+            cs.fill();
+            String lbl = t.sharePct() + "%";
+            if (sw > 44) {
+                show(cs, bold, S_BODY, Color.WHITE, cx + sw / 2 - textWidth(bold, S_BODY, lbl) / 2, y - 18, lbl);
+            }
+            cx += sw;
+        }
+        float lx = x;
+        float ly = y - h - 20;
+        for (AuditTypeStats.TypeStat t : types) {
+            String txt = t.label() + "  " + t.total() + " (" + t.sharePct() + "%)";
+            float tw = textWidth(font, S_BODY, txt);
+            if (lx + 16 + tw > x + w) {
+                lx = x;
+                ly -= 16;
+            }
+            fillCircle(cs, lx + 4, ly + 3, 4, new Color(t.rgb()));
+            show(cs, font, S_BODY, INK, lx + 14, ly - 1, txt);
+            lx += 14 + tw + 18;
+        }
+        return ly - 10;
+    }
+
+    /** การ์ดสรุปของแต่ละประเภท — y = ขอบบนของการ์ด */
+    private void typeCard(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y, float w, float h,
+                          AuditTypeStats.TypeStat t) throws IOException {
+        Color tc = new Color(t.rgb());
+        fillRound(cs, x + 1.5f, y - h - 1.5f, w, h, 8, SHADOW);
+        fillRound(cs, x, y - h, w, h, 8, Color.WHITE);
+        strokeRound(cs, x, y - h, w, h, 8, BORDER, 0.8f);
+        fillRound(cs, x + 10, y - h + 12, 4, h - 24, 2, tc);
+
+        float cx = x + 24;
+        float inner = w - 40;
+        show(cs, bold, 14, tc, cx, y - 22, t.label());
+
+        String share = t.sharePct() + "%";
+        float sw = textWidth(bold, S_BODY, share) + 14;
+        fillRound(cs, x + w - sw - 12, y - 26, sw, 16, 8, blend(tc, 0.15f));
+        show(cs, bold, S_BODY, tc, x + w - sw - 5, y - 22, share);
+
+        show(cs, font, S_SMALL, MUTED, cx, y - 35, truncate(font, S_SMALL, t.description(), inner));
+
+        String tot = String.valueOf(t.total());
+        show(cs, bold, 26, INK, cx, y - 66, tot);
+        float tw = textWidth(bold, 26, tot);
+        show(cs, font, S_BODY, MUTED, cx + tw + 6, y - 66, "รายการ");
+        if (t.urgent() > 0) {
+            String u = "เร่งด่วน " + t.urgent();
+            show(cs, font, S_SMALL, ROSE, x + w - 14 - textWidth(font, S_SMALL, u), y - 66, u);
+        }
+
+        float colW = inner / 3f;
+        String[] lb = {"ปิดสำเร็จ", "กำลังดำเนินการ", "ยุติ/ยกเลิก"};
+        long[] vv = {t.closedSuccess(), t.inProgress(), t.failed()};
+        Color[] cc = {EMERALD, AMBER, ROSE};
+        for (int i = 0; i < 3; i++) {
+            show(cs, font, S_SMALL, MUTED, cx + i * colW, y - 86, lb[i]);
+            show(cs, bold, 12, cc[i], cx + i * colW, y - 100, String.valueOf(vv[i]));
+        }
+
+        fillRound(cs, cx, y - 114, inner, 6, 3, LIGHT);
+        if (t.successRatePct() > 0) {
+            fillRound(cs, cx, y - 114, Math.max(6f, inner * t.successRatePct() / 100f), 6, 3, tc);
+        }
+        String cap = t.successRatePct() < 0 ? "ยังไม่มีรายการที่จบ" : "อัตราปิดสำเร็จ " + t.successRatePct() + "%";
+        if (t.avgClosureDays() >= 0) {
+            cap += "  ·  เฉลี่ยปิด " + formatDays(t.avgClosureDays()) + " วัน";
+        }
+        show(cs, font, S_SMALL, MUTED, cx, y - 127, cap);
+    }
+
+    /** ตารางเปรียบเทียบประเภท — คืน y ของแถวล่างสุด */
+    private float typeTable(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y,
+                            List<AuditTypeStats.TypeStat> types) throws IOException {
+        float[] cols = {92, 46, 52, 60, 58, 34, 46, 48, 47};
+        String[] heads = {"ประเภท", "ทั้งหมด", "ปิดสำเร็จ", "กำลังดำเนินการ", "ยุติ/ยกเลิก*", "ร่าง", "เร่งด่วน", "อัตราสำเร็จ", "เฉลี่ย (วัน)"};
+        float rowH = 20;
+        float tw = totalWidth(cols);
+
+        cs.setNonStrokingColor(INDIGO);
+        cs.addRect(x, y - 4, tw, rowH);
+        cs.fill();
+        float cx = x + 6;
+        for (int i = 0; i < heads.length; i++) {
+            show(cs, bold, S_SMALL, Color.WHITE, cx, y + 2, truncate(bold, S_SMALL, heads[i], cols[i] - 8));
+            cx += cols[i];
+        }
+        y -= rowH;
+
+        long sT = 0, sOk = 0, sP = 0, sF = 0, sD = 0, sU = 0, sC = 0;
+        double sDays = 0;
+        boolean alt = false;
+        for (AuditTypeStats.TypeStat t : types) {
+            if (alt) {
+                cs.setNonStrokingColor(new Color(0xFA, 0xFB, 0xFD));
+                cs.addRect(x, y - 4, tw, rowH);
+                cs.fill();
+            }
+            Color tc = new Color(t.rgb());
+            fillCircle(cs, x + 11, y + 5, 3.5f, tc);
+            show(cs, bold, S_SMALL, tc, x + 20, y + 2, t.label());
+            String[] vals = {
+                    String.valueOf(t.total()), String.valueOf(t.closedSuccess()), String.valueOf(t.inProgress()),
+                    String.valueOf(t.failed()), String.valueOf(t.draft()), String.valueOf(t.urgent()),
+                    t.successRatePct() < 0 ? "-" : t.successRatePct() + "%",
+                    t.avgClosureDays() < 0 ? "-" : formatDays(t.avgClosureDays())};
+            cx = x + 6 + cols[0];
+            for (int i = 0; i < vals.length; i++) {
+                show(cs, font, S_SMALL, INK, cx, y + 2, vals[i]);
+                cx += cols[i + 1];
+            }
+            line(cs, x, y - 4, x + tw, y - 4, BORDER);
+            sT += t.total();
+            sOk += t.closedSuccess();
+            sP += t.inProgress();
+            sF += t.failed();
+            sD += t.draft();
+            sU += t.urgent();
+            sC += t.closedCount();
+            if (t.avgClosureDays() >= 0) {
+                sDays += t.avgClosureDays() * t.closedCount();
+            }
+            y -= rowH;
+            alt = !alt;
+        }
+
+        // แถวรวม
+        cs.setNonStrokingColor(LIGHT);
+        cs.addRect(x, y - 4, tw, rowH);
+        cs.fill();
+        show(cs, bold, S_SMALL, INDIGO, x + 20, y + 2, "รวม");
+        String[] tv = {
+                String.valueOf(sT), String.valueOf(sOk), String.valueOf(sP), String.valueOf(sF),
+                String.valueOf(sD), String.valueOf(sU),
+                (sOk + sF) == 0 ? "-" : Math.round(sOk * 100.0 / (sOk + sF)) + "%",
+                sC == 0 ? "-" : formatDays(sDays / sC)};
+        cx = x + 6 + cols[0];
+        for (int i = 0; i < tv.length; i++) {
+            show(cs, bold, S_SMALL, INDIGO, cx, y + 2, tv[i]);
+            cx += cols[i + 1];
+        }
+        line(cs, x, y - 4, x + tw, y - 4, INDIGO);
+        y -= rowH;
+        return y;
+    }
+
+    /* ============================== แนวโน้ม / ผู้มีส่วนร่วม ============================== */
 
     private void trendPage(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m) throws IOException {
         PDPage page = portraitPage(doc);
@@ -421,6 +785,7 @@ public class AuditReportPdfRenderer {
         }
 
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, quarterly ? "แนวโน้มจำนวน CR ต่อไตรมาส" : "แนวโน้มจำนวน CR ต่อเดือน");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
@@ -439,6 +804,7 @@ public class AuditReportPdfRenderer {
             float hw = hb.getWidth();
             float hy = hb.getHeight() - 70;
             try (PDPageContentStream cs = new PDPageContentStream(doc, hp)) {
+                topStrip(cs, hb);
                 show(cs, bold, S_H1, INDIGO, margin, hy, "ความถี่การยื่นคำขอรายวัน (Heatmap)");
                 hy -= 12;
                 line(cs, margin, hy, hw - margin, hy, BORDER);
@@ -573,6 +939,7 @@ public class AuditReportPdfRenderer {
         float margin = 56;
         float y = box.getHeight() - 70;
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, "ผู้มีส่วนร่วมมากที่สุด");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
@@ -615,102 +982,161 @@ public class AuditReportPdfRenderer {
         }
     }
 
-    private void detailPages(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m) throws IOException {
+    /* ============================== ตารางรายละเอียด (ประเภท → ระบบ) ============================== */
+
+    private static final class Cur {
+        PDPage page;
+        PDPageContentStream cs;
+        float y;
+    }
+
+    private void detailPages(PDDocument doc, PDType0Font font, PDType0Font bold, AuditReportModel m,
+                             List<AuditTypeStats.TypeStat> types, Map<String, String> typeByCode) throws IOException {
         List<AuditItemDto> items = m.getItems() == null ? List.of() : m.getItems();
         if (items.isEmpty()) {
             PDPage page = landscapePage(doc);
             PDRectangle box = page.getMediaBox();
             try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                topStrip(cs, box);
                 show(cs, bold, 18, INDIGO, 40, box.getHeight() - 60, "รายละเอียดคำร้อง");
                 show(cs, font, 12, MUTED, 40, box.getHeight() - 90, "ไม่พบรายการตามตัวกรอง");
             }
             return;
         }
 
-        // group by system (preserve order)
-        Map<String, List<AuditItemDto>> groups = new LinkedHashMap<>();
+        // ประเภท → ระบบ → รายการ (คงลำดับ ประเภทตาม AuditTypeStats)
+        Map<String, Map<String, List<AuditItemDto>>> byType = new LinkedHashMap<>();
+        for (AuditTypeStats.TypeStat t : types) {
+            byType.put(t.key(), new LinkedHashMap<>());
+        }
         for (AuditItemDto it : items) {
-            groups.computeIfAbsent(it.getSystemName() == null ? "ไม่ระบุระบบ" : it.getSystemName(), k -> new ArrayList<>()).add(it);
+            String tk = typeByCode.getOrDefault(safe(it.getChangeCode()), "UNKNOWN");
+            String sys = it.getSystemName() == null || it.getSystemName().isBlank() ? "ไม่ระบุระบบ" : it.getSystemName();
+            byType.computeIfAbsent(tk, k -> new LinkedHashMap<>())
+                    .computeIfAbsent(sys, k -> new ArrayList<>()).add(it);
         }
 
-        float[] cols = {92, 210, 120, 86, 74, 74, 92, 60};
-        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
-
-        PDPage page = landscapePage(doc);
-        PDRectangle box = page.getMediaBox();
+        // 770 = A4 แนวนอน (842) − ขอบซ้ายขวา 36
+        final float[] cols = {84, 170, 100, 58, 86, 56, 56, 84, 76};
+        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "ประเภท", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
         float margin = 36;
-        float rowH = 17;
-        float y = box.getHeight() - 60;
 
-        PDPageContentStream cs = new PDPageContentStream(doc, page);
+        Cur c = new Cur();
         try {
-            show(cs, bold, 18, INDIGO, margin, y, "รายละเอียดคำร้องทั้งหมด (จัดกลุ่มตามระบบ)");
-            y -= 26;
-            tableHeader(cs, bold, margin, y, cols, heads);
-            y -= rowH;
-
+            newDetailPage(doc, bold, c, cols, heads, margin, true);
             int shown = 0;
-            for (Map.Entry<String, List<AuditItemDto>> g : groups.entrySet()) {
-                // group header row
-                if (y < margin + rowH * 2) {
-                    cs.close();
-                    page = landscapePage(doc);
-                    box = page.getMediaBox();
-                    cs = new PDPageContentStream(doc, page);
-                    y = box.getHeight() - 60;
-                    tableHeader(cs, bold, margin, y, cols, heads);
-                    y -= rowH;
-                }
-                groupHeader(cs, bold, margin, y, cols, safe(g.getKey()) + "  (" + g.getValue().size() + " รายการ)");
-                y -= rowH;
+            boolean cut = false;
 
-                boolean rowAlt = false;
-                for (AuditItemDto it : g.getValue()) {
-                    if (shown >= MAX_TABLE_ROWS) {
-                        break;
-                    }
-                    if (y < margin + rowH) {
-                        cs.close();
-                        page = landscapePage(doc);
-                        box = page.getMediaBox();
-                        cs = new PDPageContentStream(doc, page);
-                        y = box.getHeight() - 60;
-                        tableHeader(cs, bold, margin, y, cols, heads);
-                        y -= rowH;
-                        // หัวกลุ่มซ้ำ + (ต่อ) เมื่อตัดขึ้นหน้าใหม่กลางกลุ่มเดิม
-                        groupHeader(cs, bold, margin, y, cols, safe(g.getKey()) + "  (ต่อ)");
-                        y -= rowH;
-                        rowAlt = false;
-                    }
-                    tableRow(cs, font, margin, y, cols, new String[]{
-                            safe(it.getChangeCode()), safe(it.getTitle()), safe(it.getSystemName()),
-                            statusLabel(it.getStatus()), it.getCreatedAt() != null ? D.format(it.getCreatedAt().toLocalDate()) : "—",
-                            it.getClosedAt() != null ? D.format(it.getClosedAt().toLocalDate()) : "—",
-                            safe(it.getRequesterName()), String.join(", ", it.getAssigneeNames() == null ? List.of() : it.getAssigneeNames())
-                    }, rowAlt);
-                    rowAlt = !rowAlt;
-                    y -= rowH;
-                    shown++;
+            outer:
+            for (Map.Entry<String, Map<String, List<AuditItemDto>>> te : byType.entrySet()) {
+                if (te.getValue().isEmpty()) {
+                    continue;
                 }
-                if (shown >= MAX_TABLE_ROWS) {
-                    break;
+                String tk = te.getKey();
+                Color tc = new Color(AuditTypeStats.rgb(tk));
+                String tLabel = AuditTypeStats.label(tk);
+                int tCount = 0;
+                for (List<AuditItemDto> l : te.getValue().values()) {
+                    tCount += l.size();
                 }
+
+                // คำนวณความสูงของแถวแรกจริงๆ ก่อนตัดสินใจขึ้นหน้าใหม่ — กันไม่ให้แถบหัวข้อ/หัวระบบ
+                // ลอยค้างท้ายหน้าโดยที่แถวแรกของมัน (ซึ่งอาจขึ้นหลายบรรทัดเพราะข้อความยาว) ล้นไปอีกหน้า
+                Map.Entry<String, List<AuditItemDto>> firstSys = te.getValue().entrySet().iterator().next();
+                AuditItemDto firstItem = firstSys.getValue().isEmpty() ? null : firstSys.getValue().get(0);
+                float firstRowH = firstItem == null ? ROW_H : rowHeightFor(font, cols, rowValsFor(tLabel, firstItem));
+                float neededForType = (ROW_H + 3) + ROW_H + firstRowH;
+                if (c.y < CONTENT_BOTTOM + neededForType) {
+                    newDetailPage(doc, bold, c, cols, heads, margin, false);
+                }
+                typeBand(c.cs, bold, margin, c.y, cols, tLabel + "   ·   " + tCount + " รายการ", tc);
+                c.y -= ROW_H + 3;
+
+                for (Map.Entry<String, List<AuditItemDto>> se : te.getValue().entrySet()) {
+                    AuditItemDto firstOfGroup = se.getValue().isEmpty() ? null : se.getValue().get(0);
+                    float firstGroupRowH = firstOfGroup == null ? ROW_H : rowHeightFor(font, cols, rowValsFor(tLabel, firstOfGroup));
+                    float neededForGroup = ROW_H + firstGroupRowH;
+                    if (c.y < CONTENT_BOTTOM + neededForGroup) {
+                        newDetailPage(doc, bold, c, cols, heads, margin, false);
+                        typeBand(c.cs, bold, margin, c.y, cols, tLabel + "   (ต่อ)", tc);
+                        c.y -= ROW_H + 3;
+                    }
+                    groupHeader(c.cs, bold, margin, c.y, cols, "ระบบ: " + safe(se.getKey()) + "  (" + se.getValue().size() + " รายการ)");
+                    c.y -= ROW_H;
+
+                    boolean rowAlt = false;
+                    for (AuditItemDto it : se.getValue()) {
+                        if (shown >= MAX_TABLE_ROWS) {
+                            cut = true;
+                            break outer;
+                        }
+                        String[] vals = rowValsFor(tLabel, it);
+                        float rowH = rowHeightFor(font, cols, vals);
+                        if (c.y - rowH < CONTENT_BOTTOM) {
+                            newDetailPage(doc, bold, c, cols, heads, margin, false);
+                            typeBand(c.cs, bold, margin, c.y, cols, tLabel + "   (ต่อ)", tc);
+                            c.y -= ROW_H + 3;
+                            groupHeader(c.cs, bold, margin, c.y, cols, "ระบบ: " + safe(se.getKey()) + "  (ต่อ)");
+                            c.y -= ROW_H;
+                            rowAlt = false;
+                        }
+                        tableRow(c.cs, font, bold, margin, c.y, cols, vals, rowAlt, tc, rowH);
+                        rowAlt = !rowAlt;
+                        c.y -= rowH;
+                        shown++;
+                    }
+                }
+                c.y -= 4;
             }
 
-            if (m.getTruncatedCount() > 0) {
-                y -= 6;
-                show(cs, font, 11, ROSE, margin, y, "หมายเหตุ: แสดง " + MAX_TABLE_ROWS + " รายการแรก — ดูรายละเอียดทั้งหมดได้ในไฟล์ Excel");
+            if (m.getTruncatedCount() > 0 || cut) {
+                // กัน "หมายเหตุ" ไปชน footer — ถ้าไม่พอก็ขึ้นหน้าใหม่ก่อน
+                if (c.y - 16 < CONTENT_BOTTOM) {
+                    newDetailPage(doc, bold, c, cols, heads, margin, false);
+                }
+                c.y -= 6;
+                show(c.cs, font, 11, ROSE, margin, c.y, "หมายเหตุ: แสดง " + MAX_TABLE_ROWS + " รายการแรก — ดูรายละเอียดทั้งหมดได้ในไฟล์ Excel");
             }
         } finally {
-            cs.close();
+            if (c.cs != null) {
+                c.cs.close();
+            }
         }
+    }
+
+    private void newDetailPage(PDDocument doc, PDType0Font bold, Cur c, float[] cols, String[] heads,
+                               float margin, boolean first) throws IOException {
+        if (c.cs != null) {
+            c.cs.close();
+        }
+        c.page = landscapePage(doc);
+        c.cs = new PDPageContentStream(doc, c.page);
+        PDRectangle box = c.page.getMediaBox();
+        topStrip(c.cs, box);
+        c.y = box.getHeight() - 60;
+        show(c.cs, bold, 18, INDIGO, margin, c.y,
+                first ? "รายละเอียดคำร้องทั้งหมด (จัดกลุ่มตามประเภทและระบบ)" : "รายละเอียดคำร้อง (ต่อ)");
+        c.y -= 26;
+        tableHeader(c.cs, bold, margin, c.y, cols, heads);
+        c.y -= ROW_H;
+    }
+
+    /** แถบหัวประเภท: พื้นจางตามสีประเภท + แถบสีเข้มด้านซ้าย */
+    private void typeBand(PDPageContentStream cs, PDType0Font bold, float x, float y, float[] cols, String label, Color tc) throws IOException {
+        cs.setNonStrokingColor(blend(tc, 0.14f));
+        cs.addRect(x, y - 4, totalWidth(cols), ROW_H);
+        cs.fill();
+        cs.setNonStrokingColor(tc);
+        cs.addRect(x, y - 4, 4, ROW_H);
+        cs.fill();
+        show(cs, bold, 11, tc, x + 12, y + 1, label);
     }
 
     private void groupHeader(PDPageContentStream cs, PDType0Font bold, float margin, float y, float[] cols, String label) throws IOException {
         cs.setNonStrokingColor(LIGHT);
-        cs.addRect(margin, y - 4, totalWidth(cols), 17);
+        cs.addRect(margin, y - 4, totalWidth(cols), ROW_H);
         cs.fill();
-        show(cs, bold, 11, INDIGO, margin + 6, y + 1, label);
+        show(cs, bold, 10, INDIGO, margin + 14, y + 1, label);
     }
 
     /* ============================== DRAW HELPERS ============================== */
@@ -740,22 +1166,15 @@ public class AuditReportPdfRenderer {
         kpiText(cs, font, bold, x, y, w, h, label, value, accent, null);
     }
 
+    /** การ์ด KPI มุมโค้ง + เงาบาง + แถบสีด้านซ้าย */
     private void kpiText(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y, float w, float h,
                          String label, String value, Color accent, Integer trendPct) throws IOException {
-        cs.setNonStrokingColor(new Color(0xFB, 0xFC, 0xFE));
-        cs.addRect(x, y - h, w, h);
-        cs.fill();
-        cs.setStrokingColor(BORDER);
-        cs.setLineWidth(0.8f);
-        cs.addRect(x, y - h, w, h);
-        cs.stroke();
-        cs.setNonStrokingColor(accent);
-        cs.addRect(x, y - 4, w, 4);
-        cs.fill();
-        cs.addRect(x, y - h, 4, h);
-        cs.fill();
-        show(cs, font, S_BODY, MUTED, x + 14, y - 20, label);
-        float vx = x + 14;
+        fillRound(cs, x + 1.5f, y - h - 1.5f, w, h, 8, SHADOW);
+        fillRound(cs, x, y - h, w, h, 8, Color.WHITE);
+        strokeRound(cs, x, y - h, w, h, 8, BORDER, 0.8f);
+        fillRound(cs, x + 10, y - h + 12, 4, h - 24, 2, accent);
+        show(cs, font, S_BODY, MUTED, x + 24, y - 20, label);
+        float vx = x + 24;
         float vy = y - 54;
         show(cs, bold, S_KPI, accent, vx, vy, value);
         if (trendPct != null && trendPct != 0) {
@@ -771,24 +1190,61 @@ public class AuditReportPdfRenderer {
         float tw = textWidth(bold, S_H2, text);
         float chipW = tw + 22;
         float chipH = 20;
-        cs.setNonStrokingColor(CHIP_BG);
-        cs.addRect(x, y - 4, chipW, chipH);
-        cs.fill();
-        cs.setNonStrokingColor(BRAND);
-        cs.addRect(x, y - 4, 3, chipH);
-        cs.fill();
+        fillRound(cs, x, y - 4, chipW, chipH, 5, CHIP_BG);
+        fillRound(cs, x, y - 4, 3, chipH, 1.5f, BRAND);
         show(cs, bold, S_H2, INDIGO, x + 11, y + 2, text);
         line(cs, x + chipW + 10, y + 6, x + w, y + 6, BORDER);
     }
 
-    private void roundedBox(PDPageContentStream cs, float x, float y, float w, float h, float r, Color fill, Color border) throws IOException {
-        cs.setNonStrokingColor(fill);
-        cs.addRect(x, y, w, h);
+    /** แถบสีบนสุดของทุกหน้าเนื้อหา */
+    private void topStrip(PDPageContentStream cs, PDRectangle box) throws IOException {
+        cs.setNonStrokingColor(INDIGO);
+        cs.addRect(0, box.getHeight() - 8, box.getWidth(), 8);
         cs.fill();
-        cs.setStrokingColor(border);
-        cs.setLineWidth(0.9f);
-        cs.addRect(x, y, w, h);
+        cs.setNonStrokingColor(BRAND);
+        cs.addRect(0, box.getHeight() - 11, box.getWidth(), 3);
+        cs.fill();
+    }
+
+    /** ผสมสีกับสีขาว (ratio 0..1 ยิ่งน้อยยิ่งจาง) */
+    private Color blend(Color c, float ratio) {
+        int r = Math.round(255 - (255 - c.getRed()) * ratio);
+        int g = Math.round(255 - (255 - c.getGreen()) * ratio);
+        int b = Math.round(255 - (255 - c.getBlue()) * ratio);
+        return new Color(r, g, b);
+    }
+
+    private void roundPath(PDPageContentStream cs, float x, float y, float w, float h, float r) throws IOException {
+        float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+        float k = 0.5523f * rr;
+        cs.moveTo(x + rr, y);
+        cs.lineTo(x + w - rr, y);
+        cs.curveTo(x + w - rr + k, y, x + w, y + rr - k, x + w, y + rr);
+        cs.lineTo(x + w, y + h - rr);
+        cs.curveTo(x + w, y + h - rr + k, x + w - rr + k, y + h, x + w - rr, y + h);
+        cs.lineTo(x + rr, y + h);
+        cs.curveTo(x + rr - k, y + h, x, y + h - rr + k, x, y + h - rr);
+        cs.lineTo(x, y + rr);
+        cs.curveTo(x, y + rr - k, x + rr - k, y, x + rr, y);
+        cs.closePath();
+    }
+
+    private void fillRound(PDPageContentStream cs, float x, float y, float w, float h, float r, Color fill) throws IOException {
+        cs.setNonStrokingColor(fill);
+        roundPath(cs, x, y, w, h, r);
+        cs.fill();
+    }
+
+    private void strokeRound(PDPageContentStream cs, float x, float y, float w, float h, float r, Color stroke, float lw) throws IOException {
+        cs.setStrokingColor(stroke);
+        cs.setLineWidth(lw);
+        roundPath(cs, x, y, w, h, r);
         cs.stroke();
+    }
+
+    private void roundedBox(PDPageContentStream cs, float x, float y, float w, float h, float r, Color fill, Color border) throws IOException {
+        fillRound(cs, x, y, w, h, r, fill);
+        strokeRound(cs, x, y, w, h, r, border, 0.9f);
     }
 
     /** หน้าคอขวดของกระบวนการ (Bottleneck) — แท่งแนวนอนเรียงมาก→น้อย */
@@ -799,6 +1255,7 @@ public class AuditReportPdfRenderer {
         float margin = 56;
         float y = box.getHeight() - 70;
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, "คอขวดของกระบวนการ (Bottleneck Analysis)");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
@@ -837,9 +1294,7 @@ public class AuditReportPdfRenderer {
             }
             show(cs, font, S_BODY, INK, x, by + 3, truncate(font, S_BODY, safe(ph.getLabel()), labelW - 8));
             float bw = (float) (barArea * ph.getAvgDays() / max);
-            cs.setNonStrokingColor(i == 0 ? ROSE : BRAND);
-            cs.addRect(x + labelW, by, bw, barH);
-            cs.fill();
+            fillRound(cs, x + labelW, by, Math.max(4f, bw), barH, 4, i == 0 ? ROSE : BRAND);
             show(cs, bold, S_BODY, i == 0 ? ROSE : INDIGO, x + labelW + bw + 6, by + 3,
                     formatDays(ph.getAvgDays()) + " " + unit);
         }
@@ -853,6 +1308,7 @@ public class AuditReportPdfRenderer {
         float margin = 56;
         float y = box.getHeight() - 70;
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+            topStrip(cs, box);
             show(cs, bold, S_H1, INDIGO, margin, y, "ความเสี่ยง & การกู้คืนระบบ");
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
@@ -949,9 +1405,7 @@ public class AuditReportPdfRenderer {
         float lx = x + d + 40;
         float ly = y - 16;
         for (int i = 0; i < vals.length; i++) {
-            cs.setNonStrokingColor(colors[i]);
-            cs.addRect(lx, ly - 2, 10, 10);
-            cs.fill();
+            fillRound(cs, lx, ly - 2, 10, 10, 3, colors[i]);
             int pct = (int) Math.round(vals[i] * 100.0 / total);
             show(cs, font, S_BODY, INK, lx + 16, ly - 1, labels[i] + "  " + vals[i] + " (" + pct + "%)");
             ly -= 22;
@@ -1026,15 +1480,13 @@ public class AuditReportPdfRenderer {
      * คืนค่า y ของแถวล่างสุดที่วาด
      */
     private float urgencyImpactTable(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y, AuditReportModel m) throws IOException {
-        List<com.wongsakronDBD.ChangeRequest.domain.dtos.AuditExportRow> rows =
-                m.getRows() == null ? List.of() : m.getRows();
-        String[] impLabels = {"ต่ำ (LOW)", "ปานกลาง (MEDIUM)", "สูง (HIGH)"};
+        List<AuditExportRow> rows = m.getRows() == null ? List.of() : m.getRows();
+        String[] impLabels = {"ปานกลาง (MEDIUM)", "สูง (HIGH)"};
         String[] urgLabels = {"เร่งด่วน", "ไม่เร่งด่วน"};
-        long[][] grid = new long[2][3];
+        long[][] grid = new long[2][2];
         for (var r : rows) {
             int ri = r.getUrgency() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel.URGENT ? 0 : 1;
-            int ci = r.getImpactLevel() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel.LOW ? 0
-                    : r.getImpactLevel() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel.HIGH ? 2 : 1;
+            int ci = r.getImpactLevel() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel.HIGH ? 1 : 0;
             grid[ri][ci]++;
         }
         float colW = 110;
@@ -1042,7 +1494,7 @@ public class AuditReportPdfRenderer {
         float rowH = 22;
         // header
         cs.setNonStrokingColor(INDIGO);
-        cs.addRect(x, y - 4, firstW + colW * 3, rowH);
+        cs.addRect(x, y - 4, firstW + colW * 2, rowH);
         cs.fill();
         float cx = x + 6;
         show(cs, bold, 10, Color.WHITE, cx, y + 2, "ความเร่งด่วน \\ ผลกระทบ");
@@ -1054,15 +1506,15 @@ public class AuditReportPdfRenderer {
         y -= rowH;
         for (int r = 0; r < 2; r++) {
             cs.setNonStrokingColor(r % 2 == 0 ? new Color(0xFA, 0xFA, 0xFC) : LIGHT);
-            cs.addRect(x, y - 4, firstW + colW * 3, rowH);
+            cs.addRect(x, y - 4, firstW + colW * 2, rowH);
             cs.fill();
             show(cs, bold, 10, INK, x + 6, y + 2, urgLabels[r]);
             cx = x + firstW;
-            for (int c = 0; c < 3; c++) {
+            for (int c = 0; c < 2; c++) {
                 show(cs, font, 10, INK, cx + 6, y + 2, String.valueOf(grid[r][c]));
                 cx += colW;
             }
-            line(cs, x, y - 4, x + firstW + colW * 3, y - 4, BORDER);
+            line(cs, x, y - 4, x + firstW + colW * 2, y - 4, BORDER);
             y -= rowH;
         }
         return y;
@@ -1101,9 +1553,7 @@ public class AuditReportPdfRenderer {
             }
             show(cs, font, 11, INK, x, by + 3, truncate(font, 11, safe(g.getLabel()), labelW - 8));
             float bw = barArea * g.getCount() / maxCount;
-            cs.setNonStrokingColor(BRAND);
-            cs.addRect(x + labelW, by, bw, barH);
-            cs.fill();
+            fillRound(cs, x + labelW, by, Math.max(4f, bw), barH, 4, BRAND);
             show(cs, bold, 11, INDIGO, x + labelW + bw + 6, by + 3, String.valueOf(g.getCount()));
         }
     }
@@ -1148,29 +1598,94 @@ public class AuditReportPdfRenderer {
         }
     }
 
+    /** คอลัมน์ในตารางรายละเอียดที่ต้องขึ้นบรรทัดใหม่แทนการตัดท้ายด้วย "…" เมื่อข้อความยาวเกินความกว้างคอลัมน์ */
+    private static final int[] WRAP_COLS = {1, 2, 4, 7, 8};
+
+    private boolean isWrapCol(int i) {
+        for (int idx : WRAP_COLS) {
+            if (idx == i) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** ค่าของแถวในตารางรายละเอียด (ใช้ทั้งตอนคำนวณความสูงล่วงหน้าและตอนวาดจริง) */
+    private String[] rowValsFor(String tLabel, AuditItemDto it) {
+        return new String[]{
+                safe(it.getChangeCode()), safe(it.getTitle()), safe(it.getSystemName()),
+                tLabel,
+                statusLabel(it.getStatus()), it.getCreatedAt() != null ? D.format(it.getCreatedAt().toLocalDate()) : "—",
+                it.getClosedAt() != null ? D.format(it.getClosedAt().toLocalDate()) : "—",
+                safe(it.getRequesterName()), String.join(", ", it.getAssigneeNames() == null ? List.of() : it.getAssigneeNames())
+        };
+    }
+
+    /** จำนวนบรรทัดมากที่สุดที่จำเป็นในแถวนี้ หลังขึ้นบรรทัดใหม่ตามความกว้างคอลัมน์ */
+    private int maxLinesForRow(PDType0Font font, float[] cols, String[] vals) {
+        int maxLines = 1;
+        for (int idx : WRAP_COLS) {
+            if (idx < vals.length && idx < cols.length) {
+                int n = Math.max(1, wrap(font, 10, safe(vals[idx]), cols[idx] - 10).size());
+                maxLines = Math.max(maxLines, n);
+            }
+        }
+        return maxLines;
+    }
+
+    /** ความสูงจริงที่แถวนี้ต้องใช้ (มากกว่า ROW_H เมื่อมีคอลัมน์ไหนขึ้นหลายบรรทัด) */
+    private float rowHeightFor(PDType0Font font, float[] cols, String[] vals) {
+        int lines = maxLinesForRow(font, cols, vals);
+        return lines <= 1 ? ROW_H : (lines * ROW_LINE_H + 6);
+    }
+
     private void tableHeader(PDPageContentStream cs, PDType0Font bold, float x, float y, float[] cols, String[] heads) throws IOException {
         cs.setNonStrokingColor(INDIGO);
         cs.addRect(x, y - 4, totalWidth(cols), 20);
         cs.fill();
         float cx = x + 6;
         for (int i = 0; i < heads.length; i++) {
-            show(cs, bold, 10, Color.WHITE, cx, y + 1, heads[i]);
+            show(cs, bold, 10, Color.WHITE, cx, y + 1, truncate(bold, 10, heads[i], cols[i] - 8));
             cx += cols[i];
         }
     }
 
-    private void tableRow(PDPageContentStream cs, PDType0Font font, float x, float y, float[] cols, String[] vals, boolean alt) throws IOException {
+    /**
+     * แถวรายละเอียด — คอลัมน์ที่ 4 (index 3) เป็นชิปสีตามประเภท
+     * คอลัมน์ใน WRAP_COLS จะขึ้นบรรทัดใหม่แทนการตัดท้ายด้วย "…" เมื่อข้อความยาวเกินความกว้างคอลัมน์
+     * rowH คือความสูงจริงของแถว (จาก rowHeightFor) — มากกว่า ROW_H เมื่อมีข้อความขึ้นหลายบรรทัด
+     */
+    private void tableRow(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float y, float[] cols,
+                          String[] vals, boolean alt, Color typeColor, float rowH) throws IOException {
+        float dividerY = y - (rowH - (ROW_H - 4));
         if (alt) {
             cs.setNonStrokingColor(new Color(0xFA, 0xFB, 0xFD));
-            cs.addRect(x, y - 4, totalWidth(cols), 20);
+            cs.addRect(x, dividerY, totalWidth(cols), rowH);
             cs.fill();
         }
         float cx = x + 6;
         for (int i = 0; i < vals.length; i++) {
-            show(cs, font, 10, INK, cx, y + 1, truncate(font, 10, safe(vals[i]), cols[i] - 10));
+            if (i == 3 && typeColor != null) {
+                String lbl = truncate(bold, 8f, safe(vals[i]), cols[i] - 18);
+                float pw = Math.min(cols[i] - 8, textWidth(bold, 8f, lbl) + 10);
+                fillRound(cs, cx, y - 2, pw, 12, 6, typeColor);
+                show(cs, bold, 8f, Color.WHITE, cx + 5, y + 1, lbl);
+            } else if (isWrapCol(i)) {
+                List<String> lines = wrap(font, 10, safe(vals[i]), cols[i] - 10);
+                if (lines.isEmpty()) {
+                    lines = List.of("");
+                }
+                float ly = y + 1;
+                for (String ln : lines) {
+                    show(cs, font, 10, INK, cx, ly, ln);
+                    ly -= ROW_LINE_H;
+                }
+            } else {
+                show(cs, font, 10, INK, cx, y + 1, truncate(font, 10, safe(vals[i]), cols[i] - 10));
+            }
             cx += cols[i];
         }
-        line(cs, x, y - 4, x + totalWidth(cols), y - 4, BORDER);
+        line(cs, x, dividerY, x + totalWidth(cols), dividerY, BORDER);
     }
 
     private float totalWidth(float[] cols) {
@@ -1191,6 +1706,28 @@ public class AuditReportPdfRenderer {
         PDPage p = new PDPage(new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth()));
         doc.addPage(p);
         return p;
+    }
+
+    private void applyWatermarks(PDDocument doc, PDType0Font font, AuditReportModel m) throws IOException {
+        String text = m.getWatermarkText();
+        if (font == null || text == null || text.isBlank()) {
+            return;
+        }
+        int total = doc.getNumberOfPages();
+        for (int i = 0; i < total; i++) {
+            PDPage p = doc.getPage(i);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true, true)) {
+                cs.setNonStrokingColor(WM);
+                cs.beginText();
+                cs.setFont(font, 30);
+                cs.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(24), 120, 150));
+                String wm = supported(font, sanitize(text));
+                if (!wm.isEmpty()) {
+                    cs.showText(wm);
+                }
+                cs.endText();
+            }
+        }
     }
 
     private void drawFooters(PDDocument doc, PDType0Font font, AuditReportModel m) throws IOException {
@@ -1273,14 +1810,6 @@ public class AuditReportPdfRenderer {
         return sb.toString();
     }
 
-    private void drawWrapped(PDPageContentStream cs, PDType0Font font, float size, Color color, float x, float y, float maxW, String text) throws IOException {
-        float cy = y;
-        for (String ln : wrap(font, size, text, maxW)) {
-            show(cs, font, size, color, x, cy, ln);
-            cy -= (size + 3);
-        }
-    }
-
     /* ============================== TEXT UTIL ============================== */
 
     private float textWidth(PDType0Font font, float size, String text) {
@@ -1318,6 +1847,7 @@ public class AuditReportPdfRenderer {
             return lines;
         }
         BreakIterator bi = BreakIterator.getLineInstance(TH);
+        bi.setText(text);
         int start = bi.first();
         StringBuilder line = new StringBuilder();
         for (int end = bi.next(); end != BreakIterator.DONE; start = end, end = bi.next()) {
@@ -1383,6 +1913,17 @@ public class AuditReportPdfRenderer {
             case CLOSED_SUCCESS -> "ปิดสำเร็จ";
             case CLOSED_FAILED -> "ยุติโดยไม่สำเร็จ";
             case CANCELLED -> "ยกเลิก";
+            // Major (ISMS-3FM-011)
+            case CAB_MEETING_SCHEDULED -> "กำหนดประชุม CAB";
+            case CAB_ANALYZING -> "ประชุม CAB วิเคราะห์ผลกระทบ";
+            case PLAN_PREPARATION -> "จัดทำ/ปรับแผน";
+            case CAB_REVIEW -> "รอ CAB พิจารณาแผน";
+            case IMPLEMENTING -> "กำลังดำเนินการ (Major)";
+            case ROLLED_BACK -> "กู้คืนระบบแล้ว รอปรับแผน";
+            case AWAITING_CAB_ACK -> "รอ CAB รับทราบผล";
+            // Emergency (ISMS 2569-V1.0)
+            case EMERGENCY_ASSIGNED -> "กำหนดผู้รับผิดชอบ (Emergency)";
+            case AWAITING_ACK -> "รอ Service Owner รับทราบ";
         };
     }
 

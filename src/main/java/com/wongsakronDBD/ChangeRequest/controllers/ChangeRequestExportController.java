@@ -52,4 +52,23 @@ public class ChangeRequestExportController {
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(result.content());
     }
+
+    /** Export แบบฟอร์ม ISMS-3FM-012 (Standard Change + Roll-back Form) */
+    @GetMapping("/{id}/export/standard-pdf")
+    public ResponseEntity<byte[]> exportStandardPdf(@PathVariable UUID id,
+                                                    @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+
+        ChangeRequestExportService.ExportResult result = exportService.exportStandardPdf(id, currentUser);
+
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(result.fileName(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(result.content());
+    }
 }

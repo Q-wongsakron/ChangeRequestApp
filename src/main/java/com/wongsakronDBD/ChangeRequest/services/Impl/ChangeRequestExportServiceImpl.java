@@ -3,15 +3,18 @@ package com.wongsakronDBD.ChangeRequest.services.Impl;
 import com.wongsakronDBD.ChangeRequest.domain.entities.Attachments;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.RollbackRequest;
+import com.wongsakronDBD.ChangeRequest.domain.entities.StandardChangeRecord;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
 import com.wongsakronDBD.ChangeRequest.repositories.AttachmentRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.RollbackRequestRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestExportService;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
 import com.wongsakronDBD.ChangeRequest.services.Impl.export.AttachmentPdfMerger;
 import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm011PdfRenderer;
+import com.wongsakronDBD.ChangeRequest.services.Impl.export.Isms3fm012PdfRenderer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,10 +59,12 @@ public class ChangeRequestExportServiceImpl implements ChangeRequestExportServic
     private final ChangeRequestRepository changeRequestRepository;
     private final ChangeRequestService changeRequestService;
     private final Isms3fm011PdfRenderer renderer;
+    private final Isms3fm012PdfRenderer standardRenderer;
     private final AttachmentPdfMerger merger;
     private final ChangeRequestExportAuditService auditService;
     private final AttachmentRepository attachmentRepository;
     private final RollbackRequestRepository rollbackRequestRepository;
+    private final StandardChangeRecordRepository standardChangeRecordRepository;
 
     @Value("${app.upload-dir:uploads/}")
     private String uploadDir = "uploads/";
@@ -67,17 +72,21 @@ public class ChangeRequestExportServiceImpl implements ChangeRequestExportServic
     public ChangeRequestExportServiceImpl(ChangeRequestRepository changeRequestRepository,
                                           ChangeRequestService changeRequestService,
                                           Isms3fm011PdfRenderer renderer,
+                                          Isms3fm012PdfRenderer standardRenderer,
                                           AttachmentPdfMerger merger,
                                           ChangeRequestExportAuditService auditService,
                                           AttachmentRepository attachmentRepository,
-                                          RollbackRequestRepository rollbackRequestRepository) {
+                                          RollbackRequestRepository rollbackRequestRepository,
+                                          StandardChangeRecordRepository standardChangeRecordRepository) {
         this.changeRequestRepository = changeRequestRepository;
         this.changeRequestService = changeRequestService;
         this.renderer = renderer;
+        this.standardRenderer = standardRenderer;
         this.merger = merger;
         this.auditService = auditService;
         this.attachmentRepository = attachmentRepository;
         this.rollbackRequestRepository = rollbackRequestRepository;
+        this.standardChangeRecordRepository = standardChangeRecordRepository;
     }
 
     @Override
@@ -114,6 +123,46 @@ public class ChangeRequestExportServiceImpl implements ChangeRequestExportServic
         auditService.recordDownload(cr.getChangeId(), currentUser.getId());
 
         return new ExportResult(merged, fileName);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ExportResult exportStandardPdf(UUID changeRequestId, User currentUser) {
+        ChangeRequest cr = changeRequestRepository.findById(changeRequestId)
+                .orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+
+        if (!cr.isStandardPreApproved()) {
+            throw new IllegalStateException("คำร้องนี้ไม่ใช่ประเภท Standard (Pre-Approved)");
+        }
+        if (currentUser == null
+                || !(changeRequestService.canView(changeRequestId, currentUser)
+                        || changeRequestService.canAccessAudit(currentUser))) {
+            throw new AccessDeniedException("ไม่มีสิทธิ์เข้าถึงเอกสารของคำร้องนี้");
+        }
+
+        warmUpForRender(cr);
+        StandardChangeRecord rec = standardChangeRecordRepository
+                .findByChangeRequestChangeId(changeRequestId).orElse(null);
+        if (rec != null) {
+            rec.getOperator();
+            rec.getAcknowledgedBy();
+        }
+
+        byte[] mainPdf = standardRenderer.render(cr, rec);
+
+        byte[] merged = mainPdf;
+        try {
+            List<AttachmentPdfMerger.Group> groups = buildAttachmentGroups(cr);
+            merged = merger.merge(mainPdf, groups, cr.getChangeCode(),
+                    cr.getSystem() != null ? cr.getSystem().getName() : null);
+        } catch (Exception ex) {
+            log.error("รวมไฟล์แนบไม่สำเร็จ (คืนเฉพาะฟอร์มหลัก): {}", ex.getMessage(), ex);
+        }
+
+        String base = (cr.getChangeCode() != null && !cr.getChangeCode().isBlank()
+                ? cr.getChangeCode() : "draft");
+        auditService.recordDownload(cr.getChangeId(), currentUser.getId());
+        return new ExportResult(merged, base + "-ISMS-3FM-012.pdf");
     }
 
     /** จัดกลุ่มไฟล์แนบตาม 7 หมวด (ตามลำดับ) + ของ RollbackRequest → หมวด ROLLBACK_PLAN */

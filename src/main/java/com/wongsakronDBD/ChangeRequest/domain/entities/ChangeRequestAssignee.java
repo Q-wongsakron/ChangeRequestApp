@@ -43,6 +43,6 @@ public class ChangeRequestAssignee {
 
     @PrePersist
     protected void onCreate(){
-        this.assignedAt = LocalDateTime.now();
+        if (this.assignedAt == null) this.assignedAt = LocalDateTime.now();
     }
 }

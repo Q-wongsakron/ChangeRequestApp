@@ -42,6 +42,12 @@ public class SystemOwnerAssignmentController {
         return ResponseEntity.ok(service.listBySystem(systemId));
     }
 
+    @GetMapping("/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<SystemOwnerAssignmentResponseDto>> all() {
+        return ResponseEntity.ok(service.listAll());
+    }
+
     @GetMapping("/me")
     public ResponseEntity<List<SystemOwnerAssignmentResponseDto>> mine(@AuthenticationPrincipal UserDetails ud) {
         return ResponseEntity.ok(service.listMine(current(ud)));

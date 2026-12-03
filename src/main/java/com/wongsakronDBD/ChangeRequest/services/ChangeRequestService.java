@@ -19,6 +19,9 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
     ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
 
+    // พิจารณารับคำร้องเบื้องต้น (Initial Approval): SUBMITTED → (APPROVE) คงสถานะ / (REJECT) → REJECTED
+    ChangeRequestResponseDto initialDecision(UUID id, InitialDecisionDto dto, User currentUser);
+
     List<ChangeRequestResponseDto> getByRequester(User requester);
 
     // แบบแบ่งหน้า + กรองตามสถานะ (status = null คือทั้งหมด)
@@ -66,6 +69,9 @@ public interface ChangeRequestService {
 
     // เข้าถึงเอกสาร/รายงานย้อนหลังของ CR ใดก็ได้: 5 บทบาท (ไม่รวม Requester)
     boolean canAccessAudit(User user);
+
+    // System Owner ที่ถูกมอบหมาย (ระบบ+สายตรงกับ CR) หรือไม่ — ใช้กับ Standard Change
+    boolean isAssignedSystemOwner(UUID changeRequestId, User user);
 
     ChangeRequestResponseDto assignAssignee(UUID changeRequestId, AssignAssigneeDto dto, User currentUser);
 

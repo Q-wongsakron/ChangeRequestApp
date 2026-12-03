@@ -38,12 +38,20 @@ public class Approvals {
     @Column(name = "reason", columnDefinition = "TEXT")
     private String reason;
 
+    /** เลขรอบของ Major (มติ CAB ครั้งที่เท่าไร) — additive, Minor/Standard ปล่อยว่างได้ */
+    @Column(name = "round")
+    private Integer round;
+
+    /** Emergency: อนุมัติย้อนหลังหรือไม่ (เวลาอนุมัติ > เวลาเริ่มดำเนินการ) — additive, nullable */
+    @Column(name = "retroactive")
+    private Boolean retroactive;
+
     @Column(name = "decided_at", nullable = false)
     private LocalDateTime decidedAt;
 
     @PrePersist
     protected void OnCreate () {
-        this.decidedAt = LocalDateTime.now();
+        if (this.decidedAt == null) this.decidedAt = LocalDateTime.now();
     }
 
 

@@ -55,6 +55,8 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
         cr.put("status", ChangeStatus.class);
         cr.put("change_type", ChangeType.class);
         cr.put("change_category", ChangeCategory.class);
+        cr.put("initial_decision", com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision.class);
+        cr.put("rejected_stage", com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage.class);
         cr.put("impact_level", ImpactLevel.class);
         cr.put("urgency_level", UrgencyLevel.class);
         specs.put("change_requests", cr);
@@ -79,6 +81,14 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
 
         specs.put("rollback_requests", Map.of("status", RollbackStatus.class));
         specs.put("user_roles", Map.of("role", Role.class));
+        specs.put("system_owner_assignment", Map.of("ownership_type", ChangeCategory.class));
+
+        Map<String, Class<? extends Enum<?>>> scr = new LinkedHashMap<>();
+        scr.put("record_status", com.wongsakronDBD.ChangeRequest.domain.entities.enums.StandardRecordStatus.class);
+        scr.put("test_result", TestResult.class);
+        scr.put("rollback_test_result", TestResult.class);
+        scr.put("ack_status", com.wongsakronDBD.ChangeRequest.domain.entities.enums.StandardAckStatus.class);
+        specs.put("standard_change_records", scr);
 
         return specs;
     }
@@ -112,6 +122,20 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
             } catch (Exception ex) {
                 log.warn("ข้ามการ migrate ค่า enum เดิมของ {}.{} : {}", tc[0], tc[1], ex.getMessage());
             }
+        }
+        // ChangeCategory: SOFTWARE (ค่าเดิม) -> APPLICATION (ค่าใหม่)
+        migrateValue("change_requests", "change_category", "SOFTWARE", "APPLICATION");
+        migrateValue("system_owner_assignment", "ownership_type", "SOFTWARE", "APPLICATION");
+    }
+
+    private void migrateValue(String table, String column, String from, String to) {
+        try {
+            int n = jdbcTemplate.update("UPDATE " + table + " SET " + column + " = ? WHERE " + column + " = ?", to, from);
+            if (n > 0) {
+                log.info("migrate {}.{} : {} -> {} ({} แถว)", table, column, from, to, n);
+            }
+        } catch (Exception ex) {
+            log.warn("ข้ามการ migrate {}.{} : {}", table, column, ex.getMessage());
         }
     }
 

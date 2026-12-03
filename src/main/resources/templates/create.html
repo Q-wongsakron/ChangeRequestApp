@@ -109,6 +109,16 @@
                     </div>
                     <p class="mt-1 text-xs text-slate-400">ใช้กำหนดเส้นทางไปยัง System Owner สาย Hardware หรือ Application</p>
 
+                    <div class="mt-5 rounded-2xl border border-slate-100 p-4">
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input id="standardPreApproved" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>
+                            <span>
+                                <span class="block text-sm font-semibold text-slate-700">เป็น Standard Change (Pre-Approved)</span>
+                                <span class="mt-0.5 block text-xs text-slate-400">การเปลี่ยนแปลงผลกระทบต่ำ งาน routine ที่มีขั้นตอน/ผลทดสอบชัดเจน — ดำเนินการได้ทันทีโดยไม่ต้องผ่านขั้นอนุมัติ (ตาม ISMS-2PR-003) แล้วบันทึกผลด้วยแบบฟอร์ม ISMS-3FM-012</span>
+                            </span>
+                        </label>
+                    </div>
+
                     <label for="expectedDate" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">วันที่คาดว่าจะดำเนินการเสร็จ (ถ้ามี)</label>
                     <input id="expectedDate" type="date"
                            class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100"/>
@@ -139,6 +149,19 @@
                     <dl id="review" class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100"></dl>
                     <div class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-700">
                         เมื่อยืนยันส่งแล้ว คำขอจะเข้าสู่สถานะ “ส่งคำขอแล้ว” และรอการตรวจสอบจาก System Owner
+                    </div>
+
+                    <div class="mt-4 rounded-2xl border border-slate-100 p-4">
+                        <p class="mb-2 text-sm font-semibold text-slate-700">ประเภทการเปลี่ยนแปลง (Hardware / Application) <span class="text-rose-500">*</span></p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="cat-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="HARDWARE">
+                                <input type="radio" name="changeCategory" value="HARDWARE" class="sr-only"/>Hardware
+                            </label>
+                            <label class="cat-opt cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:border-brand-300" data-value="APPLICATION">
+                                <input type="radio" name="changeCategory" value="APPLICATION" class="sr-only"/>Application
+                            </label>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">ใช้กำหนดเส้นทางไปยัง System Owner สาย Hardware หรือ Application</p>
                     </div>
                 </div>
 
@@ -195,7 +218,7 @@
             { n: 4, title: "ส่งสำเร็จ", sub: "changeCode" }
         ];
 
-        const state = { step: 1, changeId: null, changeCode: null, details: "", reason: "", incidentId: "", urgency: "", changeCategory: "", systemId: "", systemName: "", attachments: [], maxStep: 1 };
+        const state = { step: 1, changeId: null, changeCode: null, details: "", reason: "", incidentId: "", urgency: "", changeCategory: "", standardPreApproved: false, systemId: "", systemName: "", attachments: [], maxStep: 1 };
 
         const el = function (id) { return document.getElementById(id); };
         const detailsEl = el("changeDetails");
@@ -228,18 +251,27 @@
         });
 
         /* change category (Hardware/Application) */
+        function syncCategoryUI() {
+            document.querySelectorAll(".cat-opt").forEach(function (o) {
+                const on = o.getAttribute("data-value") === state.changeCategory;
+                o.classList.toggle("border-brand-500", on);
+                o.classList.toggle("bg-brand-50", on);
+                o.classList.toggle("text-brand-700", on);
+                o.classList.toggle("border-slate-200", !on);
+                const radio = o.querySelector("input");
+                if (radio) radio.checked = on;
+            });
+        }
         document.querySelectorAll(".cat-opt").forEach(function (opt) {
             opt.addEventListener("click", function () {
                 state.changeCategory = opt.getAttribute("data-value");
-                document.querySelectorAll(".cat-opt").forEach(function (o) {
-                    const on = o === opt;
-                    o.classList.toggle("border-brand-500", on);
-                    o.classList.toggle("bg-brand-50", on);
-                    o.classList.toggle("text-brand-700", on);
-                    o.classList.toggle("border-slate-200", !on);
-                });
+                syncCategoryUI();
             });
         });
+
+        /* standard (pre-approved) toggle */
+        const stdEl = el("standardPreApproved");
+        stdEl.addEventListener("change", function () { state.standardPreApproved = stdEl.checked; });
 
         /* systems */        DCR.api("/systems").then(function (systems) {
             const sel = el("systemId");
@@ -322,6 +354,7 @@
             document.querySelectorAll(".panel").forEach(function (p) {
                 p.classList.toggle("hidden", Number(p.getAttribute("data-panel")) !== state.step);
             });
+            syncCategoryUI();
             el("btn-back").classList.toggle("hidden", state.step <= 1 || state.step === 4);
             el("btn-back").classList.toggle("flex", state.step > 1 && state.step !== 4);
             el("btn-next").classList.toggle("hidden", state.step >= 3);
@@ -340,6 +373,7 @@
                 ["เหตุผลการเปลี่ยนแปลง", state.reason || "—"],
                 ["ความเร่งด่วน", DCR.URGENCY_LABELS[state.urgency] || "—"],
                 ["ประเภทการเปลี่ยนแปลง", state.changeCategory === "HARDWARE" ? "Hardware" : (state.changeCategory === "APPLICATION" ? "Application" : "—")],
+                ["ประเภทคำขอ", state.standardPreApproved ? "Standard (Pre-Approved) — ดำเนินการได้ทันที" : "ปกติ (ต้องผ่านการอนุมัติ)"],
                 ["ระบบที่เกี่ยวข้อง", state.systemName || "—"],
                 ["วันที่คาดว่าจะเสร็จ", state.expectedDate ? DCR.fmtDate(state.expectedDate) : "—"],
                 ["ไฟล์แนบ", state.attachments.length ? state.attachments.map(function (a) { return a.fileName; }).join(", ") : "ไม่มี"]
@@ -354,7 +388,7 @@
             state.details = detailsEl.value;
             state.reason = reasonEl.value;
             state.expectedDate = el("expectedDate").value || null;
-            const body = { changeDetails: state.details || null, changeReason: state.reason || null, incidentId: incidentEl.value || null, urgency: state.urgency || null, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate };
+            const body = { changeDetails: state.details || null, changeReason: state.reason || null, incidentId: incidentEl.value || null, urgency: state.urgency || null, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate, standardPreApproved: !!state.standardPreApproved };
             if (!state.changeId) {
                 const dto = await DCR.api("/change-requests", { method: "POST", body: body });
                 state.changeId = dto.changeId;
@@ -381,9 +415,10 @@
                     await ensureDraft();
                 } else if (state.step === 2) {
                     state.systemId = el("systemId").value;
+                    if (!state.changeCategory) { DCR.toast("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)", "error"); return; }
                     if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
                     state.expectedDate = el("expectedDate").value || null;
-                    await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: { systemId: state.systemId, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate } });
+                    await DCR.api("/change-requests/" + state.changeId, { method: "PUT", body: { systemId: state.systemId, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate, standardPreApproved: !!state.standardPreApproved } });
                 }
                 state.step++;
                 showPanel();
@@ -406,7 +441,7 @@
             try {
                 const saved = await DCR.api("/change-requests/" + state.changeId + "/submit", {
                     method: "POST",
-                    body: { changeDetails: state.details, changeReason: state.reason, incidentId: incidentEl.value || null, urgency: state.urgency, changeCategory: state.changeCategory, systemId: state.systemId }
+                    body: { changeDetails: state.details, changeReason: state.reason, incidentId: incidentEl.value || null, urgency: state.urgency, changeCategory: state.changeCategory, systemId: state.systemId, expectedCompletionDate: state.expectedDate || null, standardPreApproved: !!state.standardPreApproved }
                 });
                 el("success-code").textContent = saved.changeCode || "—";
                 el("success-status").innerHTML = DCR.statusPill(saved.status);

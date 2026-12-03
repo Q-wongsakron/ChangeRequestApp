@@ -53,6 +53,13 @@ public class User {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    // ลายเซ็น (ไฟล์รูป PNG/JPG ที่ผู้ใช้อัปโหลด+ครอปเอง) — เก็บ path ไฟล์ใต้ upload-dir
+    @Column(name = "signature_path", length = 500)
+    private String signaturePath;
+
+    @Column(name = "signature_updated_at")
+    private LocalDateTime signatureUpdatedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

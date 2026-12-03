@@ -9,19 +9,26 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.UserMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.UserService;
+import com.wongsakronDBD.ChangeRequest.services.UserSignatureService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -32,11 +39,14 @@ public class UserController {
     private final UserRepository userRepository;
     private final UserService userService;
     private final UserMapper userMapper;
+    private final UserSignatureService userSignatureService;
 
-    public UserController(UserRepository userRepository, UserService userService, UserMapper userMapper) {
+    public UserController(UserRepository userRepository, UserService userService, UserMapper userMapper,
+                          UserSignatureService userSignatureService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.userMapper = userMapper;
+        this.userSignatureService = userSignatureService;
     }
 
     private User current(String username) {
@@ -66,6 +76,33 @@ public class UserController {
         if (dto.getLineUserId() != null) user.setLineUserId(dto.getLineUserId().isBlank() ? null : dto.getLineUserId().trim());
         userRepository.save(user);
         return ResponseEntity.ok(userMapper.toDto(user));
+    }
+
+    /* ---------- ลายเซ็นผู้ใช้ (ของตัวเองเท่านั้น) ---------- */
+    @PostMapping(value = "/me/signature", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> uploadSignature(@RequestParam("file") MultipartFile file,
+                                                              @AuthenticationPrincipal UserDetails userDetails) throws IOException {
+        User user = current(userDetails.getUsername());
+        userSignatureService.save(user, file);
+        return ResponseEntity.ok(Map.of("hasSignature", true));
+    }
+
+    @GetMapping("/me/signature")
+    public ResponseEntity<byte[]> getSignature(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = current(userDetails.getUsername());
+        Optional<byte[]> bytes = userSignatureService.get(user);
+        if (bytes.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(bytes.get());
+    }
+
+    @DeleteMapping("/me/signature")
+    public ResponseEntity<Void> deleteSignature(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = current(userDetails.getUsername());
+        userSignatureService.delete(user);
+        return ResponseEntity.ok().build();
     }
 
     /**

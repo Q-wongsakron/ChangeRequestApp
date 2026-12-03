@@ -15,6 +15,7 @@ import java.util.UUID;
 public class ChangeRequestUpdateDto {
 
     private ChangeCategory changeCategory;
+    private Boolean standardPreApproved;
 
     @Size(max = 5000)
     private String changeDetails;

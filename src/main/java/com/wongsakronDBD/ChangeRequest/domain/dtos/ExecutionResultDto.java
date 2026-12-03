@@ -58,4 +58,7 @@ public class ExecutionResultDto {
 
     @Size(max = 2000, message = "ข้อความยาวเกินไป")
     private String notes;
+
+    /** true = บันทึกแบบ "แก้ไขข้อมูล" ของ ADMIN — ไม่เปลี่ยนสถานะคำร้อง */
+    private Boolean keepStatus;
 }

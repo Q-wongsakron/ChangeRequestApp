@@ -21,6 +21,23 @@
         </div>
     </div>
 
+    <!-- Filter ขั้นสูง: ค้นหา / ประเภท / ระบบ / ช่วงเวลา -->
+    <div class="mb-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <input id="f-q" type="search" placeholder="ค้นหา เลขที่ / รายละเอียด / ผู้ยื่น"
+               class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"/>
+        <select id="f-type" class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <option value="">ทุกประเภท</option>
+        </select>
+        <select id="f-system" class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <option value="">ทุกระบบ</option>
+        </select>
+        <input id="f-from" type="date" title="ตั้งแต่วันที่" class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"/>
+        <div class="flex gap-2">
+            <input id="f-to" type="date" title="ถึงวันที่" class="focus-ring w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"/>
+            <button id="f-clear" type="button" class="dcr-press flex-none rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">ล้าง</button>
+        </div>
+    </div>
+
     <div id="tasks-root" class="space-y-6">
         <div class="skeleton h-32 w-full"></div>
         <div class="skeleton h-32 w-full"></div>
@@ -32,35 +49,85 @@
         DCR.initNav();
 
         const QUEUES = [
-            { status: "SUBMITTED",        title: "รอการตรวจสอบ (Screening)", by: "System Owner / Change Manager", icon: "🔎" },
+            { title: "รอพิจารณารับคำร้อง", by: "System Owner (สายตรง) / Change Manager", icon: "🕵️",
+              match: function (r) { return r.status === "SUBMITTED" && r.initialDecision === "PENDING"; } },
+            { title: "รอจัดประเภท & จัดระดับ", by: "System Owner / Change Manager", icon: "🔎",
+              match: function (r) { return r.status === "SUBMITTED" && r.initialDecision !== "PENDING"; } },
             { status: "SCREENING",        title: "รอวิเคราะห์ผลกระทบ & มอบหมายงาน", by: "System Owner", icon: "🗂️" },
             { status: "PENDING_REVIEW",   title: "รอทบทวนผลวิเคราะห์ (ลงนาม)",      by: "Change Manager", icon: "🖊️" },
             { status: "PENDING_APPROVAL", title: "รอการอนุมัติ (Decide)",     by: "Service Owner / CAB", icon: "✍️" },
             { status: "APPROVED",         title: "พร้อมดำเนินการ",            by: "Assignee", icon: "⚙️" },
-            { status: "IN_PROGRESS",      title: "กำลังดำเนินการ / รอผล",     by: "Assignee", icon: "🔄" },
+            { title: "รอดำเนินการ — กรอกแบบบันทึก Standard Change", by: "ผู้ดำเนินการเปลี่ยนแปลง (ผู้ร้องขอ)", icon: "📝",
+              match: function (r) { return r.standardPreApproved && r.status === "IN_PROGRESS" && r.standardRecordStatus !== "AWAITING_ACK"; } },
+            { title: "รอรับทราบแบบบันทึก Standard Change", by: "System Owner (สายตรง) / Change Manager", icon: "✅",
+              match: function (r) { return r.standardPreApproved && r.status === "IN_PROGRESS" && r.standardRecordStatus === "AWAITING_ACK"; } },
+            { title: "กำลังดำเนินการ / รอผล",     by: "Assignee", icon: "🔄",
+              match: function (r) { return r.status === "IN_PROGRESS" && !r.standardPreApproved; } },
             { status: "EXECUTION_FAILED", title: "ดำเนินการไม่สำเร็จ",        by: "Assignee / System Owner", icon: "⚠️" },
             { status: "MONITORING",       title: "เฝ้าระวัง & รอปิดคำร้อง",    by: "System Owner", icon: "👀" },
             { status: "CLOSED_SUCCESS",   title: "รอลงนามรับทราบ (ปิดสำเร็จ)",  by: "Service Owner", icon: "✍️" },
             { status: "CLOSED_FAILED",    title: "รอลงนามรับทราบ (ปิดไม่สำเร็จ)", by: "Service Owner", icon: "✍️" }
         ];
 
+        let ALL = [];
+        let typeFilter = "", systemFilter = "", qFilter = "", dateFrom = "", dateTo = "";
+
         DCR.api("/change-requests/my-tasks")
-            .then(function (list) { render(list || []); })
+            .then(function (list) { ALL = list || []; initAdvFilters(); renderAll(); })
             .catch(function (err) {
                 document.getElementById("tasks-root").innerHTML = DCR.emptyState(err.message, { icon: "⚠️" });
             });
 
-        function render(list) {
-            const root = document.getElementById("tasks-root");
-            if (!list.length) { root.innerHTML = emptyState(); return; }
+        function filteredList() {
+            let list = ALL.slice();
+            if (typeFilter) list = list.filter(function (r) { return r.changeType === typeFilter; });
+            if (systemFilter) list = list.filter(function (r) { return r.systemName === systemFilter; });
+            if (qFilter) list = list.filter(function (r) {
+                const hay = ((r.changeCode || "") + " " + (r.changeDetails || "") + " " + (r.requesterName || "")).toLowerCase();
+                return hay.indexOf(qFilter) !== -1;
+            });
+            if (dateFrom) list = list.filter(function (r) { return r.createdAt && r.createdAt.slice(0, 10) >= dateFrom; });
+            if (dateTo) list = list.filter(function (r) { return r.createdAt && r.createdAt.slice(0, 10) <= dateTo; });
+            list.sort(function (a, b) { return (b.createdAt || "").localeCompare(a.createdAt || ""); });
+            return list;
+        }
 
+        function renderAll() {
+            const root = document.getElementById("tasks-root");
+            const list = filteredList();
+            if (!list.length) { root.innerHTML = emptyState(); return; }
             const html = QUEUES.map(function (q) {
-                const items = list.filter(function (r) { return r.status === q.status; });
+                const items = list.filter(function (r) { return q.match ? q.match(r) : r.status === q.status; });
                 if (!items.length) return "";
                 return section(q, items);
             }).join("");
-
             root.innerHTML = html || emptyState();
+        }
+
+        function initAdvFilters() {
+            const types = [], systems = [];
+            ALL.forEach(function (r) {
+                if (r.changeType && types.indexOf(r.changeType) === -1) types.push(r.changeType);
+                if (r.systemName && systems.indexOf(r.systemName) === -1) systems.push(r.systemName);
+            });
+            const tEl = document.getElementById("f-type");
+            if (tEl) tEl.innerHTML = '<option value="">ทุกประเภท</option>' + types.map(function (t) {
+                return '<option value="' + t + '">' + DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[t] || t) + '</option>';
+            }).join("");
+            const sEl = document.getElementById("f-system");
+            if (sEl) sEl.innerHTML = '<option value="">ทุกระบบ</option>' + systems.sort(function (a, b) { return a.localeCompare(b, "th"); })
+                .map(function (s) { return '<option value="' + DCR.escapeHtml(s) + '">' + DCR.escapeHtml(s) + '</option>'; }).join("");
+            const on = function (id, ev, fn) { const e = document.getElementById(id); if (e) e.addEventListener(ev, fn); };
+            on("f-q", "input", function (e) { qFilter = e.target.value.trim().toLowerCase(); renderAll(); });
+            on("f-type", "change", function (e) { typeFilter = e.target.value; renderAll(); });
+            on("f-system", "change", function (e) { systemFilter = e.target.value; renderAll(); });
+            on("f-from", "change", function (e) { dateFrom = e.target.value; renderAll(); });
+            on("f-to", "change", function (e) { dateTo = e.target.value; renderAll(); });
+            on("f-clear", "click", function () {
+                typeFilter = systemFilter = qFilter = dateFrom = dateTo = "";
+                ["f-q", "f-type", "f-system", "f-from", "f-to"].forEach(function (id) { const e = document.getElementById(id); if (e) e.value = ""; });
+                renderAll();
+            });
         }
 
         function section(q, items) {

@@ -8,6 +8,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.UserMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.UserService;
+import com.wongsakronDBD.ChangeRequest.services.UserSignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,8 @@ class UserControllerTest {
     private UserRepository userRepository;
     @Mock
     private UserService userService;
+    @Mock
+    private UserSignatureService userSignatureService;
 
     private final UserMapper userMapper = new UserMapper();
 
@@ -44,7 +47,7 @@ class UserControllerTest {
 
     @BeforeEach
     void setUp() {
-        userController = new UserController(userRepository, userService, userMapper);
+        userController = new UserController(userRepository, userService, userMapper, userSignatureService);
     }
 
     private User buildUser(String username, String fullName, Role... roles) {

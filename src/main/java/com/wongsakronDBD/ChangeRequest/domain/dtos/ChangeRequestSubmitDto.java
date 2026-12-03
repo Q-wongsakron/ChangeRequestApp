@@ -20,6 +20,9 @@ public class ChangeRequestSubmitDto {
     @NotNull(message = "กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)")
     private ChangeCategory changeCategory;
 
+    // Standard (Pre-Approved): เปิดงานได้ทันที ไม่ผ่านขั้นอนุมัติ
+    private Boolean standardPreApproved;
+
     @NotBlank(message = "กรุณาระบุรายละเอียดการเปลี่ยนแปลง")
     @Size(max = 5000, message = "รายละเอียดการเปลี่ยนแปลงยาวเกินไป")
     private String changeDetails;

@@ -58,6 +58,8 @@ public class ChangeRequestResponseDto {
     private Boolean assignedToMe;
     private Boolean canSubmit;
     private Boolean canEditDraft;
+    /** ADMIN: แก้ไขข้อมูลคำร้องได้ทุกสถานะ */
+    private Boolean canEditAny;
     private Boolean canCancel;
     private Boolean canResubmit;
     private Boolean canClassify;
@@ -71,4 +73,22 @@ public class ChangeRequestResponseDto {
     private Boolean canRetry;
     private Boolean canRollback;
     private Boolean canAcknowledge;
+
+    // ----- พิจารณารับคำร้องเบื้องต้น -----
+    private com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision initialDecision;
+    private com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage rejectedStage;
+    private String initialDecisionNote;
+    private String initialDecidedByName;
+    private LocalDateTime initialDecidedAt;
+    private Boolean canInitialDecide;
+
+    // ----- Standard (Pre-Approved) -----
+    private Boolean standardPreApproved;
+    private String standardRecordStatus;
+    private Boolean canClaimStandard;
+    private Boolean canEditStandard;
+    private Boolean canSubmitStandardAck;
+    private Boolean canAcknowledgeStandard;
+    /** true เมื่อแบบบันทึก ISMS-3FM-012 ถูกกรอกเนื้อหาแล้ว (ใช้ตัดสินป้ายปุ่ม บันทึก/แก้ไข) */
+    private Boolean standardRecordFilled;
 }
