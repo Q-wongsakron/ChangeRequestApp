@@ -153,9 +153,10 @@ public class Isms3fm012PdfRenderer {
             return;
         }
         float w = line.right() - line.x();
-        boolean drawn = PdfSignatureSupport.drawSignature(doc, page, line.x(), w, line.y(), h, user, uploadDir, log);
-        if (!drawn && nameSlot != null) {
-            // ไม่มีรูปลายเซ็น → เติมชื่อในช่อง (______) ของฟอร์ม เพื่อแสดงผู้ลงนาม (ไม่ซ้ำเมื่อมีลายเซ็น)
+        // วาดรูปลายเซ็นเหนือเส้น (ถ้ามี)
+        PdfSignatureSupport.drawSignature(doc, page, line.x(), w, line.y(), h, user, uploadDir, log);
+        // พิมพ์ชื่อในวงเล็บ (______) เสมอ — เหมือน ISMS-3FM-011 (มี/ไม่มีรูปลายเซ็น ก็ต้องแสดงชื่อผู้ลงนามกำกับ)
+        if (nameSlot != null && user.getFullName() != null && !user.getFullName().isBlank()) {
             try (PDPageContentStream cs = new PDPageContentStream(doc, page,
                     PDPageContentStream.AppendMode.APPEND, true, true)) {
                 cs.setNonStrokingColor(INK);
