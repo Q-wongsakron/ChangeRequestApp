@@ -87,8 +87,30 @@
 
 <script th:inline="none">
     (function () {
+        // หน้าแรกหลัง login ตามบทบาท: admin → ผู้ดูแลระบบ, requester → dashboard, อื่น ๆ → งานที่ต้องทำ
+        function homeForRoles(roles) {
+            roles = roles || [];
+            if (roles.indexOf("ADMIN") !== -1) return "/admin";
+            if (roles.indexOf("REQUESTER") !== -1) return "/dashboard";
+            return "/tasks";
+        }
+        async function goHome(token) {
+            let target = "/dashboard";
+            try {
+                const res = await fetch("/users/me", { headers: { Authorization: "Bearer " + token } });
+                if (res.ok) {
+                    const me = await res.json();
+                    target = homeForRoles(me.roles);
+                } else {
+                    localStorage.removeItem("dcr_token");
+                    target = "/login";
+                }
+            } catch (err) { /* ใช้ค่าเริ่มต้น /dashboard */ }
+            window.location.href = target;
+        }
+
         if (localStorage.getItem("dcr_token")) {
-            window.location.href = "/dashboard";
+            goHome(localStorage.getItem("dcr_token"));
             return;
         }
 
@@ -130,7 +152,7 @@
                 const data = await res.json();
                 if (!data.token) throw new Error("ไม่ได้รับการยืนยันตัวตนจากระบบ");
                 localStorage.setItem("dcr_token", data.token);
-                window.location.href = "/dashboard";
+                await goHome(data.token);
             } catch (err) {
                 showError(err.message || "เข้าสู่ระบบไม่สำเร็จ");
                 setLoading(false);
