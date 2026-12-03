@@ -1451,6 +1451,17 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest saved = changeRequestRepository.save(cr);
         statusHistoryService.record(saved, oldStatus, newStatus, currentUser, note);
 
+        // Minor: ปิดงานแล้วต้องรอ Service Owner ลงนามรับทราบ — แจ้งเตือน Service Owner (ถ้ายังไม่ลงนาม)
+        if ((newStatus == ChangeStatus.CLOSED_SUCCESS || newStatus == ChangeStatus.CLOSED_FAILED)
+                && saved.getAcknowledgedBy() == null
+                && saved.getChangeType() == ChangeType.MINOR) {
+            User sv = saved.getSystem() != null ? saved.getSystem().getServiceOwn() : null;
+            if (sv != null && !sv.getId().equals(currentUser.getId())) {
+                notificationService.notify(sv, saved,
+                        "คำร้อง " + saved.getChangeCode() + " ปิดงานแล้ว — โปรดลงนามรับทราบผลการปิดคำร้อง");
+            }
+        }
+
         return changeRequestMapper.toDto(saved);
     }
 

@@ -13,6 +13,8 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.TestResult;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
+import com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver;
+import com.wongsakronDBD.ChangeRequest.services.NotificationService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,13 +44,15 @@ class StandardChangeRecordServiceImplTest {
     @Mock private ChangeRequestRepository changeRequestRepository;
     @Mock private ChangeRequestService changeRequestService;
     @Mock private StatusHistoryService statusHistoryService;
+    @Mock private NotificationService notificationService;
+    @Mock private NotificationRecipientResolver notificationRecipientResolver;
 
     private StandardChangeRecordServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new StandardChangeRecordServiceImpl(recordRepository, changeRequestRepository,
-                changeRequestService, statusHistoryService);
+                changeRequestService, statusHistoryService, notificationService, notificationRecipientResolver);
     }
 
     private User user(Role... roles) {

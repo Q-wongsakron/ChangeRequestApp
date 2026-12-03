@@ -12,6 +12,9 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.TestResult;
 import com.wongsakronDBD.ChangeRequest.repositories.ChangeRequestRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository;
 import com.wongsakronDBD.ChangeRequest.services.ChangeRequestService;
+import com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver;
+import com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRule;
+import com.wongsakronDBD.ChangeRequest.services.NotificationService;
 import com.wongsakronDBD.ChangeRequest.services.StandardChangeRecordService;
 import com.wongsakronDBD.ChangeRequest.services.StatusHistoryService;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,15 +31,21 @@ public class StandardChangeRecordServiceImpl implements StandardChangeRecordServ
     private final ChangeRequestRepository changeRequestRepository;
     private final ChangeRequestService changeRequestService;
     private final StatusHistoryService statusHistoryService;
+    private final NotificationService notificationService;
+    private final NotificationRecipientResolver notificationRecipientResolver;
 
     public StandardChangeRecordServiceImpl(StandardChangeRecordRepository recordRepository,
                                            ChangeRequestRepository changeRequestRepository,
                                            ChangeRequestService changeRequestService,
-                                           StatusHistoryService statusHistoryService) {
+                                           StatusHistoryService statusHistoryService,
+                                           NotificationService notificationService,
+                                           NotificationRecipientResolver notificationRecipientResolver) {
         this.recordRepository = recordRepository;
         this.changeRequestRepository = changeRequestRepository;
         this.changeRequestService = changeRequestService;
         this.statusHistoryService = statusHistoryService;
+        this.notificationService = notificationService;
+        this.notificationRecipientResolver = notificationRecipientResolver;
     }
 
     /* ==================== helpers ==================== */
@@ -160,6 +169,12 @@ public class StandardChangeRecordServiceImpl implements StandardChangeRecordServ
 
         statusHistoryService.record(cr, cr.getStatus(), cr.getStatus(), currentUser,
                 "ส่งแบบบันทึก Standard Change (ISMS-3FM-012) ให้ผู้ดูแลระบบรับทราบ");
+
+        // แจ้งเตือน System Owner (ผู้ดูแลระบบของระบบ+สายนี้) ให้ลงนามรับทราบแบบบันทึก
+        for (User owner : notificationRecipientResolver.resolve(NotificationRule.RecipientRole.SYSTEM_OWNER, cr, currentUser)) {
+            notificationService.notify(owner, cr,
+                    "คำร้อง " + cr.getChangeCode() + " — แบบบันทึก Standard Change (ISMS-3FM-012) รอคุณลงนามรับทราบ");
+        }
         return toDto(r, cr, currentUser);
     }
 

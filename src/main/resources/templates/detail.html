@@ -416,6 +416,11 @@
                 current = STEP_DEFS.length - 1;
                 for (let i = STEP_DEFS.length - 1; i >= 0; i--) { if (reached[STEP_DEFS[i][0]]) { current = i; break; } }
             }
+            // ลงนามรับทราบผลการปิดแล้ว → "ลงนามรับทราบ" (ขั้นสุดท้าย) เป็นขั้นปัจจุบันเสมอ (ให้ status bar ถึงช่องสุดท้าย)
+            if (acknowledgedAt) {
+                const ackIdx = STEP_DEFS.findIndex(function (s) { return s[0] === "ACKNOWLEDGED"; });
+                if (ackIdx >= 0) current = ackIdx;
+            }
             const n = STEP_DEFS.length;
             const caption = E("step-caption");
             if (caption) caption.textContent = "ขั้นที่ " + (current + 1) + " จาก " + n + " · " + STEP_DEFS[current][1];

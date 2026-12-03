@@ -48,8 +48,8 @@ public final class NotificationRule {
 
     static {
         // ---- Minor / กลาง ----
+        // ผู้พิจารณารับคำร้อง + จัดประเภทคือ System Owner (เจ้าของระบบ) — ไม่แจ้ง Change Manager ในขั้นนี้
         MAP.put(ChangeStatus.SUBMITTED, List.of(
-                a(RecipientRole.CHANGE_MANAGER, "คำร้อง {code} ส่งเข้ามาใหม่ — ต้องพิจารณารับคำร้องและจัดประเภท"),
                 a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} ส่งเข้ามาใหม่ในระบบที่คุณดูแล — โปรดพิจารณารับคำร้องและจัดประเภท")));
         MAP.put(ChangeStatus.SCREENING, List.of(
                 a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} รอคุณวิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ")));
