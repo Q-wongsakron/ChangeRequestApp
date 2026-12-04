@@ -67,6 +67,8 @@ public class ChangeRequestResponseDto {
     private Boolean canReview;
     private Boolean canApprove;
     private Boolean canExecute;
+    /** แก้ไขผลการดำเนินงานได้ (Assignee/ADMIN) ตราบใดที่ยังไม่ปิดคำร้อง */
+    private Boolean canEditExecution;
     private Boolean canClose;
     private Boolean canMonitorLog;
     private Boolean canMonitorIssue;

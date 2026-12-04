@@ -251,7 +251,7 @@
             show("overview-edit", !!(REQ && (REQ.canEditAny || REQ.canEditDraft)),
                 function () { modalDraft(false, !!(REQ && REQ.canEditAny)); });
             show("impact-edit", !!(REQ && (REQ.canAnalyze || REQ.canEditAny)), function () { modalImpact(true); });
-            show("execution-edit", !!(REQ && (REQ.canExecute || REQ.canEditAny)), function () { modalExecution(true); });
+            show("execution-edit", !!(REQ && (REQ.canEditExecution || REQ.canEditAny)), function () { modalExecution(true); });
             show("rollback-edit", !!(REQ && (REQ.canRollback || REQ.canEditAny)), function () { modalRollback(); });
             show("standard-edit", !!(REQ && (REQ.canEditStandard || REQ.canEditAny)), function () { openStandardModal(); });
             show("major-edit", !!(REQ && REQ.canEditAny), function () { var t = E("tab-major"); if (t) t.click(); });
@@ -2380,6 +2380,33 @@
                 sel.addEventListener("change", sync);
                 sync();
             });
+
+            // โหมดแก้ไข: เติมค่าจากผลการดำเนินงานล่าสุด (ถ้ามี)
+            if (editMode) {
+                DCR.api("/change-requests/" + id + "/execution-results").then(function (list) {
+                    const last = (list && list.length) ? list[list.length - 1] : null;
+                    if (!last) return;
+                    const root = E("modal-root");
+                    const set = function (sel, val) { const el = root.querySelector(sel); if (el && val != null) el.value = val; };
+                    set('select[name="success"]', last.success === false ? "false" : "true");
+                    set('textarea[name="failureReason"]', last.failureReason || "");
+                    set('select[name="rollbackPerformed"]', last.rollbackPerformed ? "true" : "false");
+                    set('textarea[name="rollbackNotes"]', last.rollbackNotes || "");
+                    set('input[name="executionDate"]', last.executionDate || "");
+                    [["owner", "testByOwner"], ["user", "testByUser"], ["security", "testSecurity"]].forEach(function (p) {
+                        set('select[name="' + p[0] + 'Result"]', last[p[1] + "TestResult"] || "NOT_TESTED");
+                        set('input[name="' + p[0] + 'Tester"]', last[p[1] + "TesterName"] || "");
+                        set('input[name="' + p[0] + 'Date"]', last[p[1] + "TestDate"] || "");
+                        set('input[name="' + p[0] + 'Condition"]', last[p[1] + "Condition"] || "");
+                    });
+                    set('textarea[name="notes"]', last.notes || "");
+                    root.querySelectorAll('select[name$="Result"]').forEach(function (sel) {
+                        const key = sel.name.replace(/Result$/, "");
+                        const extra = root.querySelector('[data-test-extra="' + key + '"]');
+                        if (extra) extra.style.display = (sel.value === "NOT_TESTED") ? "none" : "";
+                    });
+                }).catch(function () { });
+            }
         }
 
         function modalClose() {

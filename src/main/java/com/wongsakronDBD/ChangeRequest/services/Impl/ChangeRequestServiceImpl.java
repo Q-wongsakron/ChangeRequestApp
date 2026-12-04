@@ -154,6 +154,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanReview(s == ChangeStatus.PENDING_REVIEW && (cm || admin));
         dto.setCanApprove(s == ChangeStatus.PENDING_APPROVAL && isApproverFor(cr, user));
         dto.setCanExecute((s == ChangeStatus.APPROVED || s == ChangeStatus.IN_PROGRESS) && (assigned || admin));
+        // แก้ไขผลการดำเนินงานได้ตราบใดที่ "ยังไม่ปิดคำร้อง" (Assignee ที่มอบหมาย หรือ ADMIN)
+        dto.setCanEditExecution(!closed && (assigned || admin));
         // D5: ปิดได้เฉพาะ Assignee ที่ถูกมอบหมาย (หรือ ADMIN)
         dto.setCanClose((s == ChangeStatus.MONITORING || s == ChangeStatus.EXECUTION_FAILED) && (assigned || admin));
         dto.setCanMonitorLog(s == ChangeStatus.MONITORING && (sysOwner || assigned || cm || admin));
@@ -1292,9 +1294,13 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     public ExecutionResultResponseDto submitExecutionResult(UUID id, ExecutionResultDto dto, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
-        // ต้องผ่านการอนุมัติ (หรืออยู่ระหว่างลองใหม่หลังกู้คืน) จึงจะบันทึกผลได้
-        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.APPROVED && cr.getStatus() != ChangeStatus.IN_PROGRESS) {
-            throw new IllegalStateException("คำร้องนี้ยังไม่ผ่านการอนุมัติ ไม่สามารถบันทึกผลดำเนินการได้");
+        // บันทึก/แก้ไขผลการดำเนินงานได้ "ตราบใดที่ยังไม่ปิดคำร้อง"
+        boolean closedStatus = cr.getStatus() == ChangeStatus.CLOSED_SUCCESS
+                || cr.getStatus() == ChangeStatus.CLOSED_FAILED
+                || cr.getStatus() == ChangeStatus.REJECTED
+                || cr.getStatus() == ChangeStatus.CANCELLED;
+        if (!hasRole(currentUser, Role.ADMIN) && closedStatus) {
+            throw new IllegalStateException("คำร้องถูกปิดแล้ว ไม่สามารถแก้ไขผลการดำเนินงานได้");
         }
 
         // เช็กว่าคนที่ส่งผลมา คือ Assignee ที่ถูกมอบหมายจริงไหม
@@ -1357,8 +1363,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ExecutionResults saved = executionResultRepository.save(results);
 
 
-        // next status depend on result — แต่ถ้าเป็น ADMIN "แก้ไขข้อมูล" (keepStatus) → ไม่เปลี่ยนสถานะ
-        boolean execKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus()) && hasRole(currentUser, Role.ADMIN);
+        // โหมด "แก้ไข" (keepStatus) → ไม่เปลี่ยนสถานะ — ใช้ได้ทั้ง ADMIN และ Assignee ที่แก้ไขผล
+        boolean execKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus());
         if (!execKeepStatus) {
             ChangeStatus oldStatus = cr.getStatus();
             ChangeStatus newStatus;
