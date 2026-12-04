@@ -59,7 +59,10 @@ public class EmergencyChangeWorkflow {
             new Transition(Action.CLOSE_MONITORING, ChangeStatus.MONITORING, ChangeStatus.AWAITING_ACK, ASG),
             new Transition(Action.SV_ACK, ChangeStatus.AWAITING_ACK, ChangeStatus.CLOSED_SUCCESS, SV),
             new Transition(Action.CANCEL, ChangeStatus.DRAFT, ChangeStatus.CANCELLED, REQ),
-            new Transition(Action.CANCEL, ChangeStatus.SUBMITTED, ChangeStatus.CANCELLED, REQ)
+            new Transition(Action.CANCEL, ChangeStatus.SUBMITTED, ChangeStatus.CANCELLED, REQ),
+            // ยกเลิกได้ก่อนเริ่มดำเนินการจริง (หลังประกาศ Emergency/ระหว่างทำแผน)
+            new Transition(Action.CANCEL, ChangeStatus.EMERGENCY_ASSIGNED, ChangeStatus.CANCELLED, REQ),
+            new Transition(Action.CANCEL, ChangeStatus.PLAN_PREPARATION, ChangeStatus.CANCELLED, REQ)
     );
 
     private static final Map<Action, Set<Role>> ROLES_CACHE = new java.util.EnumMap<>(Action.class);

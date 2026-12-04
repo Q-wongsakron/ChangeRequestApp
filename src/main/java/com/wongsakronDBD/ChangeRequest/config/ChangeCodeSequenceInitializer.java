@@ -20,7 +20,6 @@ import org.springframework.stereotype.Component;
 public class ChangeCodeSequenceInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ChangeCodeSequenceInitializer.class);
-    private static final String SEQUENCE = "change_request_code_seq";
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -30,16 +29,21 @@ public class ChangeCodeSequenceInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        ensure("change_request_code_seq", "change_requests", "change_code");
+        ensure("rollback_request_code_seq", "rollback_requests", "rollback_code");
+    }
+
+    private void ensure(String sequence, String table, String column) {
         try {
-            jdbcTemplate.execute("CREATE SEQUENCE IF NOT EXISTS " + SEQUENCE);
+            jdbcTemplate.execute("CREATE SEQUENCE IF NOT EXISTS " + sequence);
             // seed ให้ nextval เริ่มที่ max+1 (ถ้าไม่มีข้อมูลเลย ให้เริ่มที่ 1)
-            jdbcTemplate.execute("SELECT setval('" + SEQUENCE + "', GREATEST(COALESCE(("
-                    + "SELECT MAX(CAST(SUBSTRING(change_code FROM '([0-9]+)$') AS integer)) FROM change_requests"
+            jdbcTemplate.execute("SELECT setval('" + sequence + "', GREATEST(COALESCE(("
+                    + "SELECT MAX(CAST(SUBSTRING(" + column + " FROM '([0-9]+)$') AS integer)) FROM " + table
                     + "), 1), 1))");
-            log.info("เตรียม sequence {} สำหรับออกเลขรหัสคำร้องเรียบร้อย", SEQUENCE);
+            log.info("เตรียม sequence {} สำหรับออกเลขรหัสเรียบร้อย", sequence);
         } catch (Exception ex) {
             // ตารางอาจยังไม่มีในรอบแรก — ปล่อยผ่านได้ (จะ seed อีกครั้งเมื่อสตาร์ทครั้งถัดไป)
-            log.warn("ข้ามการเตรียม sequence {} : {}", SEQUENCE, ex.getMessage());
+            log.warn("ข้ามการเตรียม sequence {} : {}", sequence, ex.getMessage());
         }
     }
 }

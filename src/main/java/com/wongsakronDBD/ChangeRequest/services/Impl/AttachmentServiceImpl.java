@@ -95,7 +95,9 @@ public class AttachmentServiceImpl implements AttachmentService {
         // ตั้งชื่อไฟล์ที่เก็บเป็น UUID ล้วน (กัน path traversal / ชื่อไฟล์ซ้ำ) แล้วเก็บชื่อเดิมไว้แสดงผล
         String storedName = UUID.randomUUID().toString() + (ext.isEmpty() ? "" : "." + ext);
         Path path = Paths.get(uploadDir, storedName);
-        Files.copy(file.getInputStream(), path, StandardCopyOption.REPLACE_EXISTING);
+        try (java.io.InputStream in = file.getInputStream()) {
+            Files.copy(in, path, StandardCopyOption.REPLACE_EXISTING);
+        }
 
         attachment.setFileName(file.getOriginalFilename());
         attachment.setFilePath(path.toString());

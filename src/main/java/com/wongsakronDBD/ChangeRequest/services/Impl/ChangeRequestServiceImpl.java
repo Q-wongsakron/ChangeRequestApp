@@ -242,6 +242,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if(!cr.getRequester().getId().equals(currentUser.getId())){
             throw new IllegalStateException("คุณไม่มีสิทธิ์ในคำร้องนี้");
         }
+        // ส่งคำร้องได้เฉพาะสถานะฉบับร่าง (DRAFT) — กันการส่งซ้ำคำร้องที่อนุมัติ/ปิดไปแล้ว
+        if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.DRAFT) {
+            throw new IllegalStateException("ส่งคำร้องได้เฉพาะสถานะฉบับร่าง (DRAFT) เท่านั้น");
+        }
 
         cr.setChangeDetails(dto.getChangeDetails());
         cr.setUrgencyLevel(dto.getUrgency());
@@ -1575,6 +1579,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
 
         ChangeStatus oldStatus = cr.getStatus();
+        // รีเซ็ตผลพิจารณาเบื้องต้น เพื่อให้คำร้องที่ถูกปฏิเสธกลับเข้าสู่ flow ได้จริง
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setRejectedStage(null);
         cr.setStatus(ChangeStatus.SUBMITTED);   // กลับเข้า Flow ใหม่ตั้งแต่ต้น
 
         ChangeRequest saved = changeRequestRepository.save(cr);

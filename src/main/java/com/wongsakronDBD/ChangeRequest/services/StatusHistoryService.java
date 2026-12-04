@@ -13,4 +13,10 @@ public interface StatusHistoryService {
 
     /** กำหนดเวลาของการเปลี่ยนสถานะได้ (seeder backdate) — แจ้งเตือนจะใช้เวลาเดียวกัน */
     void record(ChangeRequest cr, ChangeStatus oldStatus, ChangeStatus newStatus, User changedBy, String note, LocalDateTime at);
+
+    /**
+     * เหมือน record แต่ยิงแจ้งเตือนตามกฎของ newStatus "แม้ oldStatus == newStatus"
+     * ใช้กับ action ที่คงสถานะเดิมแต่ต้องแจ้ง (เช่น Emergency DECLARE / Major SCHEDULE_MEETING)
+     */
+    void recordNotifying(ChangeRequest cr, ChangeStatus oldStatus, ChangeStatus newStatus, User changedBy, String note);
 }

@@ -146,6 +146,16 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
                 .map(v -> "'" + v + "'")
                 .collect(Collectors.toList());
 
+        // เก็บนิยาม constraint เดิมไว้ (ถ้ามี) เพื่อกู้คืนกรณี ADD ใหม่ล้มเหลว — กันตารางหลุดการตรวจสอบ
+        String oldDef = null;
+        try {
+            oldDef = jdbcTemplate.queryForObject(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = ? LIMIT 1",
+                    String.class, constraintName);
+        } catch (Exception ignored) {
+            // ยังไม่มี constraint เดิม
+        }
+
         try {
             jdbcTemplate.execute("ALTER TABLE " + table + " DROP CONSTRAINT IF EXISTS " + constraintName);
             jdbcTemplate.execute("ALTER TABLE " + table + " ADD CONSTRAINT " + constraintName
@@ -154,6 +164,14 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
         } catch (Exception ex) {
             // ตารางอาจยังไม่มี หรือสร้าง constraint ไม่ได้ (เช่น เป็นเจ้าของไม่ตรง) — ไม่ให้ล้มการสตาร์ท
             log.warn("ข้ามการอัปเดต constraint {} : {}", constraintName, ex.getMessage());
+            if (oldDef != null) {
+                try {
+                    jdbcTemplate.execute("ALTER TABLE " + table + " ADD CONSTRAINT " + constraintName + " " + oldDef);
+                    log.warn("คืน constraint เดิม {} แล้ว", constraintName);
+                } catch (Exception ex2) {
+                    log.warn("คืน constraint เดิม {} ไม่สำเร็จ: {}", constraintName, ex2.getMessage());
+                }
+            }
         }
     }
 }

@@ -126,7 +126,9 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
 
     private String generateRollbackCode() {
         String year = String.valueOf(java.time.Year.now().getValue());
-        long count = rollbackRequestRepository.count() + 1;
-        return "RB-" + year + "-" + String.format("%04d", count);
+        // ออกเลขจาก DB sequence (atomic) — กันรหัสชนกันเมื่อสร้างพร้อมกัน
+        Long seq = rollbackRequestRepository.nextRollbackCodeSequence();
+        long next = seq == null ? 1L : seq;
+        return "RB-" + year + "-" + String.format("%04d", next);
     }
 }

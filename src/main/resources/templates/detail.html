@@ -1531,8 +1531,11 @@
             const cats = [
                 ["GENERAL", "เอกสารแนบ"],
                 ["IMPACT_ANALYSIS", "เอกสารประกอบการวิเคราะห์ผลกระทบ"],
+                ["CHANGE_PLAN", "เอกสารแนบแผนการดำเนินการ"],
                 ["ROLLBACK_PLAN", "เอกสารแนบแผนการกู้คืน"],
                 ["EXECUTION_RESULT", "เอกสารแนบผลการดำเนินงาน"],
+                ["TEST_RESULT", "เอกสารแนบผลการทดสอบระบบ"],
+                ["APPROVAL_LETTER", "หนังสืออนุมัติ"],
                 ["MONITORING", "เอกสารผลการเฝ้าระวัง"]
             ];
             modal({
@@ -2406,7 +2409,7 @@
             DCR.api("/systems").then(function (systems) {
                 modal({
                     title: "แก้ไขและส่งคำร้องใหม่", submitLabel: "ส่งคำร้องใหม่",
-                    body: fld("รายละเอียดการเปลี่ยนแปลง", textarea("changeDetails", DCR.escapeHtml(REQ && REQ.changeDetails || "")) , true) +
+                    body: fld("รายละเอียดการเปลี่ยนแปลง", textarea("changeDetails", "", REQ && REQ.changeDetails || "") , true) +
                         fld("ความเร่งด่วน", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], false), true) +
                         fld("ระบบที่เกี่ยวข้อง", select("systemId", (systems || []).map(function (s) { return [s.systemId, s.name]; }), true), true),
                     onSubmit: async function (form, close) {

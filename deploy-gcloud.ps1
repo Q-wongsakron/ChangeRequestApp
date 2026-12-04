@@ -165,5 +165,5 @@ if (-not $SkipDeploy) {
     Run "gcloud run services describe $service --region $region --format=value(status.url)"
 }
 
-Write-Host "`n✔ เสร็จ — ขั้นถัดไป: seed ผู้ใช้ด้วย  .\seed-users.ps1 -BaseUrl <URL ที่ได้ด้านบน>" -ForegroundColor Green
+Write-Host "`n✔ เสร็จ — ขั้นถัดไป: seed ผู้ใช้ด้วย  .\seed-users.ps1 -BaseUrl <URL ที่ได้ด้านบน> -ConfirmProd" -ForegroundColor Green
 Write-Host "  (ห้ามใช้ profile mockseed บนโปรดักชัน)" -ForegroundColor DarkYellow

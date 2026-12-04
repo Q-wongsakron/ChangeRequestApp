@@ -47,7 +47,7 @@ public class NotificationRecipientResolver {
                     }
                 }
             }
-            case SYSTEM_OWNER -> add(out, resolveSystemOwner(cr));
+            case SYSTEM_OWNER -> out.addAll(resolveSystemOwners(cr));
             case SERVICE_OWNER -> add(out, cr.getSystem() != null ? cr.getSystem().getServiceOwn() : null);
             case APPROVER -> {
                 if (Boolean.TRUE.equals(cr.getRequiresCabApproval())) {
@@ -74,24 +74,28 @@ public class NotificationRecipientResolver {
         return result;
     }
 
-    /** System Owner ของ (ระบบ + สาย) ที่ผูกกับคำร้อง; fallback = เจ้าของระบบเดิม */
-    private User resolveSystemOwner(ChangeRequest cr) {
+    /** System Owner ทั้งหมดของ (ระบบ + สาย) ที่ผูกกับคำร้อง; fallback = เจ้าของระบบเดิม */
+    private List<User> resolveSystemOwners(ChangeRequest cr) {
+        List<User> owners = new ArrayList<>();
         if (cr.getSystem() == null) {
-            return null;
+            return owners;
         }
         if (cr.getChangeCategory() != null) {
             try {
                 for (SystemOwnerAssignment a : systemOwnerAssignmentRepository
                         .findBySystemSystemId(cr.getSystem().getSystemId())) {
                     if (a.getOwnershipType() == cr.getChangeCategory() && a.getUser() != null) {
-                        return a.getUser();
+                        owners.add(a.getUser());
                     }
                 }
             } catch (Exception ignored) {
                 // fallback ด้านล่าง
             }
         }
-        return cr.getSystem().getSystemOwn();
+        if (owners.isEmpty()) {
+            owners.add(cr.getSystem().getSystemOwn());
+        }
+        return owners;
     }
 
     /**

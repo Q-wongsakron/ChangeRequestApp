@@ -58,7 +58,7 @@
             fetchJson("/change-requests/" + id + "/impact-analysis").catch(function () { return null; }),
             fetchJson("/change-requests/" + id + "/approvals").catch(function () { return []; }),
             fetchJson("/change-requests/" + id + "/execution-results").catch(function () { return []; }),
-            fetchJson("/change-requests/" + id + "/attachments/by-change-request/" + id).catch(function () { return []; }),
+            fetchJson("/attachments/by-change-request/" + id).catch(function () { return []; }),
             fetchJson("/rollback-requests/by-change-request/" + id).catch(function () { return []; })
         ]).then(function (r) {
             const req = r[0], hist = r[1] || [], impact = r[2], approvals = r[3] || [];

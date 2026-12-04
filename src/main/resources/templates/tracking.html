@@ -325,6 +325,11 @@
             const i = PATH.findIndex(function (s) { return s.status === status; });
             if (i >= 0) return Math.round((i / (PATH.length - 1)) * 100);
             if (["CLOSED_FAILED", "REJECTED", "CANCELLED"].indexOf(status) !== -1) return 100;
+            // สถานะระหว่างดำเนินการที่ไม่อยู่ใน happy path — โชว์ความคืบหน้าถึงขั้น "อนุมัติแล้ว"
+            if (["IN_PROGRESS", "EXECUTION_FAILED"].indexOf(status) !== -1) {
+                const ai = PATH.findIndex(function (s) { return s.status === "APPROVED"; });
+                if (ai >= 0) return Math.round((ai / (PATH.length - 1)) * 100);
+            }
             return 0;
         }
 

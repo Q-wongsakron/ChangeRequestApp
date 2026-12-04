@@ -111,13 +111,22 @@ public class MajorChangeServiceImpl implements MajorChangeService {
     }
 
     private void moveTo(MajorChangeWorkflow.Action action, ChangeRequest cr, User user, ChangeStatus to, String note) {
+        moveTo(action, cr, user, to, note, false);
+    }
+
+    private void moveTo(MajorChangeWorkflow.Action action, ChangeRequest cr, User user, ChangeStatus to, String note,
+                        boolean notifyOnSameStatus) {
         if (!isAdmin(user) && !workflow.canTransition(action, cr.getStatus(), to)) {
             throw new IllegalStateException("transition นี้ไม่อยู่ในตารางของ Major: " + cr.getStatus() + " → " + to);
         }
         ChangeStatus from = cr.getStatus();
         cr.setStatus(to);
         changeRequestRepository.save(cr);
-        statusHistoryService.record(cr, from, to, user, note);
+        if (notifyOnSameStatus) {
+            statusHistoryService.recordNotifying(cr, from, to, user, note);
+        } else {
+            statusHistoryService.record(cr, from, to, user, note);
+        }
     }
 
     private ChangeMeeting meetingOf(ChangeRequest cr) {
@@ -260,9 +269,10 @@ public class MajorChangeServiceImpl implements MajorChangeService {
         m.setCabAttendees(dto.getCabAttendees());
         m.setAgenda(dto.getAgenda());
         changeMeetingRepository.save(m);
+        cr.setMeeting(m); // ให้ resolver เห็นรายชื่อ CAB ผู้เข้าประชุมตอนส่งแจ้งเตือนนัดประชุม
 
         moveTo(MajorChangeWorkflow.Action.SCHEDULE_MEETING, cr, currentUser,
-                ChangeStatus.CAB_MEETING_SCHEDULED, "นัดประชุม CAB และกรอกข้อมูลการประชุม");
+                ChangeStatus.CAB_MEETING_SCHEDULED, "นัดประชุม CAB และกรอกข้อมูลการประชุม", true);
         return changeRequestService.getById(changeRequestId, currentUser);
     }
 

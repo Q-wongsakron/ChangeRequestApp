@@ -59,7 +59,9 @@ public class UserSignatureServiceImpl implements UserSignatureService {
 
         String name = user.getId() + "." + ext;
         Path target = dir.resolve(name).normalize();
-        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+        try (java.io.InputStream in = file.getInputStream()) {
+            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
 
         user.setSignaturePath(Paths.get(uploadDir, "signatures", name).toString());
         user.setSignatureUpdatedAt(LocalDateTime.now());

@@ -27,7 +27,7 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Value("${app.cors.allowed-origin-patterns:http://localhost:3000,http://localhost:5173,https://*.run.app}")
+    @Value("${app.cors.allowed-origin-patterns:http://localhost:3000,http://localhost:5173,https://change-request-eiydilvvvq-as.a.run.app,https://change-request-560572085077.asia-southeast1.run.app}")
     private String allowedOriginPatterns;
 
     @Bean

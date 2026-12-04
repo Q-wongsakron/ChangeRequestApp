@@ -559,17 +559,22 @@ public class Isms3fm011PdfRenderer {
 
             // ลงนามผู้รับทราบ (Major = CAB; Emergency = Service Owner; อื่น ๆ = Service Owner ที่ acknowledged)
             User ack;
+            java.time.LocalDateTime ackAt = cr.getAcknowledgedAt();
             if (cr.getChangeType() == ChangeType.MAJOR) {
                 ack = latestCabSigner(cr);
+                Approvals decision = latestDecision(cr);
+                if (decision != null) ackAt = decision.getDecidedAt();
             } else if (cr.getChangeType() == ChangeType.EMERGENCY) {
                 ack = latestApprover(cr);
+                Approvals decision = latestDecision(cr);
+                if (decision != null) ackAt = decision.getDecidedAt();
             } else {
                 ack = cr.getAcknowledgedBy();
             }
             if (ack != null) {
                 textC(cs, font, P3.ACK_NAME_PAREN, ack.getFullName());
                 textC(cs, font, P3.ACK_POSITION, ack.getPosition());
-                textDate(cs, font, P3.ACK_DATE_D, P3.ACK_DATE_M, P3.ACK_DATE_Y, cr.getAcknowledgedAt());
+                textDate(cs, font, P3.ACK_DATE_D, P3.ACK_DATE_M, P3.ACK_DATE_Y, ackAt);
             }
         }
     }

@@ -116,13 +116,22 @@ public class EmergencyChangeServiceImpl implements EmergencyChangeService {
     }
 
     private void moveTo(EmergencyChangeWorkflow.Action action, ChangeRequest cr, User user, ChangeStatus to, String note) {
+        moveTo(action, cr, user, to, note, false);
+    }
+
+    private void moveTo(EmergencyChangeWorkflow.Action action, ChangeRequest cr, User user, ChangeStatus to, String note,
+                        boolean notifyOnSameStatus) {
         if (!hasRole(user, Role.ADMIN) && !workflow.canTransition(action, cr.getStatus(), to)) {
             throw new IllegalStateException("transition นี้ไม่อยู่ในตารางของ Emergency: " + cr.getStatus() + " → " + to);
         }
         ChangeStatus from = cr.getStatus();
         cr.setStatus(to);
         changeRequestRepository.save(cr);
-        statusHistoryService.record(cr, from, to, user, note);
+        if (notifyOnSameStatus) {
+            statusHistoryService.recordNotifying(cr, from, to, user, note);
+        } else {
+            statusHistoryService.record(cr, from, to, user, note);
+        }
     }
 
     private int currentRound(ChangeRequest cr) {
@@ -265,7 +274,7 @@ public class EmergencyChangeServiceImpl implements EmergencyChangeService {
             note += " (แนะนำให้ระบุ Incident ID)";
         }
         moveTo(EmergencyChangeWorkflow.Action.DECLARE, cr, currentUser, ChangeStatus.EMERGENCY_ASSIGNED,
-                note + (blank(dto.getNote()) ? "" : " — " + dto.getNote()));
+                note + (blank(dto.getNote()) ? "" : " — " + dto.getNote()), true);
         return changeRequestService.getById(changeRequestId, currentUser);
     }
 

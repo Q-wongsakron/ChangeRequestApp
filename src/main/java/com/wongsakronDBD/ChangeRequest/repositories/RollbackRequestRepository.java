@@ -16,6 +16,10 @@ public interface RollbackRequestRepository extends JpaRepository<RollbackRequest
 
     List<RollbackRequest> findByChangeRequestChangeId(UUID changeId);
 
+    // ออกเลขรันรหัส Rollback แบบ atomic จาก sequence (กันรหัสชนกันเมื่อสร้างพร้อมกัน)
+    @Query(value = "select nextval('rollback_request_code_seq')", nativeQuery = true)
+    Long nextRollbackCodeSequence();
+
     // จำนวน rollback ของชุดคำร้องที่กำหนด (สำหรับรายงานย้อนหลัง)
     long countByChangeRequestChangeIdIn(Collection<UUID> changeIds);
 

@@ -8,11 +8,16 @@
 #
 #  ใช้งาน: powershell -ExecutionPolicy Bypass -File .\seed-users.ps1
 # =============================================================================
-param([string]$BaseUrl = "http://localhost:8080")
+param([string]$BaseUrl = "http://localhost:8080", [switch]$ConfirmProd)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
+
+# กันการ seed บัญชี default (รหัสอ่อน) ขึ้นระบบจริงโดยไม่ตั้งใจ
+if ($BaseUrl -notmatch '(localhost|127\.0\.0\.1)' -and -not $ConfirmProd) {
+    throw "BaseUrl '$BaseUrl' ไม่ใช่ localhost — การ seed จะสร้างบัญชี default รหัสอ่อนในระบบจริง ถ้ายืนยันให้ใส่ -ConfirmProd"
+}
 
 $users = @(
     # ---- ชุดมาตรฐาน (รหัสเดิม) ----
