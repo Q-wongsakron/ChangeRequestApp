@@ -106,6 +106,9 @@ class ChangeRequestServiceImplTest {
     @Mock
     private com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService;
 
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver;
+
     @InjectMocks
     private ChangeRequestServiceImpl changeRequestService;
 

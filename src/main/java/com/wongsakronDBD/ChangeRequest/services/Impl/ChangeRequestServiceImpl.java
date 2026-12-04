@@ -68,8 +68,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow;
     private final com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow;
     private final com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService;
+    private final com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver;
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService, com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService, com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService, com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -89,6 +90,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.majorChangeWorkflow = majorChangeWorkflow;
         this.emergencyChangeWorkflow = emergencyChangeWorkflow;
         this.notificationService = notificationService;
+        this.notificationRecipientResolver = notificationRecipientResolver;
     }
 
     @Override
@@ -1474,14 +1476,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest saved = changeRequestRepository.save(cr);
         statusHistoryService.record(saved, oldStatus, newStatus, currentUser, note);
 
-        // Minor: ปิดงานแล้วต้องรอ Service Owner ลงนามรับทราบ — แจ้งเตือน Service Owner (ถ้ายังไม่ลงนาม)
+        // Minor: ปิดงานแล้วต้องรอลงนามรับทราบ — แจ้งเตือน Service Owner และ System Owner (ของระบบ+ฝ่ายนี้)
         if ((newStatus == ChangeStatus.CLOSED_SUCCESS || newStatus == ChangeStatus.CLOSED_FAILED)
                 && saved.getAcknowledgedBy() == null
                 && saved.getChangeType() == ChangeType.MINOR) {
-            User sv = saved.getSystem() != null ? saved.getSystem().getServiceOwn() : null;
-            if (sv != null && !sv.getId().equals(currentUser.getId())) {
-                notificationService.notify(sv, saved,
-                        "คำร้อง " + saved.getChangeCode() + " ปิดงานแล้ว — โปรดลงนามรับทราบผลการปิดคำร้อง");
+            String msg = "คำร้อง " + saved.getChangeCode() + " ปิดงานแล้ว — โปรดลงนามรับทราบผลการปิดคำร้อง";
+            for (com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRule.RecipientRole role
+                    : java.util.List.of(
+                        com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRule.RecipientRole.SERVICE_OWNER,
+                        com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRule.RecipientRole.SYSTEM_OWNER)) {
+                for (User r : notificationRecipientResolver.resolve(role, saved, currentUser)) {
+                    notificationService.notify(r, saved, msg);
+                }
             }
         }
 

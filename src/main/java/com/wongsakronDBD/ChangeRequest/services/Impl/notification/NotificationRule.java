@@ -90,13 +90,15 @@ public final class NotificationRule {
         MAP.put(ChangeStatus.IMPLEMENTING, List.of(
                 a(RecipientRole.ASSIGNEE, "คำร้อง {code} — โปรดดำเนินการเปลี่ยนแปลงตามแผน")));
         MAP.put(ChangeStatus.AWAITING_CAB_ACK, List.of(
-                a(RecipientRole.CAB, "คำร้อง {code} รอ CAB ลงนามรับทราบผลการเปลี่ยนแปลง")));
+                a(RecipientRole.CAB, "คำร้อง {code} รอ CAB ลงนามรับทราบผลการเปลี่ยนแปลง"),
+                a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} รอลงนามรับทราบผลการเปลี่ยนแปลง")));
 
         // ---- Emergency ----
         MAP.put(ChangeStatus.EMERGENCY_ASSIGNED, List.of(
                 a(RecipientRole.ASSIGNEE, "คำร้อง {code} (Emergency) — โปรดดำเนินการตามขั้นตอนเร่งด่วน")));
         MAP.put(ChangeStatus.AWAITING_ACK, List.of(
-                a(RecipientRole.SERVICE_OWNER, "คำร้อง {code} รอ Service Owner ลงนามรับทราบผล")));
+                a(RecipientRole.SERVICE_OWNER, "คำร้อง {code} รอ Service Owner ลงนามรับทราบผล"),
+                a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} รอลงนามรับทราบผลการเปลี่ยนแปลง")));
     }
 
     public static List<Rule> rulesFor(ChangeStatus status) {
