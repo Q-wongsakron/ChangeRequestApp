@@ -1218,6 +1218,13 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             }
             changeRequestAssigneeRepository.save(link);
         }
+
+        // sync: ลบผู้รับผิดชอบที่ถูกนำออกจากรายการใหม่ (เช่น ลดจาก 2 คนเหลือ 1 คน)
+        for (ChangeRequestAssignee link : existingByUserId.values()) {
+            if (link.getUser() != null && !requested.containsKey(link.getUser().getId())) {
+                changeRequestAssigneeRepository.delete(link);
+            }
+        }
     }
 
     @Override
