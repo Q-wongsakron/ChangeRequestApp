@@ -779,9 +779,13 @@ public class AuditReportPdfRenderer {
         float y = box.getHeight() - 70;
 
         List<AuditReportModel.MonthBucket> buckets = m.getMonths();
+        List<AuditReportModel.MonthBucket> prevBuckets = m.getPrevMonths();
         boolean quarterly = buckets != null && buckets.size() > 12;
         if (quarterly) {
             buckets = aggregateQuarters(buckets);
+            if (prevBuckets != null && !prevBuckets.isEmpty()) {
+                prevBuckets = aggregateQuarters(prevBuckets);
+            }
         }
 
         try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
@@ -790,8 +794,8 @@ public class AuditReportPdfRenderer {
             y -= 12;
             line(cs, margin, y, w - margin, y, BORDER);
             y -= 30;
-            if (m.isIncludePrevCompare() && m.getPrevMonths() != null && !m.getPrevMonths().isEmpty()) {
-                groupedBars(cs, font, bold, margin, 140, w - margin * 2, y - 140, buckets, m.getPrevMonths());
+            if (m.isIncludePrevCompare() && prevBuckets != null && !prevBuckets.isEmpty()) {
+                groupedBars(cs, font, bold, margin, 140, w - margin * 2, y - 140, buckets, prevBuckets);
             } else {
                 verticalBars(cs, font, bold, margin, 120, w - margin * 2, y - 120, buckets);
             }
@@ -814,67 +818,100 @@ public class AuditReportPdfRenderer {
         }
     }
 
-    /** กราฟแท่งคู่ เทียบช่วงนี้ (INDIGO) กับช่วงก่อนหน้า (CYAN) */
+    /** กราฟแท่งคู่ — เทียบ "ปีที่เลือก" (INDIGO) กับ "ปีก่อนหน้า" (CYAN) จับคู่ทีละเดือน (หรือไตรมาส) */
     private void groupedBars(PDPageContentStream cs, PDType0Font font, PDType0Font bold, float x, float bottom, float w, float height,
                              List<AuditReportModel.MonthBucket> cur, List<AuditReportModel.MonthBucket> prev) throws IOException {
-        Map<String, Long> curMap = new LinkedHashMap<>();
+        long[] curV = new long[13];
+        long[] prevV = new long[13];
+        boolean quarterly = false;
+        String curYear = null, prevYear = null;
         for (AuditReportModel.MonthBucket b : cur) {
-            curMap.put(b.getLabel(), b.getCount());
-        }
-        Map<String, Long> prevMap = new LinkedHashMap<>();
-        for (AuditReportModel.MonthBucket b : prev) {
-            prevMap.put(b.getLabel(), b.getCount());
-        }
-        List<String> labels = new ArrayList<>(curMap.keySet());
-        for (String l : prevMap.keySet()) {
-            if (!labels.contains(l)) {
-                labels.add(l);
+            String[] p = period(b.getLabel());
+            if (p == null) {
+                continue;
             }
+            if ("Q".equals(p[2])) quarterly = true;
+            try { curV[Integer.parseInt(p[0])] += b.getCount(); } catch (Exception ignored) { }
+            if (curYear == null) curYear = p[1];
         }
+        for (AuditReportModel.MonthBucket b : prev) {
+            String[] p = period(b.getLabel());
+            if (p == null) {
+                continue;
+            }
+            if ("Q".equals(p[2])) quarterly = true;
+            try { prevV[Integer.parseInt(p[0])] += b.getCount(); } catch (Exception ignored) { }
+            if (prevYear == null) prevYear = p[1];
+        }
+        int slots = quarterly ? 4 : 12;
         long max = 1;
-        for (String l : labels) {
-            max = Math.max(max, Math.max(curMap.getOrDefault(l, 0L), prevMap.getOrDefault(l, 0L)));
+        for (int i = 1; i <= slots; i++) {
+            max = Math.max(max, Math.max(curV[i], prevV[i]));
         }
-        float slot = w / Math.max(1, labels.size());
+        float slot = w / slots;
         float barW = Math.min(20, slot * 0.32f);
         cs.setNonStrokingColor(BORDER);
         cs.addRect(x, bottom, w, 0.8f);
         cs.fill();
-        int i = 0;
-        for (String l : labels) {
-            float cH = height * curMap.getOrDefault(l, 0L) / max;
-            float pH = height * prevMap.getOrDefault(l, 0L) / max;
+
+        for (int m = 1; m <= slots; m++) {
+            int i = m - 1;
+            float cH = height * curV[m] / max;
+            float pH = height * prevV[m] / max;
             float cxx = x + i * slot + slot / 2 - barW - 1;
             float pxx = x + i * slot + slot / 2 + 1;
-            cs.setNonStrokingColor(prevMap.containsKey(l) ? CYAN : LIGHT);
+            cs.setNonStrokingColor(CYAN);
             cs.addRect(pxx, bottom, barW, pH);
             cs.fill();
             cs.setNonStrokingColor(INDIGO);
             cs.addRect(cxx, bottom, barW, cH);
             cs.fill();
 
-            // ป้ายตัวเลขเหนือแท่ง (ช่วงนี้ INDIGO / ช่วงก่อนหน้า CYAN) — ให้อ่านค่าจากกราฟได้ชัดเจน
-            if (curMap.containsKey(l)) {
-                String cv = String.valueOf(curMap.getOrDefault(l, 0L));
-                float cvy = Math.min(bottom + cH + 3, bottom + height - 8);
-                show(cs, bold, 8, INDIGO, cxx + barW / 2 - textWidth(bold, 8, cv) / 2, cvy, cv);
+            // ป้ายตัวเลขเหนือแท่ง (ปีที่เลือก INDIGO / ปีก่อนหน้า CYAN)
+            if (curV[m] > 0) {
+                String cv = String.valueOf(curV[m]);
+                show(cs, bold, 8, INDIGO, cxx + barW / 2 - textWidth(bold, 8, cv) / 2,
+                        Math.min(bottom + cH + 3, bottom + height - 8), cv);
             }
-            if (prevMap.containsKey(l) && prevMap.getOrDefault(l, 0L) > 0) {
-                String pv = String.valueOf(prevMap.getOrDefault(l, 0L));
-                float pvy = Math.min(bottom + pH + 3, bottom + height - 8);
-                show(cs, bold, 8, CYAN, pxx + barW / 2 - textWidth(bold, 8, pv) / 2, pvy, pv);
+            if (prevV[m] > 0) {
+                String pv = String.valueOf(prevV[m]);
+                show(cs, bold, 8, CYAN, pxx + barW / 2 - textWidth(bold, 8, pv) / 2,
+                        Math.min(bottom + pH + 3, bottom + height - 8), pv);
             }
-            show(cs, font, S_SMALL, MUTED, x + i * slot + slot / 2 - textWidth(font, S_SMALL, l) / 2, bottom - 14, l);
-            i++;
+            String lbl = quarterly ? ("Q" + m) : monthAbbr(m);
+            show(cs, font, S_SMALL, MUTED, x + i * slot + slot / 2 - textWidth(font, S_SMALL, lbl) / 2, bottom - 14, lbl);
         }
         cs.setNonStrokingColor(INDIGO);
         cs.addRect(x, bottom - 34, 10, 10);
         cs.fill();
-        show(cs, font, S_SMALL, MUTED, x + 14, bottom - 33, "ช่วงที่เลือก");
+        show(cs, font, S_SMALL, MUTED, x + 14, bottom - 33, "ปีที่เลือก" + (curYear != null ? " (" + curYear + ")" : ""));
         cs.setNonStrokingColor(CYAN);
-        cs.addRect(x + 110, bottom - 34, 10, 10);
+        cs.addRect(x + 130, bottom - 34, 10, 10);
         cs.fill();
-        show(cs, font, S_SMALL, MUTED, x + 124, bottom - 33, "ช่วงก่อนหน้า");
+        show(cs, font, S_SMALL, MUTED, x + 144, bottom - 33, "ปีก่อนหน้า" + (prevYear != null ? " (" + prevYear + ")" : ""));
+    }
+
+    /** แยก label "M/YYYY" หรือ "Qn/YYYY" → [index, year, type] ; type = "Q" | "M" ; คืน null ถ้า parse ไม่ได้ */
+    private String[] period(String label) {
+        if (label == null || label.isBlank()) {
+            return null;
+        }
+        try {
+            String s = label.trim();
+            if (s.startsWith("Q")) {
+                String[] p = s.split("/");
+                return new String[]{p[0].substring(1), p.length > 1 ? p[1] : "", "Q"};
+            }
+            String[] p = s.split("/");
+            return new String[]{p[0], p.length > 1 ? p[1] : "", "M"};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String monthAbbr(int m) {
+        String[] th = {"", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."};
+        return (m >= 1 && m <= 12) ? th[m] : String.valueOf(m);
     }
 
     /** Heatmap ปฏิทิน (จันทร์->อาทิตย์) */
