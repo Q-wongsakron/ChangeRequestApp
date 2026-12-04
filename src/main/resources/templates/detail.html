@@ -413,7 +413,8 @@
             LAST_HIST.forEach(function (h) { if (h && h.newStatus) reached[h.newStatus] = h.changedAt; });
             if (acknowledgedAt) reached["ACKNOWLEDGED"] = acknowledgedAt;
             // ขั้นพิจารณารับคำร้อง: ถือว่าถึงแล้วเมื่อ initialDecision ไม่ใช่ PENDING (NULL = คำร้องเก่า)
-            if (REQ && (REQ.initialDecision === "APPROVED" || REQ.initialDecision === "REJECTED" || REQ.initialDecision === null || REQ.initialDecision === undefined)) {
+            // — ยกเว้น "ฉบับร่าง" (DRAFT) ที่ยังไม่ส่งคำขอ จึงไม่นับว่าถึงขั้นนี้
+            if (REQ && status !== "DRAFT" && (REQ.initialDecision === "APPROVED" || REQ.initialDecision === "REJECTED" || REQ.initialDecision === null || REQ.initialDecision === undefined)) {
                 reached["INITIAL_APPROVAL"] = REQ.initialDecidedAt || true;
             }
 
@@ -426,8 +427,8 @@
                 current = STATUS_STEP[status];
             }
             if (current < 0) {
-                // สถานะปลายทาง (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) — ใช้ขั้นสูงสุดที่เคยถึง
-                current = STEP_DEFS.length - 1;
+                // สถานะปลายทาง (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) หรือร่าง — ใช้ขั้นสูงสุดที่เคยถึง (ถ้าไม่มีเลย = ขั้น 1)
+                current = 0;
                 for (let i = STEP_DEFS.length - 1; i >= 0; i--) { if (reached[STEP_DEFS[i][0]]) { current = i; break; } }
             }
             // กันแถบถอยหลัง: เลื่อน current ไปขั้นที่ไกลที่สุดที่เคยถึง (ถ้ามากกว่า)
