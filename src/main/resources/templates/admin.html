@@ -220,6 +220,7 @@
                     '<button data-toggle-user="' + u.id + '" data-active="' + active + '" class="dcr-press rounded-lg border px-3 py-1.5 text-xs font-semibold transition ' +
                     (active ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-300 dark:hover:bg-emerald-900/20") + '">' +
                     (active ? "ปิดใช้งาน" : "เปิดใช้งาน") + '</button>' +
+                    '<button data-del-user="' + u.id + '" class="dcr-press rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20">ลบ</button>' +
                     '</div></td></tr>';
             }).join("");
 
@@ -235,6 +236,17 @@
                     const makeActive = b.getAttribute("data-active") !== "true";
                     DCR.api("/users/" + id + "/status?active=" + makeActive, { method: "PUT" })
                         .then(function () { DCR.toast(makeActive ? "เปิดใช้งานแล้ว" : "ปิดใช้งานแล้ว", "success"); loadUsers(); })
+                        .catch(function (err) { DCR.toast(err.message, "error"); });
+                });
+            });
+            document.querySelectorAll("#user-rows [data-del-user]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    const id = b.getAttribute("data-del-user");
+                    const u = USERS.find(function (x) { return x.id === id; });
+                    const label = u ? (u.fullName || u.username) : id;
+                    if (!window.confirm('ยืนยันการลบผู้ใช้ "' + label + '"?\nการลบถาวรและย้อนกลับไม่ได้')) return;
+                    DCR.api("/users/" + id, { method: "DELETE" })
+                        .then(function () { DCR.toast("ลบผู้ใช้แล้ว", "success"); loadUsers(); })
                         .catch(function (err) { DCR.toast(err.message, "error"); });
                 });
             });

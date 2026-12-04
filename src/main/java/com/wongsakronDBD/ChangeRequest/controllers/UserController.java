@@ -193,4 +193,12 @@ public class UserController {
         userService.resetPassword(id, body == null ? null : body.get("password"));
         return ResponseEntity.noContent().build();
     }
+
+    /** ลบผู้ใช้ (เฉพาะ ADMIN) */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal UserDetails userDetails) {
+        userService.delete(id, current(userDetails.getUsername()));
+        return ResponseEntity.noContent().build();
+    }
 }

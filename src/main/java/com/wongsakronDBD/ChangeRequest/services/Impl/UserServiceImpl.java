@@ -8,6 +8,8 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.UserMapper;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import com.wongsakronDBD.ChangeRequest.services.UserService;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +87,33 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void delete(UUID userId, User currentUser) {
+        if (userId.equals(currentUser.getId())) {
+            throw new IllegalArgumentException("ไม่สามารถลบบัญชีของตัวเองได้");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+
+        boolean isAdmin = user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(r -> r.getRole() == Role.ADMIN);
+        if (isAdmin) {
+            long adminCount = userRepository.search(Role.ADMIN, "", Pageable.unpaged()).getTotalElements();
+            if (adminCount <= 1) {
+                throw new IllegalStateException("ลบผู้ดูแลระบบคนสุดท้ายไม่ได้");
+            }
+        }
+
+        try {
+            userRepository.delete(user);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalStateException(
+                    "ลบผู้ใช้นี้ไม่ได้ เพราะมีข้อมูลอ้างอิงในระบบ (คำร้อง/ประวัติการดำเนินการ/ระบบที่ดูแล) — แนะนำให้ใช้ \"ปิดใช้งาน\" แทน");
+        }
     }
 
     @Override
