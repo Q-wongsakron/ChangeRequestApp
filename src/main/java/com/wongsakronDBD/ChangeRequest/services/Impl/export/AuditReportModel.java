@@ -57,8 +57,8 @@ public class AuditReportModel {
     // ----- ตัวเลือกการแสดงผล (เปิด/ปิดได้) -----
     /** แสดงหน้าสารบัญเมื่อรายงานยาว (> 3 หน้า) */
     private boolean includeToc = true;
-    /** แสดง watermark ทุกหน้า */
-    private boolean includeWatermark = true;
+    /** แสดง watermark ทุกหน้า (ปิดเริ่มต้น — ตามคำขอให้เอา watermark ออก) */
+    private boolean includeWatermark = false;
     /** ข้อความ watermark */
     private String watermarkText = "CONFIDENTIAL - สำหรับผู้บริหาร";
 

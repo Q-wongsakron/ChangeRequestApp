@@ -49,9 +49,8 @@ class AuditReportOutputVerificationTest {
             assertThat(text).contains("ระยะเวลาเฉลี่ย");        // KPI ใหม่
             assertThat(text).contains("รายละเอียดคำร้องทั้งหมด");
             assertThat(text).contains("ตัวกรองที่ใช้");
-            // M1: สารบัญ (เมื่อ > 3 หน้า) + donut legend + watermark
+            // M1: สารบัญ (เมื่อ > 3 หน้า) + donut legend (watermark ถูกนำออกแล้ว)
             assertThat(text).contains("สารบัญ");
-            assertThat(text).contains("CONFIDENTIAL");
             // M2: bottleneck + SLA
             assertThat(text).contains("คอขวด");
             assertThat(text).contains("SLA");

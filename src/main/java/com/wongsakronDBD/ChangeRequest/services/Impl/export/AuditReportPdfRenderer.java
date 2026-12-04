@@ -159,9 +159,7 @@ public class AuditReportPdfRenderer {
                     doc.getPages().remove(tocPage); // รายงานสั้น — ไม่ต้องมีสารบัญ (กันหน้าเปล่า)
                 }
             }
-            if (m.isIncludeWatermark()) {
-                applyWatermarks(doc, font, m);
-            }
+            // เอา watermark ออกตามคำขอ — ไม่วาดข้อความ CONFIDENTIAL ทับหน้าเอกสารอีก
             drawFooters(doc, font, m);
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -850,14 +848,15 @@ public class AuditReportPdfRenderer {
         }
         float slot = w / slots;
         float barW = Math.min(20, slot * 0.32f);
+        float usable = height - 14;   // เผื่อที่ด้านบนให้ป้ายตัวเลข ไม่ให้แท่งชนขอบ
         cs.setNonStrokingColor(BORDER);
         cs.addRect(x, bottom, w, 0.8f);
         cs.fill();
 
         for (int m = 1; m <= slots; m++) {
             int i = m - 1;
-            float cH = height * curV[m] / max;
-            float pH = height * prevV[m] / max;
+            float cH = usable * curV[m] / max;
+            float pH = usable * prevV[m] / max;
             float cxx = x + i * slot + slot / 2 - barW - 1;
             float pxx = x + i * slot + slot / 2 + 1;
             cs.setNonStrokingColor(CYAN);
@@ -867,16 +866,14 @@ public class AuditReportPdfRenderer {
             cs.addRect(cxx, bottom, barW, cH);
             cs.fill();
 
-            // ป้ายตัวเลขเหนือแท่ง (ปีที่เลือก INDIGO / ปีก่อนหน้า CYAN)
+            // ป้ายตัวเลขเหนือแท่งเสมอ (ปีที่เลือก INDIGO / ปีก่อนหน้า CYAN) — ไม่ให้ชนขอบบน
             if (curV[m] > 0) {
                 String cv = String.valueOf(curV[m]);
-                show(cs, bold, 8, INDIGO, cxx + barW / 2 - textWidth(bold, 8, cv) / 2,
-                        Math.min(bottom + cH + 3, bottom + height - 8), cv);
+                show(cs, bold, 8, INDIGO, cxx + barW / 2 - textWidth(bold, 8, cv) / 2, bottom + cH + 4, cv);
             }
             if (prevV[m] > 0) {
                 String pv = String.valueOf(prevV[m]);
-                show(cs, bold, 8, CYAN, pxx + barW / 2 - textWidth(bold, 8, pv) / 2,
-                        Math.min(bottom + pH + 3, bottom + height - 8), pv);
+                show(cs, bold, 8, CYAN, pxx + barW / 2 - textWidth(bold, 8, pv) / 2, bottom + pH + 4, pv);
             }
             String lbl = quarterly ? ("Q" + m) : monthAbbr(m);
             show(cs, font, S_SMALL, MUTED, x + i * slot + slot / 2 - textWidth(font, S_SMALL, lbl) / 2, bottom - 14, lbl);
@@ -1614,6 +1611,7 @@ public class AuditReportPdfRenderer {
             return;
         }
         long max = months.stream().mapToLong(AuditReportModel.MonthBucket::getCount).max().orElse(1);
+        float usable = height - 14;   // เผื่อที่ด้านบนให้ป้ายตัวเลข ไม่ให้แท่งชนขอบ
         // gridline แนวนอน 3 เส้น + ป้ายค่าแกน Y
         for (int g = 1; g <= 3; g++) {
             float gy = bottom + height * g / 4f;
@@ -1630,20 +1628,16 @@ public class AuditReportPdfRenderer {
         float barW = Math.min(48, slot * 0.62f);
         for (int i = 0; i < n; i++) {
             AuditReportModel.MonthBucket b = months.get(i);
-            float bh = height * b.getCount() / Math.max(1, max);
+            float bh = usable * b.getCount() / Math.max(1, max);
             float bx = x + i * slot + (slot - barW) / 2;
             cs.setNonStrokingColor(INDIGO);
             cs.addRect(bx, bottom, barW, bh);
             cs.fill();
 
-            // ป้ายตัวเลข: จัดกึ่งกลางแท่ง — ถ้าใกล้ขอบบนให้วาดในแท่งเป็นสีขาว (ไม่ให้หลุดขอบ/หาย)
+            // ป้ายตัวเลข: จัดกึ่งกลาง เหนือแท่งเสมอ (มี headroom ด้านบน ไม่ให้ชนขอบ/หาย)
             String val = String.valueOf(b.getCount());
             float vx = bx + barW / 2 - textWidth(bold, 10, val) / 2;
-            if (bottom + bh + 5 > bottom + height - 10) {
-                show(cs, bold, 10, Color.WHITE, vx, bottom + bh - 13, val);
-            } else {
-                show(cs, bold, 10, INDIGO, vx, bottom + bh + 5, val);
-            }
+            show(cs, bold, 10, INDIGO, vx, bottom + bh + 4, val);
             // ป้ายเดือน: จัดกึ่งกลาง — ถ้าที่ไม่พอให้ย่อเหลือเลขเดือน กันซ้อนทับกัน
             String lbl = b.getLabel();
             if (lbl != null && lbl.indexOf('/') > 0 && textWidth(font, 9, lbl) > slot - 2) {
