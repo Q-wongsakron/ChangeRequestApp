@@ -163,7 +163,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanRetry(s == ChangeStatus.EXECUTION_FAILED && (assigned || sysOwner || cm || admin));
         dto.setCanRollback((s == ChangeStatus.APPROVED || s == ChangeStatus.MONITORING || s == ChangeStatus.CLOSED_SUCCESS)
                 && (assigned || sysOwner || cm || admin) && !cr.isStandardPreApproved());
-        dto.setCanAcknowledge(closed && (svcOwner || admin) && cr.getAcknowledgedBy() == null && !cr.isStandardPreApproved());
+        // ลงนามรับทราบได้: Service Owner ของระบบ หรือ System Owner ของระบบ+ฝ่ายนั้น (หรือ ADMIN)
+        dto.setCanAcknowledge(closed && (svcOwner || sysOwner || admin) && cr.getAcknowledgedBy() == null && !cr.isStandardPreApproved());
 
         // ----- Standard (Pre-Approved): แบบบันทึก ISMS-3FM-012 -----
         boolean standard = cr.isStandardPreApproved();
@@ -483,11 +484,16 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 cr -> (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))
                         || isAssignedTo(cr, currentUser) || isCM || isAdmin);
 
-        // CLOSED_*: รอ Service Owner ลงนามรับทราบ (เฉพาะที่ยังไม่ลงนาม) — ยกเว้น Standard (ปิดด้วยการรับทราบแบบบันทึกแล้ว)
+        // CLOSED_*: รอ Service Owner หรือ System Owner (ระบบ+ฝ่ายนั้น) ลงนามรับทราบ — เฉพาะที่ยังไม่ลงนาม
+        // ยกเว้น Standard (ปิดด้วยการรับทราบแบบบันทึกแล้ว)
         addByStatus(result, seen, ChangeStatus.CLOSED_SUCCESS,
-                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
+                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null
+                        && (isServiceOwnerOf(cr, currentUser)
+                            || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))));
         addByStatus(result, seen, ChangeStatus.CLOSED_FAILED,
-                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null && isServiceOwnerOf(cr, currentUser));
+                cr -> !cr.isStandardPreApproved() && cr.getAcknowledgedBy() == null
+                        && (isServiceOwnerOf(cr, currentUser)
+                            || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))));
 
         // ----- Standard (Pre-Approved): คิวเฉพาะของแบบบันทึก ISMS-3FM-012 -----
         //  (ก) ผู้ร้องขอ (ผู้ดำเนินการ) เห็นเพื่อกรอก/ส่งแบบบันทึก
@@ -1517,7 +1523,13 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (cr.getAcknowledgedBy() != null) {
             throw new IllegalStateException("คำร้องนี้ได้รับการลงนามรับทราบแล้ว");
         }
-        requireServiceOwner(cr, currentUser);
+        // อนุญาต Service Owner หรือ System Owner ของระบบ+ฝ่ายนั้น (หรือ ADMIN) ให้ลงนามรับทราบได้
+        boolean canAck = isServiceOwnerOf(cr, currentUser)
+                || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr))
+                || hasRole(currentUser, Role.ADMIN);
+        if (!canAck) {
+            throw new AccessDeniedException("ต้องเป็น Service Owner หรือ System Owner ของระบบและฝ่ายนี้เท่านั้นจึงจะลงนามรับทราบได้");
+        }
 
         cr.setAcknowledgedBy(currentUser);
         cr.setAcknowledgedAt(LocalDateTime.now());
@@ -1526,7 +1538,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
         // บันทึกเป็นประวัติ (สถานะเดิม) เพื่อให้มีร่องรอย + แจ้งเตือนเจ้าของ/ผู้รับผิดชอบ
         statusHistoryService.record(saved, saved.getStatus(), saved.getStatus(), currentUser,
-                "Service Owner ลงนามรับทราบผลการปิดคำร้อง");
+                "ลงนามรับทราบผลการปิดคำร้อง");
 
         return  changeRequestMapper.toDto(saved);
     }

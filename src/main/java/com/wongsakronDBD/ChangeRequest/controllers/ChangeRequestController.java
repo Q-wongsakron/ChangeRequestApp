@@ -309,7 +309,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/acknowledge")
-    @PreAuthorize("hasRole('SERVICE_OWNER')")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER', 'SYSTEM_OWNER')")
     public ResponseEntity<ChangeRequestResponseDto> acknowledge(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails userDetails
