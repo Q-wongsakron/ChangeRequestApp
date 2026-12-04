@@ -154,6 +154,16 @@ public class UserController {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
 
+        if (dto.getUsername() != null && !dto.getUsername().isBlank()) {
+            String newUsername = dto.getUsername().trim();
+            if (!newUsername.equals(user.getUsername())) {
+                if (userRepository.findByUsername(newUsername).isPresent()) {
+                    throw new IllegalArgumentException("ชื่อผู้ใช้นี้ถูกใช้งานแล้ว");
+                }
+                user.setUsername(newUsername);
+            }
+        }
+        if (dto.getActive() != null) user.setActive(dto.getActive());
         if (dto.getFullName() != null && !dto.getFullName().isBlank()) user.setFullName(dto.getFullName().trim());
         if (dto.getEmail() != null && !dto.getEmail().isBlank()) user.setEmail(dto.getEmail().trim());
         if (dto.getPosition() != null) user.setPosition(dto.getPosition());
@@ -174,5 +184,13 @@ public class UserController {
         }
 
         return ResponseEntity.ok(userMapper.toDto(userRepository.save(user)));
+    }
+
+    /** ตั้ง/รีเซ็ตรหัสผ่านของผู้ใช้ (เฉพาะ ADMIN) */
+    @PutMapping("/{id}/password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> resetPassword(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        userService.resetPassword(id, body == null ? null : body.get("password"));
+        return ResponseEntity.noContent().build();
     }
 }

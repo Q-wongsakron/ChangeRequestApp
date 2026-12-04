@@ -9,11 +9,13 @@ import java.util.List;
 @Getter
 @Setter
 public class UserUpdateDto {
+    private String username;
     private String fullName;
     private String email;
     private String position;
     private String department;
     private String phone;
     private String lineUserId;
+    private Boolean active;
     private List<Role> roles;
 }

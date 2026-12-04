@@ -14,6 +14,9 @@ public interface UserService {
 
     UserResponseDto setActive(UUID userId, boolean active);
 
+    /** ตั้ง/รีเซ็ตรหัสผ่านของผู้ใช้ (เฉพาะ ADMIN) */
+    void resetPassword(UUID userId, String newPassword);
+
     /** true เมื่อยังไม่มีผู้ใช้ในระบบเลย (อนุญาตให้สมัครคนแรกเพื่อ bootstrap) */
     boolean isBootstrap();
 }

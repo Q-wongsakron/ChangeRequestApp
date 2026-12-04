@@ -76,6 +76,18 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
+    public void resetPassword(UUID userId, String newPassword) {
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
+    @Override
     public boolean isBootstrap() {
         return userRepository.count() == 0;
     }

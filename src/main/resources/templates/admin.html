@@ -399,25 +399,38 @@
         }
 
         function openEditUser(u) {
+            const active = u.active !== false;
             modal({
                 title: "แก้ไขผู้ใช้: " + u.username, submitLabel: "บันทึก",
-                body: fld("ชื่อ-นามสกุล", '<input name="fullName" class="' + inputCls + '" value="' + DCR.escapeHtml(u.fullName || "") + '"/>', true) +
+                body: fld("ชื่อผู้ใช้ (username)", '<input name="username" class="' + inputCls + '" value="' + DCR.escapeHtml(u.username || "") + '" required/>', true) +
+                    fld("ชื่อ-นามสกุล", '<input name="fullName" class="' + inputCls + '" value="' + DCR.escapeHtml(u.fullName || "") + '" required/>', true) +
                     fld("อีเมล", '<input name="email" type="email" class="' + inputCls + '" value="' + DCR.escapeHtml(u.email || "") + '"/>', true) +
                     fld("ตำแหน่ง (ถ้ามี)", '<input name="position" class="' + inputCls + '" value="' + DCR.escapeHtml(u.position || "") + '"/>', false) +
                     fld("หน่วยงาน (ถ้ามี)", '<input name="department" class="' + inputCls + '" value="' + DCR.escapeHtml(u.department || "") + '"/>', false) +
+                    fld("เบอร์โทร (ถ้ามี)", '<input name="phone" class="' + inputCls + '" value="' + DCR.escapeHtml(u.phone || "") + '"/>', false) +
                     fld("LINE User ID (ถ้ามี)", '<input name="lineUserId" class="' + inputCls + '" value="' + DCR.escapeHtml(u.lineUserId || "") + '"/>', false) +
-                    '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700">บทบาท</label>' +
+                    fld("รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)", '<input name="password" type="password" class="' + inputCls + '" placeholder="อย่างน้อย 8 ตัวอักษร" autocomplete="new-password"/>', false) +
+                    '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:text-slate-200">' +
+                    '<input type="checkbox" name="active"' + (active ? " checked" : "") + ' class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/> เปิดใช้งานบัญชี</label>' +
+                    '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">บทบาท</label>' +
                     '<div class="grid grid-cols-2 gap-2">' + roleCheckboxes(u.roles) + '</div></div>',
                 onSubmit: async function (form, close) {
                     const roles = Array.prototype.slice.call(form.querySelectorAll('input[name=roles]:checked')).map(c => c.value);
                     if (!roles.length) throw new Error("กรุณาเลือกบทบาทอย่างน้อย 1 บทบาท");
+                    const pw = form.password.value;
+                    if (pw && pw.length < 8) throw new Error("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
                     await DCR.api("/users/" + u.id, {
                         method: "PUT", body: {
+                            username: form.username.value.trim(),
                             fullName: form.fullName.value.trim(), email: form.email.value.trim(),
                             position: form.position.value, department: form.department.value,
-                            lineUserId: form.lineUserId.value, roles: roles
+                            phone: form.phone.value, lineUserId: form.lineUserId.value,
+                            active: form.active.checked, roles: roles
                         }
                     });
+                    if (pw) {
+                        await DCR.api("/users/" + u.id + "/password", { method: "PUT", body: { password: pw } });
+                    }
                     close(); DCR.toast("บันทึกผู้ใช้สำเร็จ", "success"); loadUsers();
                 }
             });
