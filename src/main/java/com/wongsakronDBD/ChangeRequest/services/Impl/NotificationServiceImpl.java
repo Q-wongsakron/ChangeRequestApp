@@ -5,7 +5,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.Notifications;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.repositories.NotificationRepository;
-import com.wongsakronDBD.ChangeRequest.services.LineNotifyService;
+import com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationDispatchService;
 import com.wongsakronDBD.ChangeRequest.services.NotificationService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -19,11 +19,12 @@ import java.util.UUID;
 public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository notificationRepository;
-    private final LineNotifyService lineNotifyService;
+    private final NotificationDispatchService notificationDispatchService;
 
-    public NotificationServiceImpl(NotificationRepository notificationRepository, LineNotifyService lineNotifyService) {
+    public NotificationServiceImpl(NotificationRepository notificationRepository,
+                                   NotificationDispatchService notificationDispatchService) {
         this.notificationRepository = notificationRepository;
-        this.lineNotifyService = lineNotifyService;
+        this.notificationDispatchService = notificationDispatchService;
     }
 
     @Override
@@ -89,11 +90,14 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setCreatedAt(at != null ? at : java.time.LocalDateTime.now());
         notificationRepository.save(notification);
 
-        // ส่งต่อไปยัง LINE ด้วย (ถ้าผู้รับผูก LINE User ID ไว้) — ห้ามให้ล้มเหลวกระทบ flow หลัก
-        try {
-            lineNotifyService.push(recipient.getLineUserId(), message);
-        } catch (Exception ex) {
-            // LineNotifyServiceImpl จัดการ log ไว้แล้ว; กันไว้เผื่อ unexpected
+        // กระจายไปช่องทางภายนอก (Email/LINE/Telegram/Discord) ตามที่ผู้ดูแลเปิดใช้งาน
+        // ส่งเฉพาะแจ้งเตือน "เวลาจริง" — ข้ามการ seed ย้อนหลัง (at เก่ากว่า 10 นาที) เพื่อไม่ให้ยิงช่องทางจริงตอน seed
+        if (at == null || at.isAfter(java.time.LocalDateTime.now().minusMinutes(10))) {
+            try {
+                notificationDispatchService.dispatch(recipient, message);
+            } catch (Exception ex) {
+                // DispatchService จัดการ log ต่อช่องทางไว้แล้ว; กันไว้เผื่อ unexpected
+            }
         }
     }
 

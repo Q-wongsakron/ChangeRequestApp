@@ -5,7 +5,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.Notifications;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.repositories.NotificationRepository;
-import com.wongsakronDBD.ChangeRequest.services.LineNotifyService;
+import com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationDispatchService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -30,7 +30,7 @@ class NotificationServiceImplTest {
     @Mock
     private NotificationRepository notificationRepository;
     @Mock
-    private LineNotifyService lineNotifyService;
+    private NotificationDispatchService notificationDispatchService;
 
     @InjectMocks
     private NotificationServiceImpl service;
@@ -71,7 +71,7 @@ class NotificationServiceImplTest {
     }
 
     @Test
-    void notify_pushesToLineUsingRecipientLineUserId() {
+    void notify_dispatchesToExternalChannelsForRealtime() {
         User recipient = user("requester");
         recipient.setLineUserId("U1234567890");
         ChangeRequest cr = changeRequest();
@@ -79,18 +79,18 @@ class NotificationServiceImplTest {
         service.notify(recipient, cr, "สถานะเปลี่ยนเป็น MONITORING");
 
         verify(notificationRepository).save(any(Notifications.class));
-        verify(lineNotifyService).push("U1234567890", "สถานะเปลี่ยนเป็น MONITORING");
+        verify(notificationDispatchService).dispatch(recipient, "สถานะเปลี่ยนเป็น MONITORING");
     }
 
     @Test
-    void notify_withoutLineUserId_stillNotifiesLineServiceWithNull() {
+    void notify_withoutLineUserId_stillDispatches() {
         User recipient = user("requester");
         recipient.setLineUserId(null);
 
         service.notify(recipient, changeRequest(), "อัปเดตสถานะ");
 
-        // service ตัดสินใจเองว่าจะข้ามหรือใช้ default-to
-        verify(lineNotifyService).push(null, "อัปเดตสถานะ");
+        // dispatch ตัดสินใจเองต่อช่องทางว่าจะข้ามหรือใช้ target เริ่มต้น
+        verify(notificationDispatchService).dispatch(recipient, "อัปเดตสถานะ");
     }
 
     @Test

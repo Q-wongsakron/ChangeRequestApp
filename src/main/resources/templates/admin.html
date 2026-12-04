@@ -40,6 +40,7 @@
         <div class="mt-6 flex gap-2">
             <button data-tab="users" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ผู้ใช้งาน</button>
             <button data-tab="systems" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ระบบ</button>
+            <button data-tab="notifications" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">การแจ้งเตือน</button>
         </div>
 
         <!-- Users panel -->
@@ -96,6 +97,20 @@
             </div>
             <div id="system-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
         </section>
+
+        <!-- Notifications panel -->
+        <section data-panel="notifications" class="dcr-card mt-4 hidden bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                </span>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white">การแจ้งเตือนภายนอก</h2>
+                    <p class="text-xs text-slate-400">เปิด/ปิด + ตั้งค่า token/การเชื่อมต่อ Email · LINE · Telegram · Discord</p>
+                </div>
+            </div>
+            <div id="notif-settings" class="space-y-4"></div>
+        </section>
     </div>
 </main>
 
@@ -128,6 +143,7 @@
             renderRoleFilter();
             loadUsers();
             loadSystems();
+            loadNotifications();
             wireTabs();
         });
 
@@ -520,6 +536,124 @@
                 });
             }
             load();
+        }
+
+        /* ---------- notifications (ช่องทางภายนอก) ---------- */
+        const NOTIF_CHANNELS = [
+            { key: "EMAIL", label: "อีเมล (SMTP)", hint: "ส่งอีเมลถึงผู้รับตามอีเมลในระบบ (หรือปลายทางสำรองที่กำหนด)", fields: [
+                { name: "host", label: "SMTP Host", ph: "smtp.gmail.com" },
+                { name: "port", label: "Port", ph: "587" },
+                { name: "username", label: "Username", ph: "you@gmail.com" },
+                { name: "password", label: "Password / App Password", type: "password" },
+                { name: "from", label: "From (อีเมลผู้ส่ง)", ph: "no-reply@example.com" },
+                { name: "tls", label: "STARTTLS (true/false)", ph: "true" },
+                { name: "to", label: "อีเมลปลายทางสำรอง (ถ้ามี)", ph: "" }
+            ]},
+            { key: "LINE", label: "LINE (Messaging API)", hint: "ส่งหาผู้รับที่มี LINE User ID (หรือปลายทางสำรอง)", fields: [
+                { name: "token", label: "Channel Access Token", type: "password" },
+                { name: "to", label: "ปลายทางสำรอง (userId/groupId)", ph: "" }
+            ]},
+            { key: "TELEGRAM", label: "Telegram", hint: "ส่งเข้าแชท/กลุ่มตาม Chat ID", fields: [
+                { name: "botToken", label: "Bot Token", type: "password" },
+                { name: "chatId", label: "Chat ID", ph: "-1001234567890" }
+            ]},
+            { key: "DISCORD", label: "Discord", hint: "ส่งผ่าน Webhook ของ channel", fields: [
+                { name: "webhookUrl", label: "Webhook URL", type: "password", ph: "https://discord.com/api/webhooks/..." }
+            ]}
+        ];
+
+        let NOTIF_SETTINGS = [];
+        function notifByKey() {
+            const m = {};
+            (NOTIF_SETTINGS || []).forEach(function (s) { m[s.channel] = s; });
+            return m;
+        }
+
+        async function loadNotifications() {
+            const host = E("notif-settings");
+            if (!host) return;
+            host.innerHTML = '<div class="space-y-3">' + DCR.skeleton("h-24 w-full") + DCR.skeleton("h-24 w-full") + '</div>';
+            try {
+                NOTIF_SETTINGS = await DCR.api("/admin/notifications");
+                renderNotifications();
+            } catch (err) {
+                host.innerHTML = '<p class="text-sm text-rose-500">' + DCR.escapeHtml(err.message) + '</p>';
+            }
+        }
+
+        function renderNotifications() {
+            const host = E("notif-settings");
+            const byKey = notifByKey();
+            const secBtn = 'dcr-press rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300';
+            host.innerHTML = NOTIF_CHANNELS.map(function (ch) {
+                const cur = byKey[ch.key] || { enabled: false, config: {} };
+                const cfg = cur.config || {};
+                const fields = ch.fields.map(function (f) {
+                    return '<label class="block"><span class="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">' + f.label + '</span>' +
+                        '<input data-ch="' + ch.key + '" data-field="' + f.name + '" ' + (f.type === "password" ? 'type="password" ' : '') +
+                        'placeholder="' + DCR.escapeHtml(f.ph || "") + '" value="' + DCR.escapeHtml(cfg[f.name] || "") + '" class="' + inputCls + ' text-sm"/></label>';
+                }).join("");
+                return '<div class="rounded-2xl border border-slate-100 p-5 dark:border-slate-800">' +
+                    '<div class="flex items-start justify-between gap-3">' +
+                    '<div><p class="text-base font-bold text-slate-800 dark:text-white">' + ch.label + '</p>' +
+                    (ch.hint ? '<p class="text-xs text-slate-400">' + ch.hint + '</p>' : '') + '</div>' +
+                    '<label class="inline-flex cursor-pointer items-center gap-2">' +
+                    '<input type="checkbox" data-ch-enable="' + ch.key + '"' + (cur.enabled ? ' checked' : '') + ' class="peer sr-only"/>' +
+                    '<span class="relative h-6 w-11 rounded-full bg-slate-300 transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:bg-emerald-500 peer-checked:after:translate-x-5"></span>' +
+                    '<span data-ch-label="' + ch.key + '" class="text-xs font-semibold ' + (cur.enabled ? 'text-emerald-600' : 'text-slate-400') + '">' + (cur.enabled ? 'เปิดใช้งาน' : 'ปิด') + '</span>' +
+                    '</label></div>' +
+                    '<div class="mt-4 grid gap-3 sm:grid-cols-2">' + fields + '</div>' +
+                    '<div class="mt-4 flex flex-wrap gap-2">' +
+                    '<button data-ch-save="' + ch.key + '" class="' + B.primary + '">บันทึก</button>' +
+                    '<button data-ch-test="' + ch.key + '" class="' + secBtn + '">ทดสอบส่ง</button>' +
+                    '</div></div>';
+            }).join("");
+            wireNotifications();
+        }
+
+        function collectNotifConfig(key) {
+            const host = E("notif-settings");
+            const config = {};
+            host.querySelectorAll('[data-ch="' + key + '"][data-field]').forEach(function (i) {
+                config[i.getAttribute("data-field")] = i.value;
+            });
+            return config;
+        }
+
+        function wireNotifications() {
+            const host = E("notif-settings");
+            if (!host) return;
+            host.querySelectorAll("[data-ch-enable]").forEach(function (cb) {
+                cb.addEventListener("change", function () {
+                    const lbl = host.querySelector('[data-ch-label="' + cb.getAttribute("data-ch-enable") + '"]');
+                    if (lbl) { lbl.textContent = cb.checked ? "เปิดใช้งาน" : "ปิด"; lbl.className = "text-xs font-semibold " + (cb.checked ? "text-emerald-600" : "text-slate-400"); }
+                });
+            });
+            host.querySelectorAll("[data-ch-save]").forEach(function (b) {
+                b.addEventListener("click", async function () {
+                    const key = b.getAttribute("data-ch-save");
+                    const enabled = host.querySelector('[data-ch-enable="' + key + '"]').checked;
+                    b.disabled = true;
+                    try {
+                        await DCR.api("/admin/notifications/" + key, { method: "PUT", body: { enabled: enabled, config: collectNotifConfig(key) } });
+                        DCR.toast("บันทึกการตั้งค่า " + key + " แล้ว", "success");
+                    } catch (err) { DCR.toast(err.message, "error"); }
+                    finally { b.disabled = false; }
+                });
+            });
+            host.querySelectorAll("[data-ch-test]").forEach(function (b) {
+                b.addEventListener("click", async function () {
+                    const key = b.getAttribute("data-ch-test");
+                    const to = window.prompt("ปลายทางทดสอบ (เว้นว่างได้) — อีเมล / LINE userId / Telegram chatId", "") || "";
+                    b.disabled = true;
+                    try {
+                        await DCR.api("/admin/notifications/" + key, { method: "PUT", body: { enabled: host.querySelector('[data-ch-enable="' + key + '"]').checked, config: collectNotifConfig(key) } });
+                        await DCR.api("/admin/notifications/" + key + "/test" + (to ? "?to=" + encodeURIComponent(to) : ""), { method: "POST" });
+                        DCR.toast("ส่งข้อความทดสอบ " + key + " แล้ว", "success");
+                    } catch (err) { DCR.toast(err.message, "error"); }
+                    finally { b.disabled = false; }
+                });
+            });
         }
 
         /* ---------- modal infra ---------- */
