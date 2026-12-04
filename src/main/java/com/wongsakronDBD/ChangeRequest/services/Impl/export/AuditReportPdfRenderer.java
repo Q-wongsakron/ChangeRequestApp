@@ -852,6 +852,18 @@ public class AuditReportPdfRenderer {
             cs.setNonStrokingColor(INDIGO);
             cs.addRect(cxx, bottom, barW, cH);
             cs.fill();
+
+            // ป้ายตัวเลขเหนือแท่ง (ช่วงนี้ INDIGO / ช่วงก่อนหน้า CYAN) — ให้อ่านค่าจากกราฟได้ชัดเจน
+            if (curMap.containsKey(l)) {
+                String cv = String.valueOf(curMap.getOrDefault(l, 0L));
+                float cvy = Math.min(bottom + cH + 3, bottom + height - 8);
+                show(cs, bold, 8, INDIGO, cxx + barW / 2 - textWidth(bold, 8, cv) / 2, cvy, cv);
+            }
+            if (prevMap.containsKey(l) && prevMap.getOrDefault(l, 0L) > 0) {
+                String pv = String.valueOf(prevMap.getOrDefault(l, 0L));
+                float pvy = Math.min(bottom + pH + 3, bottom + height - 8);
+                show(cs, bold, 8, CYAN, pxx + barW / 2 - textWidth(bold, 8, pv) / 2, pvy, pv);
+            }
             show(cs, font, S_SMALL, MUTED, x + i * slot + slot / 2 - textWidth(font, S_SMALL, l) / 2, bottom - 14, l);
             i++;
         }
@@ -1565,12 +1577,12 @@ public class AuditReportPdfRenderer {
             return;
         }
         long max = months.stream().mapToLong(AuditReportModel.MonthBucket::getCount).max().orElse(1);
-        // gridline แนวนอน 3 เส้น + ป้ายค่า
+        // gridline แนวนอน 3 เส้น + ป้ายค่าแกน Y
         for (int g = 1; g <= 3; g++) {
             float gy = bottom + height * g / 4f;
             float val = max * g / 4f;
             line(cs, x, gy, x + w, gy, new Color(0xEE, 0xF2, 0xF7));
-            show(cs, font, 8, MUTED, x - 26, gy - 3, String.valueOf(Math.round(val)));
+            show(cs, font, 9, MUTED, x - 30, gy - 3, String.valueOf(Math.round(val)));
         }
         cs.setNonStrokingColor(BORDER);
         cs.addRect(x, bottom, w, 0.8f);
@@ -1578,7 +1590,7 @@ public class AuditReportPdfRenderer {
 
         int n = months.size();
         float slot = w / n;
-        float barW = Math.min(48, slot * 0.6f);
+        float barW = Math.min(48, slot * 0.62f);
         for (int i = 0; i < n; i++) {
             AuditReportModel.MonthBucket b = months.get(i);
             float bh = height * b.getCount() / Math.max(1, max);
@@ -1586,15 +1598,21 @@ public class AuditReportPdfRenderer {
             cs.setNonStrokingColor(INDIGO);
             cs.addRect(bx, bottom, barW, bh);
             cs.fill();
-            // ป้ายตัวเลข: วาดในแท่งถ้าใกล้ขอบบนเกิน
-            float labelY = bottom + bh + 4;
-            if (labelY > bottom + height - 10) {
-                labelY = bottom + bh - 12;
-                show(cs, bold, 10, Color.WHITE, bx, labelY, String.valueOf(b.getCount()));
+
+            // ป้ายตัวเลข: จัดกึ่งกลางแท่ง — ถ้าใกล้ขอบบนให้วาดในแท่งเป็นสีขาว (ไม่ให้หลุดขอบ/หาย)
+            String val = String.valueOf(b.getCount());
+            float vx = bx + barW / 2 - textWidth(bold, 10, val) / 2;
+            if (bottom + bh + 5 > bottom + height - 10) {
+                show(cs, bold, 10, Color.WHITE, vx, bottom + bh - 13, val);
             } else {
-                show(cs, bold, 10, INDIGO, bx, labelY, String.valueOf(b.getCount()));
+                show(cs, bold, 10, INDIGO, vx, bottom + bh + 5, val);
             }
-            show(cs, font, 9, MUTED, bx + barW / 2 - textWidth(font, 9, b.getLabel()) / 2, bottom - 14, b.getLabel());
+            // ป้ายเดือน: จัดกึ่งกลาง — ถ้าที่ไม่พอให้ย่อเหลือเลขเดือน กันซ้อนทับกัน
+            String lbl = b.getLabel();
+            if (lbl != null && lbl.indexOf('/') > 0 && textWidth(font, 9, lbl) > slot - 2) {
+                lbl = lbl.substring(0, lbl.indexOf('/'));
+            }
+            show(cs, font, 9, MUTED, bx + barW / 2 - textWidth(font, 9, lbl) / 2, bottom - 14, lbl);
         }
     }
 
