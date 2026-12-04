@@ -393,6 +393,16 @@
             ["CLOSED_SUCCESS", "ปิดสำเร็จ"],
             ["ACKNOWLEDGED", "ลงนามรับทราบ"]
         ];
+        // map สถานะสาขา (Major/Emergency) → ขั้นในแถบความคืบหน้า เพื่อไม่ให้แถบถอยกลับไปขั้น 1
+        const STATUS_STEP = {
+            SUBMITTED: 0, SCREENING: 2, PENDING_REVIEW: 3, PENDING_APPROVAL: 4, APPROVED: 5,
+            IN_PROGRESS: 6, MONITORING: 7, CLOSED_SUCCESS: 8,
+            // Major
+            CAB_MEETING_SCHEDULED: 2, CAB_ANALYZING: 3, PLAN_PREPARATION: 4, CAB_REVIEW: 5,
+            IMPLEMENTING: 6, ROLLED_BACK: 6, AWAITING_CAB_ACK: 7,
+            // Emergency
+            EMERGENCY_ASSIGNED: 2, AWAITING_ACK: 7, EXECUTION_FAILED: 6
+        };
         let STEP_COLLAPSED = true;
         let LAST_HIST = [];
 
@@ -411,10 +421,18 @@
             if (status === "SUBMITTED" && REQ && REQ.initialDecision === "PENDING") {
                 current = STEP_DEFS.findIndex(function (s) { return s[0] === "INITIAL_APPROVAL"; });
             }
+            if (current < 0 && STATUS_STEP[status] != null) {
+                // สถานะสาขา (Major/Emergency) → map เป็นขั้นที่เหมาะสม (กันแถบถอยไปขั้น 1)
+                current = STATUS_STEP[status];
+            }
             if (current < 0) {
-                // สถานะสาขา (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) — หา index จากสถานะที่เคยถึง
+                // สถานะปลายทาง (ปิดไม่สำเร็จ/ปฏิเสธ/ยกเลิก) — ใช้ขั้นสูงสุดที่เคยถึง
                 current = STEP_DEFS.length - 1;
                 for (let i = STEP_DEFS.length - 1; i >= 0; i--) { if (reached[STEP_DEFS[i][0]]) { current = i; break; } }
+            }
+            // กันแถบถอยหลัง: เลื่อน current ไปขั้นที่ไกลที่สุดที่เคยถึง (ถ้ามากกว่า)
+            for (let i = STEP_DEFS.length - 1; i >= 0; i--) {
+                if (reached[STEP_DEFS[i][0]]) { if (i > current) current = i; break; }
             }
             // ลงนามรับทราบผลการปิดแล้ว → "ลงนามรับทราบ" (ขั้นสุดท้าย) เป็นขั้นปัจจุบันเสมอ (ให้ status bar ถึงช่องสุดท้าย)
             if (acknowledgedAt) {
