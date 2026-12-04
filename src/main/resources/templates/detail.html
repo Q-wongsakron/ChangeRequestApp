@@ -2300,132 +2300,115 @@
         }
 
         function modalExecution(editMode) {
-            const tr = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"], ["PASSED_WITH_CONDITIONS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ไม่มีการทดสอบ"]];
-            const testBlock = function (label, key) {
-                return '<div class="mt-4 rounded-xl border border-slate-100 p-3">' +
-                    '<p class="mb-2 text-sm font-semibold text-slate-700">การทดสอบโดย' + label + '</p>' +
-                    fld("ผลการทดสอบ", select(key + "Result", tr, false, "NOT_TESTED"), true) +
-                    '<div data-test-extra="' + key + '" style="display:none" class="mt-3 space-y-3">' +
-                    '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">' +
-                    fld("วันที่ทดสอบ", '<input type="date" name="' + key + 'Date" class="' + inputCls + '"/>', false) +
-                    fld("ผู้ทำการทดสอบ", '<input type="text" name="' + key + 'Tester" class="' + inputCls + '"/>', false) +
-                    '</div>' +
-                    fld("เงื่อนไข (เมื่อผ่านแบบมีเงื่อนไข)", '<input type="text" name="' + key + 'Condition" class="' + inputCls + '"/>', false) +
-                    '</div></div>';
+            const open = function (last) {
+                last = last || {};
+                const tr = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"], ["PASSED_WITH_CONDITIONS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ไม่มีการทดสอบ"]];
+                const val = function (v) { return DCR.escapeHtml(v == null ? "" : v); };
+                const testBlock = function (label, key, prefix) {
+                    const res = last[prefix + "TestResult"] || "NOT_TESTED";
+                    return '<div class="mt-4 rounded-xl border border-slate-100 p-3">' +
+                        '<p class="mb-2 text-sm font-semibold text-slate-700">การทดสอบโดย' + label + '</p>' +
+                        fld("ผลการทดสอบ", select(key + "Result", tr, false, res), true) +
+                        '<div data-test-extra="' + key + '" style="display:none" class="mt-3 space-y-3">' +
+                        '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">' +
+                        fld("วันที่ทดสอบ", '<input type="date" name="' + key + 'Date" value="' + val(last[prefix + "TestDate"]) + '" class="' + inputCls + '"/>', false) +
+                        fld("ผู้ทำการทดสอบ", '<input type="text" name="' + key + 'Tester" value="' + val(last[prefix + "TesterName"]) + '" class="' + inputCls + '"/>', false) +
+                        '</div>' +
+                        fld("เงื่อนไข (เมื่อผ่านแบบมีเงื่อนไข)", '<input type="text" name="' + key + 'Condition" value="' + val(last[prefix + "Condition"]) + '" class="' + inputCls + '"/>', false) +
+                        '</div></div>';
+                };
+
+                modal({
+                    title: editMode ? "แก้ไขผลการดำเนินงาน" : "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
+                    body: fld("ผลการดำเนินงาน", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false, last.success === false ? "false" : "true"), true) +
+                        fld("สาเหตุที่ไม่สำเร็จ (เมื่อไม่สำเร็จ)", textarea("failureReason", "", last.failureReason), false) +
+                        fld("มีการกู้คืนระบบหรือไม่", select("rollbackPerformed", [["false", "ไม่กู้คืน"], ["true", "กู้คืนแล้ว"]], false, last.rollbackPerformed ? "true" : "false"), true) +
+                        fld("หมายเหตุการกู้คืน", textarea("rollbackNotes", "", last.rollbackNotes), false) +
+                        fld("วันที่ดำเนินการ", '<input type="date" name="executionDate" value="' + val(last.executionDate) + '" class="' + inputCls + '"/>', false) +
+                        testBlock("เจ้าของระบบ", "owner", "testByOwner") +
+                        testBlock("ผู้ใช้", "user", "testByUser") +
+                        testBlock("Security", "security", "testSecurity") +
+                        fld("หมายเหตุเพิ่มเติม", textarea("notes", "", last.notes), false) +
+                        fld("เอกสารแนบผลการดำเนินงาน (ถ้ามี · PDF/รูปภาพ)", '<input name="execFiles" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" class="' + inputCls + '"/>', false),
+                    onSubmit: async function (form, close) {
+                        const success = form.success.value === "true";
+                        const failureReason = form.failureReason.value.trim();
+                        if (!success && !failureReason) throw new Error("กรุณาระบุสาเหตุที่ดำเนินการไม่สำเร็จ");
+
+                        const readTest = function (key, label) {
+                            const result = form[key + "Result"].value;
+                            const performed = result !== "NOT_TESTED";
+                            const tester = form[key + "Tester"].value.trim();
+                            const date = form[key + "Date"].value || null;
+                            const condition = form[key + "Condition"].value.trim();
+                            if (performed && !tester) throw new Error("กรุณาระบุผู้ทำการทดสอบ (" + label + ")");
+                            if (performed && !date) throw new Error("กรุณาระบุวันที่ทดสอบ (" + label + ")");
+                            if (result === "PASSED_WITH_CONDITIONS" && !condition) throw new Error("กรุณาระบุเงื่อนไข (ผ่านแบบมีเงื่อนไข) — " + label);
+                            return { performed: performed, result: result, tester: tester, date: date, condition: condition };
+                        };
+                        const owner = readTest("owner", "เจ้าของระบบ");
+                        const user = readTest("user", "ผู้ใช้");
+                        const security = readTest("security", "Security");
+
+                        const files = form.execFiles && form.execFiles.files
+                            ? Array.prototype.slice.call(form.execFiles.files) : [];
+
+                        await DCR.api("/change-requests/" + id + "/execution-result", {
+                            method: "POST", body: {
+                                success: success, failureReason: failureReason,
+                                keepStatus: !!editMode,
+                                rollbackPerformed: form.rollbackPerformed.value === "true",
+                                rollbackNotes: form.rollbackNotes.value,
+                                executionDate: form.executionDate.value || null,
+                                testByOwnerPerformed: owner.performed,
+                                testByOwnerTestResult: owner.result,
+                                testByOwnerTesterName: owner.tester || null,
+                                testByOwnerTestDate: owner.date,
+                                testByOwnerCondition: owner.condition || null,
+                                testByUserPerformed: user.performed,
+                                testByUserTestResult: user.result,
+                                testByUserTesterName: user.tester || null,
+                                testByUserTestDate: user.date,
+                                testByUserCondition: user.condition || null,
+                                testSecurityPerformed: security.performed,
+                                testSecurityTestResult: security.result,
+                                testSecurityTesterName: security.tester || null,
+                                testSecurityTestDate: security.date,
+                                testSecurityCondition: security.condition || null,
+                                notes: form.notes.value
+                            }
+                        });
+
+                        // แนบไฟล์ผลการดำเนินงาน (หมวด EXECUTION_RESULT)
+                        let ok = 0;
+                        for (let i = 0; i < files.length; i++) {
+                            if (await uploadAttachment(files[i], "CHANGE_REQUEST", id, "EXECUTION_RESULT", null, true)) ok++;
+                        }
+
+                        close();
+                        DCR.toast(files.length
+                            ? ("บันทึกผลแล้ว และแนบไฟล์ " + ok + "/" + files.length + " ไฟล์")
+                            : "บันทึกผลการดำเนินงานแล้ว", "success");
+                        if (files.length && ok < files.length) DCR.toast("มีบางไฟล์แนบไม่สำเร็จ", "error");
+                        reload(); loadExecution(); loadAttachments();
+                    }
+                });
+
+                // ค่าเริ่มต้น "ไม่มีการทดสอบ" → ซ่อนฟิลด์วันที่/ผู้ทดสอบ/เงื่อนไข; แสดงเมื่อเปลี่ยนผลการทดสอบ
+                const execRoot = E("modal-root");
+                execRoot.querySelectorAll('select[name$="Result"]').forEach(function (sel) {
+                    const key = sel.name.replace(/Result$/, "");
+                    const extra = execRoot.querySelector('[data-test-extra="' + key + '"]');
+                    const sync = function () { if (extra) extra.style.display = (sel.value === "NOT_TESTED") ? "none" : ""; };
+                    sel.addEventListener("change", sync);
+                    sync();
+                });
             };
 
-            modal({
-                title: editMode ? "แก้ไขผลการดำเนินงาน" : "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
-                body: fld("ผลการดำเนินงาน", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false), true) +
-                    fld("สาเหตุที่ไม่สำเร็จ (เมื่อไม่สำเร็จ)", textarea("failureReason"), false) +
-                    fld("มีการกู้คืนระบบหรือไม่", select("rollbackPerformed", [["false", "ไม่กู้คืน"], ["true", "กู้คืนแล้ว"]], false), true) +
-                    fld("หมายเหตุการกู้คืน", textarea("rollbackNotes"), false) +
-                    fld("วันที่ดำเนินการ", '<input type="date" name="executionDate" class="' + inputCls + '"/>', false) +
-                    testBlock("เจ้าของระบบ", "owner") +
-                    testBlock("ผู้ใช้", "user") +
-                    testBlock("Security", "security") +
-                    fld("หมายเหตุเพิ่มเติม", textarea("notes"), false) +
-                    fld("เอกสารแนบผลการดำเนินงาน (ถ้ามี · PDF/รูปภาพ)", '<input name="execFiles" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" class="' + inputCls + '"/>', false),
-                onSubmit: async function (form, close) {
-                    const success = form.success.value === "true";
-                    const failureReason = form.failureReason.value.trim();
-                    if (!success && !failureReason) throw new Error("กรุณาระบุสาเหตุที่ดำเนินการไม่สำเร็จ");
-
-                    const readTest = function (key, label) {
-                        const result = form[key + "Result"].value;
-                        const performed = result !== "NOT_TESTED";
-                        const tester = form[key + "Tester"].value.trim();
-                        const date = form[key + "Date"].value || null;
-                        const condition = form[key + "Condition"].value.trim();
-                        if (performed && !tester) throw new Error("กรุณาระบุผู้ทำการทดสอบ (" + label + ")");
-                        if (performed && !date) throw new Error("กรุณาระบุวันที่ทดสอบ (" + label + ")");
-                        if (result === "PASSED_WITH_CONDITIONS" && !condition) throw new Error("กรุณาระบุเงื่อนไข (ผ่านแบบมีเงื่อนไข) — " + label);
-                        return { performed: performed, result: result, tester: tester, date: date, condition: condition };
-                    };
-                    const owner = readTest("owner", "เจ้าของระบบ");
-                    const user = readTest("user", "ผู้ใช้");
-                    const security = readTest("security", "Security");
-
-                    const files = form.execFiles && form.execFiles.files
-                        ? Array.prototype.slice.call(form.execFiles.files) : [];
-
-                    await DCR.api("/change-requests/" + id + "/execution-result", {
-                        method: "POST", body: {
-                            success: success, failureReason: failureReason,
-                            keepStatus: !!editMode,
-                            rollbackPerformed: form.rollbackPerformed.value === "true",
-                            rollbackNotes: form.rollbackNotes.value,
-                            executionDate: form.executionDate.value || null,
-                            testByOwnerPerformed: owner.performed,
-                            testByOwnerTestResult: owner.result,
-                            testByOwnerTesterName: owner.tester || null,
-                            testByOwnerTestDate: owner.date,
-                            testByOwnerCondition: owner.condition || null,
-                            testByUserPerformed: user.performed,
-                            testByUserTestResult: user.result,
-                            testByUserTesterName: user.tester || null,
-                            testByUserTestDate: user.date,
-                            testByUserCondition: user.condition || null,
-                            testSecurityPerformed: security.performed,
-                            testSecurityTestResult: security.result,
-                            testSecurityTesterName: security.tester || null,
-                            testSecurityTestDate: security.date,
-                            testSecurityCondition: security.condition || null,
-                            notes: form.notes.value
-                        }
-                    });
-
-                    // แนบไฟล์ผลการดำเนินงาน (หมวด EXECUTION_RESULT)
-                    let ok = 0;
-                    for (let i = 0; i < files.length; i++) {
-                        if (await uploadAttachment(files[i], "CHANGE_REQUEST", id, "EXECUTION_RESULT", null, true)) ok++;
-                    }
-
-                    close();
-                    DCR.toast(files.length
-                        ? ("บันทึกผลแล้ว และแนบไฟล์ " + ok + "/" + files.length + " ไฟล์")
-                        : "บันทึกผลการดำเนินงานแล้ว", "success");
-                    if (files.length && ok < files.length) DCR.toast("มีบางไฟล์แนบไม่สำเร็จ", "error");
-                    reload(); loadExecution(); loadAttachments();
-                }
-            });
-
-            // ค่าเริ่มต้น "ไม่มีการทดสอบ" → ซ่อนฟิลด์วันที่/ผู้ทดสอบ/เงื่อนไข; แสดงเมื่อเปลี่ยนผลการทดสอบ
-            const execRoot = E("modal-root");
-            execRoot.querySelectorAll('select[name$="Result"]').forEach(function (sel) {
-                const key = sel.name.replace(/Result$/, "");
-                const extra = execRoot.querySelector('[data-test-extra="' + key + '"]');
-                const sync = function () { if (extra) extra.style.display = (sel.value === "NOT_TESTED") ? "none" : ""; };
-                sel.addEventListener("change", sync);
-                sync();
-            });
-
-            // โหมดแก้ไข: เติมค่าจากผลการดำเนินงานล่าสุด (ถ้ามี)
-            if (editMode) {
-                DCR.api("/change-requests/" + id + "/execution-results").then(function (list) {
-                    const last = (list && list.length) ? list[list.length - 1] : null;
-                    if (!last) return;
-                    const root = E("modal-root");
-                    const set = function (sel, val) { const el = root.querySelector(sel); if (el && val != null) el.value = val; };
-                    set('select[name="success"]', last.success === false ? "false" : "true");
-                    set('textarea[name="failureReason"]', last.failureReason || "");
-                    set('select[name="rollbackPerformed"]', last.rollbackPerformed ? "true" : "false");
-                    set('textarea[name="rollbackNotes"]', last.rollbackNotes || "");
-                    set('input[name="executionDate"]', last.executionDate || "");
-                    [["owner", "testByOwner"], ["user", "testByUser"], ["security", "testSecurity"]].forEach(function (p) {
-                        set('select[name="' + p[0] + 'Result"]', last[p[1] + "TestResult"] || "NOT_TESTED");
-                        set('input[name="' + p[0] + 'Tester"]', last[p[1] + "TesterName"] || "");
-                        set('input[name="' + p[0] + 'Date"]', last[p[1] + "TestDate"] || "");
-                        set('input[name="' + p[0] + 'Condition"]', last[p[1] + "Condition"] || "");
-                    });
-                    set('textarea[name="notes"]', last.notes || "");
-                    root.querySelectorAll('select[name$="Result"]').forEach(function (sel) {
-                        const key = sel.name.replace(/Result$/, "");
-                        const extra = root.querySelector('[data-test-extra="' + key + '"]');
-                        if (extra) extra.style.display = (sel.value === "NOT_TESTED") ? "none" : "";
-                    });
-                }).catch(function () { });
-            }
+            // ดึงผลการดำเนินงานล่าสุดมาเติมฟอร์มเสมอ (ทั้งโหมดแก้ไขและบันทึกซ้ำ)
+            DCR.api("/change-requests/" + id + "/execution-results").then(function (list) {
+                open((list && list.length) ? list[list.length - 1] : null);
+            }).catch(function () { open(null); });
         }
 
         function modalClose() {
