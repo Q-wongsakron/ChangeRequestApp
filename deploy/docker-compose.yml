@@ -1,0 +1,64 @@
+name: change-request
+
+# =====================================================================
+#  ChangeRequest — Production (Internal network / Ubuntu VM)
+#  ใช้งาน:  cp .env.example .env  &&  แก้ค่า  &&  docker compose up -d --build
+#  เข้าถึงจากในเครือข่ายที่  http://<VM-IP>/
+#  (DB ไม่ publish ออก host — คุยกันใน network ของ compose เท่านั้น)
+# =====================================================================
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-change_request_db}
+      POSTGRES_USER: ${DB_USER:-cr_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ต้องตั้ง DB_PASSWORD ใน .env}
+      TZ: ${TZ:-Asia/Bangkok}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-cr_user} -d ${DB_NAME:-change_request_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: change-request:vm
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # ---- ค่าเฉพาะสำหรับรันบน VM (ทับค่าใน .env) ----
+      SV_PORT: "8080"
+      DB_URL: "jdbc:postgresql://db:5432/${DB_NAME:-change_request_db}"
+      APP_UPLOADDIR: "/app/uploads"
+      # ---- โปรดักชัน ----
+      SPRING_JPA_HIBERNATE_DDL_AUTO: "${DB_DDL_AUTO:-update}"
+      SPRING_JPA_SHOW_SQL: "false"
+      SPRING_THYMELEAF_CACHE: "true"
+      SPRING_DEVTOOLS_RESTART_ENABLED: "false"
+      FIX_ENUM_CONSTRAINTS: "${FIX_ENUM_CONSTRAINTS:-true}"
+      MONITORING_AUTO_CLOSE: "${MONITORING_AUTO_CLOSE:-false}"
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      # เข้าถึงจากในเครือข่ายที่พอร์ต 80  (ถ้าใช้ Nginx ด้านหน้า ให้เปลี่ยนเป็น "8080:8080")
+      - "80:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  pgdata:
+  uploads:
