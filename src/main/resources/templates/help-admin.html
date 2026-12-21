@@ -76,8 +76,23 @@
         <p class="text-sm">เข้าผ่านเมนูโปรไฟล์ → <b>รายงานย้อนหลัง</b> (<code>/audit</code>) · กรองแล้ว export เป็น <b>PDF / Excel</b></p>
     </section>
 
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">5) เอกสารเทคนิค (Spec / API)</h2>
+        <p class="mb-3 text-sm text-slate-500">เอกสารออกแบบระบบ (SRS) + สเปก API ฉบับเต็ม (PDF)</p>
+        <div class="flex flex-wrap gap-3">
+            <a href="/manual/SPEC.pdf" target="_blank" rel="noopener" class="dcr-press inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                Spec (SRS) PDF
+            </a>
+            <a href="/manual/API-SPEC.pdf" target="_blank" rel="noopener" class="dcr-press inline-flex items-center gap-2 rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                API Spec PDF
+            </a>
+        </div>
+    </section>
+
     <section class="dcr-card bg-amber-50 p-6 dark:bg-amber-900/20 dark:ring-1 dark:ring-amber-900/50">
-        <h2 class="mb-3 text-lg font-bold text-amber-800 dark:text-amber-200">5) ความปลอดภัย (ควรทำ)</h2>
+        <h2 class="mb-3 text-lg font-bold text-amber-800 dark:text-amber-200">6) ความปลอดภัย (ควรทำ)</h2>
         <ul class="list-disc space-y-1.5 pl-5 text-sm text-amber-800 dark:text-amber-200">
             <li>เปลี่ยนรหัสผู้ใช้ default ทั้งหมด (เช่น <code>Password123!</code>) ทันทีหลัง seed</li>
             <li>ตั้ง <code>JWT_SECRET</code> / รหัส DB ให้แข็งแรง · ไม่ commit <code>.env</code></li>
