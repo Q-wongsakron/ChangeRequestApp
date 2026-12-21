@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('คู่มือผู้ดูแลระบบ')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('help')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('help')}"></nav>
+
+<main id="help-admin-main" class="mx-auto hidden max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/help" class="focus-ring hover:text-brand-700">คู่มือการใช้งาน</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">ผู้ดูแลระบบ</span>
+    </nav>
+
+    <div class="mb-6 flex items-start gap-4">
+        <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </span>
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">คู่มือผู้ดูแลระบบ (Administrator)</h1>
+            <p class="mt-0.5 text-sm text-slate-400">สำหรับบัญชีบทบาท ADMIN เท่านั้น</p>
+        </div>
+    </div>
+
+    <div class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 dark:border-brand-900/50 dark:bg-brand-900/20">
+        <span class="text-sm font-semibold text-brand-700 dark:text-brand-200">เอกสารคู่มือ (PDF):</span>
+        <a href="/manual/ADMIN-MANUAL.pdf" target="_blank" rel="noopener"
+           class="dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-4 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            เปิดคู่มือผู้ดูแลระบบ (PDF)
+        </a>
+    </div>
+
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">เข้าหน้าผู้ดูแลระบบ</h2>
+        <p class="text-sm">เมนู <b>ผู้ดูแลระบบ</b> (<code>/admin</code>) แบ่ง 3 แท็บ: <b>ผู้ใช้งาน</b> · <b>ระบบ</b> · <b>การแจ้งเตือน</b></p>
+    </section>
+
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">1) จัดการผู้ใช้งาน</h2>
+        <ul class="list-disc space-y-1.5 pl-5 text-sm">
+            <li><b>สร้างผู้ใช้</b> — username / รหัสผ่าน (≥8) / ชื่อ-สกุล / อีเมล / บทบาท</li>
+            <li><b>แก้ไขทุกฟิลด์</b> — username, ชื่อ, อีเมล, ตำแหน่ง, หน่วยงาน, เบอร์, LINE ID, <b>รหัสผ่านใหม่</b>, เปิด/ปิดบัญชี, บทบาท</li>
+            <li><b>ตั้ง/รีเซ็ตรหัสผ่าน</b> — ช่อง “รหัสผ่านใหม่” ในโมดัลแก้ไข (เว้นว่าง = ไม่เปลี่ยน)</li>
+            <li><b>ลบผู้ใช้</b> — ลบไม่ได้ถ้าเป็นบัญชีตัวเอง / ADMIN คนสุดท้าย / มีข้อมูลอ้างอิง (ให้ “ปิดใช้งาน” แทน)</li>
+        </ul>
+    </section>
+
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">2) ระบบ + System Owner</h2>
+        <ul class="list-disc space-y-1.5 pl-5 text-sm">
+            <li>สร้าง/แก้ไขระบบ (Systems) — ระบุเจ้าของระบบ (System Owner) + เจ้าของบริการ (Service Owner)</li>
+            <li><b>System Owner Assignment</b> — ผูกผู้ดูแลต่อ <b>(ระบบ + ฝ่าย Hardware/Application)</b> เพื่อให้เห็นงานของระบบนั้น</li>
+        </ul>
+    </section>
+
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">3) ช่องทางแจ้งเตือน</h2>
+        <p class="mb-3 text-sm text-slate-500">เปิด/ปิด + ใส่ token/การเชื่อมต่อ แล้วกด “บันทึก” + “ทดสอบส่ง”</p>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="text-left text-slate-500"><th class="py-2 pr-4">ช่องทาง</th><th class="py-2">ค่าที่ต้องกรอก</th></tr></thead>
+            <tbody class="align-top">
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">Email (SMTP)</td><td class="py-2">host, port (587/465), username, password, from</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">LINE</td><td class="py-2">Channel Access Token</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">Telegram</td><td class="py-2">Bot Token, Chat ID</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">Discord</td><td class="py-2">Webhook URL</td></tr>
+            </tbody>
+        </table>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">ช่องทางทั้งหมดเป็นทางเลือก — ไม่เปิดก็ใช้งานระบบได้ปกติ (แจ้งเตือนในแอปใช้ DB)</p>
+    </section>
+
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">4) รายงานย้อนหลัง / ออดิท</h2>
+        <p class="text-sm">เข้าผ่านเมนูโปรไฟล์ → <b>รายงานย้อนหลัง</b> (<code>/audit</code>) · กรองแล้ว export เป็น <b>PDF / Excel</b></p>
+    </section>
+
+    <section class="dcr-card bg-amber-50 p-6 dark:bg-amber-900/20 dark:ring-1 dark:ring-amber-900/50">
+        <h2 class="mb-3 text-lg font-bold text-amber-800 dark:text-amber-200">5) ความปลอดภัย (ควรทำ)</h2>
+        <ul class="list-disc space-y-1.5 pl-5 text-sm text-amber-800 dark:text-amber-200">
+            <li>เปลี่ยนรหัสผู้ใช้ default ทั้งหมด (เช่น <code>Password123!</code>) ทันทีหลัง seed</li>
+            <li>ตั้ง <code>JWT_SECRET</code> / รหัส DB ให้แข็งแรง · ไม่ commit <code>.env</code></li>
+            <li>จำกัดการเข้าถึง (IAM/IAP/VPN/firewall เฉพาะ subnet)</li>
+            <li>ตั้ง Backup รายวัน (pg_dump + สำรอง volume uploads)</li>
+        </ul>
+    </section>
+
+    <p class="mt-6 text-center text-xs text-slate-400"><a class="text-brand-700 hover:underline dark:text-brand-300" href="/help">← กลับคู่มือการใช้งาน</a></p>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+        DCR.getMe().then(function (me) {
+            var isAdmin = Array.isArray(me.roles) && me.roles.indexOf("ADMIN") !== -1;
+            if (!isAdmin) { window.location.href = "/help"; return; }
+            document.getElementById("help-admin-main").classList.remove("hidden");
+        }).catch(function () { window.location.href = "/login"; });
+    });
+</script>
+</body>
+</html>

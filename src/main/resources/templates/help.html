@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="th">
+<head th:replace="~{fragments/layout :: head('คู่มือการใช้งาน')}"></head>
+<body class="min-h-screen bg-paper font-sans text-slate-700 antialiased">
+<header th:replace="~{fragments/layout :: topnav('help')}"></header>
+<nav th:replace="~{fragments/layout :: bottomnav('help')}"></nav>
+
+<main class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <nav aria-label="breadcrumb" class="mb-3 flex items-center gap-1.5 text-[13px] text-slate-400">
+        <a href="/dashboard" class="focus-ring hover:text-brand-700">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-semibold text-slate-600 dark:text-slate-300">คู่มือการใช้งาน</span>
+    </nav>
+
+    <div class="mb-6 flex items-start gap-4">
+        <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <div>
+            <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">คู่มือการใช้งาน</h1>
+            <p class="mt-0.5 text-sm text-slate-400">สำหรับผู้ใช้งานทั่วไป (ทุกบทบาท) — ดาวน์โหลดฉบับเต็มได้ด้านล่าง</p>
+        </div>
+    </div>
+
+    <!-- ดาวน์โหลดฉบับเต็ม -->
+    <div class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 dark:border-brand-900/50 dark:bg-brand-900/20">
+        <span class="text-sm font-semibold text-brand-700 dark:text-brand-200">เอกสารคู่มือ (PDF):</span>
+        <a href="/manual/USER-MANUAL.pdf" target="_blank" rel="noopener"
+           class="dcr-press inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-4 py-2 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            เปิดคู่มือผู้ใช้งาน (PDF)
+        </a>
+    </div>
+
+    <!-- เริ่มต้นใช้งาน -->
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">เริ่มต้นใช้งาน</h2>
+        <ol class="list-decimal space-y-1.5 pl-5 text-sm">
+            <li>เปิด <code>/login</code> กรอกชื่อผู้ใช้/รหัสผ่าน → กด <b>เข้าสู่ระบบ</b></li>
+            <li>ระบบพาไปหน้าแรกตามบทบาท: <b>Admin</b> → <code>/admin</code> · <b>Requester</b> → <code>/dashboard</code> · บทบาทอื่น → <code>/tasks</code></li>
+            <li>ใช้เมนูบน (หรือเมนูล่างบนมือถือ): สร้างคำขอ · คำขอของฉัน · งานที่ต้องทำ · Dashboard</li>
+        </ol>
+    </section>
+
+    <!-- ขั้นตอนหลัก -->
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">ขั้นตอนหลักของคำร้อง</h2>
+        <p class="mb-2 text-sm">ในหน้าคำร้องจะมี <b>แถบขั้นตอน</b> และแผง <b>“ต้องดำเนินการตอนนี้”</b> บอกว่าถึงขั้นไหนและปุ่มที่ต้องกดเสมอ</p>
+        <p class="text-sm"><b>เส้นทาง:</b> ส่งคำขอ → พิจารณารับ/จัดประเภท → วิเคราะห์+มอบหมาย → ทบทวน → อนุมัติ → ดำเนินการ+ทดสอบ → เฝ้าระวัง → ปิดคำร้อง → ลงนามรับทราบ</p>
+    </section>
+
+    <!-- บทบาท -->
+    <section class="dcr-card mb-5 bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-3 text-lg font-bold text-slate-800 dark:text-white">สิ่งที่แต่ละบทบาทต้องทำ</h2>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="text-left text-slate-500"><th class="py-2 pr-4">บทบาท</th><th class="py-2">หน้าที่หลัก</th></tr></thead>
+            <tbody class="align-top">
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">ผู้ร้องขอ (Requester)</td><td class="py-2">สร้าง/ส่ง/ติดตาม/ยกเลิก · ส่งใหม่หลังถูกปฏิเสธ · พิมพ์ฟอร์ม</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">เจ้าของระบบ (System Owner)</td><td class="py-2">พิจารณารับ + จัดประเภท · วิเคราะห์ผลกระทบ + มอบหมาย · เฝ้าระวัง · ลงนามรับทราบ</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">Change Manager</td><td class="py-2">ทบทวนผลวิเคราะห์ · นัดประชุม CAB (Major)</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">เจ้าของบริการ (Service Owner)</td><td class="py-2">อนุมัติ (Minor) · ลงนามรับทราบผลการปิด</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">CAB</td><td class="py-2">ประชุม/วิเคราะห์/พิจารณาแผน (Major) · ลงนามรับทราบ</td></tr>
+                <tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 pr-4 font-semibold">ผู้ดำเนินการ (Assignee)</td><td class="py-2">บันทึกผลดำเนินงาน + ทดสอบ · กู้คืนระบบ · ปิดคำร้อง</td></tr>
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <!-- แสดงเฉพาะผู้ดูแลระบบ (ADMIN) -->
+    <section data-admin-section class="dcr-card hidden bg-slate-50 p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+        <h2 class="mb-2 text-lg font-bold text-slate-800 dark:text-white">สำหรับผู้ดูแลระบบ (ADMIN)</h2>
+        <p class="mb-3 text-sm text-slate-500">คุณมีสิทธิ์ระดับ ADMIN — ดูคู่มือผู้ดูแลระบบ (จัดการผู้ใช้/ระบบ/ช่องทางแจ้งเตือน/รายงานย้อนหลัง)</p>
+        <div class="flex flex-wrap gap-3">
+            <a href="/help/admin" class="dcr-press rounded-xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300">เปิดหน้าคู่มือผู้ดูแลระบบ</a>
+            <a href="/manual/ADMIN-MANUAL.pdf" target="_blank" rel="noopener" class="dcr-press rounded-xl bg-brand-gradient px-4 py-2 text-sm font-bold text-white shadow-soft hover:-translate-y-0.5">คู่มือผู้ดูแลระบบ (PDF)</a>
+        </div>
+    </section>
+
+    <p class="mt-6 text-center text-xs text-slate-400">ฉบับเต็ม: <a class="text-brand-700 hover:underline dark:text-brand-300" href="/manual/USER-MANUAL.pdf" target="_blank" rel="noopener">USER-MANUAL.pdf</a></p>
+</main>
+
+<script th:inline="none">
+    document.addEventListener("DOMContentLoaded", function () {
+        DCR.initNav();
+        DCR.getMe().then(function (me) {
+            var isAdmin = Array.isArray(me.roles) && me.roles.indexOf("ADMIN") !== -1;
+            document.querySelectorAll("[data-admin-section]").forEach(function (el) {
+                if (isAdmin) el.classList.remove("hidden");
+            });
+        }).catch(function () { window.location.href = "/login"; });
+    });
+</script>
+</body>
+</html>

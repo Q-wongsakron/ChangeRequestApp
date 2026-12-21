@@ -68,7 +68,7 @@ public class SecurityConfig {
                         // Public page shells + static assets (data is still fetched from secured REST APIs)
                         .requestMatchers(
                                 "/", "/login", "/dashboard", "/requests", "/requests/**", "/tasks", "/tracking",
-                                "/audit", "/admin", "/profile", "/design/**",
+                                "/audit", "/admin", "/profile", "/help", "/help/**", "/manual/**", "/design/**",
                                 "/css/**", "/js/**", "/images/**", "/favicon.ico", "/webjars/**"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")

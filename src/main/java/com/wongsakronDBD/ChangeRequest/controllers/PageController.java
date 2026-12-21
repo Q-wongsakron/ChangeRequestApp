@@ -64,6 +64,17 @@ public class PageController {
         return "profile";
     }
 
+    // คู่มือการใช้งาน (ผู้ใช้ทั่วไป) + คู่มือผู้ดูแลระบบ (ADMIN — ตรวจบทบาทฝั่ง client)
+    @GetMapping("/help")
+    public String help() {
+        return "help";
+    }
+
+    @GetMapping("/help/admin")
+    public String helpAdmin() {
+        return "help-admin";
+    }
+
     @GetMapping("/requests/{id}")
     public String requestDetail(@PathVariable String id, Model model) {
         model.addAttribute("changeId", id);
