@@ -515,7 +515,8 @@
             const reached = {};
             if (status !== "DRAFT" && REQ && REQ.submittedAt) reached["SUBMITTED"] = REQ.submittedAt;
             let current;
-            if (status === "CLOSED_SUCCESS" || status === "CLOSED_FAILED") current = 3;
+            if (status === "CLOSED_SUCCESS") current = 3;
+            else if (status === "CLOSED_FAILED") current = 2; // ปิดไม่สำเร็จ (เช่น เปิดกู้คืน) → ให้แถบอยู่ที่ขั้น "รอผู้ดูแลระบบรับทราบ"
             else if (status === "IN_PROGRESS") current = (REQ && REQ.standardRecordStatus === "AWAITING_ACK") ? 2 : 1;
             else current = 0; // DRAFT / SUBMITTED
             const n = defs.length;
