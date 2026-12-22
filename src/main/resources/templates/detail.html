@@ -1770,7 +1770,7 @@
             if (req.canMonitorLog) add(secondary, "monitor-log", "บันทึกผลการเฝ้าระวัง", "บันทึกความคืบหน้า (ไม่เปลี่ยนสถานะ)");
             if (req.canRetry) add(secondary, "retry", "ลองดำเนินการใหม่", "กลับไปสถานะกำลังดำเนินการ");
             if (req.canRollback) add(secondary, "rollback", "เปิดคำร้องกู้คืนระบบ", "พบปัญหา ต้องกู้คืนระบบ (Rollback)");
-            if (req.canAcknowledge) add(secondary, "acknowledge", "ลงนามรับทราบ", "รับทราบผลการปิดคำร้อง (Service Owner)");
+            if (req.canAcknowledge) add(primary, "acknowledge", "ลงนามรับทราบผลการปิดคำร้อง", "ลงนามรับทราบผล (Service Owner / System Owner / Admin)");
             if (req.canEditDraft) add(secondary, "edit-draft", "แก้ไขร่าง", "แก้รายละเอียด/ระบบ/วันที่ (ยังไม่ส่ง)");
             if (req.canEditAny && s !== "DRAFT") add(secondary, "edit-fields", "แก้ไขข้อมูล", "แก้ไขรายละเอียด/ระบบ/วันที่ (ผู้ดูแลระบบ)");
             if (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED" || s === "CANCELLED") add(secondary, "clone", "ส่งคำขอใหม่ (คัดลอก)", "สร้างคำร้องใหม่จากคำร้องนี้");
