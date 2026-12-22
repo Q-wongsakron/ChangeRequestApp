@@ -154,16 +154,112 @@ git push origin feature/your-feature
 ## 8. การ Deploy
 
 ### 8.1 บน Ubuntu VM (เครือข่ายภายใน — Docker Compose)
-รายละเอียดเต็มใน [`../deploy/README.md`](../deploy/README.md) สรุป:
+
+เป้าหมาย: รันระบบบน Ubuntu VM เข้าถึงจาก **ในเครือข่ายเดียวกัน** ผ่าน `http://<VM-IP>/`
+`deploy.sh` จะ **build image จากโค้ดที่อยู่ในเครื่อง VM เอง** (ไม่ได้ดึงจากที่ไหนอัตโนมัติ)
+รายละเอียดเต็ม: [`../deploy/README.md`](../deploy/README.md)
+
+**ขั้นที่ 0 — เตรียมเครื่อง VM (ทำครั้งเดียว) — ติดตั้ง Docker Engine + Compose plugin**
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo tee /etc/apt/keyrings/docker.asc >/dev/null
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"   # แล้ว logout/login ใหม่
+```
+> ต้องมี **internet** ตอน build ครั้งแรก (ดึง Maven dependency + base image)
+
+**ขั้นที่ 1 — นำโค้ดขึ้น VM** (เลือกวิธี)
+
+ก) **โคลนจาก Git** (ถ้า VM เข้าถึง repo ได้)
+```bash
+git clone https://github.com/Q-wongsakron/ChangeRequestApp.git
+cd ChangeRequestApp
+```
+
+ข) **แพ็กส่งจากเครื่อง dev (Windows)** — ไม่ต้องมี git บน VM
+```powershell
+# บนเครื่อง Windows (ตัด .env/.env.* ออกให้อัตโนมัติ)
+powershell -ExecutionPolicy Bypass -File .\deploy\package-vm.ps1     # -> deploy\change-request-src.tgz
+scp .\deploy\change-request-src.tgz <user>@<VM-IP>:~/
+```
+```bash
+# บน VM
+mkdir -p ~/change-request && tar -xzf ~/change-request-src.tgz -C ~/change-request
+```
+
+ค) **ถ้า VM build เองไม่ได้ (ไม่มีเน็ต)** — build ที่เครื่องอื่นแล้วย้าย image
+```bash
+docker build -t change-request:vm . && docker save change-request:vm | gzip > cr-vm.tgz
+scp cr-vm.tgz <user>@<VM-IP>:~/          # บน VM:
+gunzip -c cr-vm.tgz | docker load
+docker compose up -d --no-build          # ใช้ image ที่โหลดมา ไม่ต้อง build
+```
+
+> 🔐 **ห้ามคัดลอก `.env` / `.env.gcloud`** (มีความลับ) — สร้าง `.env` ใหม่บน VM จาก `deploy/.env.example`
+
+**ขั้นที่ 2 — ตั้งค่า `.env`**
+```bash
+cd ~/change-request/deploy
+cp .env.example .env
+nano .env     # ตั้ง DB_PASSWORD, JWT_SECRET, CORS_ALLOWED_ORIGIN_PATTERNS
+```
+- `JWT_SECRET` สุ่มยาว ๆ: `openssl rand -hex 48`
+- `CORS_ALLOWED_ORIGIN_PATTERNS` ใส่ URL ที่ผู้ใช้เปิด เช่น `http://<VM-IP>` (หลายค่าคั่นด้วย `,`)
+
+**ขั้นที่ 3 — รัน**
+```bash
+bash deploy.sh   # ครั้งแรก: build image + สร้าง DB + สตาร์ท app (ใช้เวลาหลายนาที) แล้วพิมพ์ URL ให้
+```
+
+**ขั้นที่ 4 — เข้าใช้งาน + bootstrap ผู้ดูแลคนแรก** (เลือกทางใดทางหนึ่ง)
+```bash
+# ก) ยิง API ตรง
+curl -X POST http://<VM-IP>/auth/register -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"ChangeMe@2026","fullName":"ผู้ดูแลระบบ","email":"admin@company.local","roles":["ADMIN"]}'
+
+# ข) จากเครื่อง Windows ในเครือข่ายเดียวกัน
+.\seed-users.ps1 -BaseUrl http://<VM-IP> -ConfirmProd
+```
+→ เปิด **http://&lt;VM-IP&gt;/login** · ⚠️ **เปลี่ยนรหัสผู้ใช้ default ทันทีหลัง seed** (อย่าใช้ `admin1234` / `Password123!`)
+
+**ขั้นที่ 5 — ไฟร์วอลล์ (จำกัดเฉพาะในเครือข่าย)**
+```bash
+sudo ufw allow from 192.168.0.0/16 to any port 80 proto tcp   # ปรับ subnet ให้ตรง
+sudo ufw allow OpenSSH
+sudo ufw enable
+```
+> อย่าเปิดพอร์ต **5432** ออก (DB ไม่ได้ publish ออก host อยู่แล้ว)
+
+**อัปเดตโค้ดใหม่ (redeploy) + คำสั่งที่ใช้บ่อย**
 ```bash
 cd deploy
-cp .env.example .env      # แก้ DB_PASSWORD, JWT_SECRET, CORS_ALLOWED_ORIGIN_PATTERNS
-bash deploy.sh            # build image บนเครื่อง VM + สตาร์ท app + db
-# เข้าใช้: http://<VM-IP>/login
+# อัปเดตเวอร์ชันใหม่: ดึงโค้ดใหม่ก่อน แล้ว build ใหม่
+#   (วิธี โคลน)  cd ~/change-request && git pull
+#   (วิธีแพ็ก)   อัปโหลด tgz ใหม่ + แตกทับ ~/change-request
+docker compose up -d --build   # build image ใหม่จากโค้ดล่าสุด + รีสตาร์ท
+docker compose ps
+docker compose logs -f app
+docker compose restart app
+docker compose down            # หยุด (ข้อมูลยังอยู่)
+docker compose down -v         # ล้างทั้งหมด (DB + uploads) — ระวัง!
 ```
-- แพ็กโค้ดส่งขึ้น VM: `deploy/package-vm.ps1` (ตัด `.env*` ออกให้อัตโนมัติ)
-- อัปเดตโค้ดใหม่: `docker compose up -d --build`
-- เฉพาะภายในเครือข่าย (จำกัดด้วย `ufw`) — อย่าเปิดพอร์ต `5432`
+
+**สำรองข้อมูล (แนะนำตั้ง cron รายวัน)**
+```bash
+docker compose exec -T db pg_dump -U cr_user change_request_db > backup_$(date +%F).sql
+docker run --rm -v change-request_uploads:/data -v "$PWD":/out alpine \
+  tar czf /out/uploads_$(date +%F).tgz -C /data .
+```
+> เก็บไฟล์สำรองไว้ **นอกเครื่อง** ด้วย (rsync ไปเครื่องอื่น)
+
+**(ทางเลือก) Nginx ด้านหน้า + HTTPS** — ดู [`../deploy/nginx-internal.conf`](../deploy/nginx-internal.conf)
+ถ้าใช้ Nginx ให้เปลี่ยน `ports` ของ `app` ใน compose เป็น `"8080:8080"`
 
 ### 8.2 Google Cloud (Cloud Run + Cloud SQL)
 สคริปต์เดียวจบ: [`../deploy-gcloud.ps1`](../deploy-gcloud.ps1) (อ่าน config จาก `.env.gcloud`, secret จาก `.env`)
