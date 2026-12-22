@@ -61,7 +61,7 @@ class AuditReportOutputVerificationTest {
             // M4: people page + heatmap + compare
             assertThat(text).contains("ผู้มีส่วนร่วมมากที่สุด");
             assertThat(text).contains("ความถี่การยื่น");
-            assertThat(text).contains("ช่วงก่อนหน้า");
+            assertThat(text).contains("ปีก่อนหน้า");   // legend กราฟเปรียบเทียบปี (ปีที่เลือก vs ปีก่อนหน้า)
         }
     }
 

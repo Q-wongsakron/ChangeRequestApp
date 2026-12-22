@@ -90,7 +90,6 @@ class RollBackRequestServiceImplTest {
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
         when(changeRequestService.canView(any(), any())).thenReturn(true);
-        when(rollbackRequestRepository.count()).thenReturn(0L);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
         when(rollbackRequestMapper.toDto(any(RollbackRequest.class))).thenReturn(new RollbackRequestResponseDto());
 
@@ -105,7 +104,6 @@ class RollBackRequestServiceImplTest {
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
         when(changeRequestService.canView(any(), any())).thenReturn(true);
-        when(rollbackRequestRepository.count()).thenReturn(0L);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
 
         RollbackRequestResponseDto expected = new RollbackRequestResponseDto();
@@ -124,7 +122,6 @@ class RollBackRequestServiceImplTest {
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
         when(changeRequestService.canView(any(), any())).thenReturn(true);
-        when(rollbackRequestRepository.count()).thenReturn(0L);
         when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
 
         RollbackRequestResponseDto expected = new RollbackRequestResponseDto();

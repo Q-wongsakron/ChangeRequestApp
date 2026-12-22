@@ -51,8 +51,8 @@ class NotificationRuleAndResolverTest {
     /* ------- NotificationRule mapping ------- */
     @Test
     void rulesMapToOwningRole() {
-        assertThat(roleOf(ChangeStatus.SUBMITTED)).contains(NotificationRule.RecipientRole.CHANGE_MANAGER);
-        assertThat(roleOf(ChangeStatus.SUBMITTED)).contains(NotificationRule.RecipientRole.SYSTEM_OWNER);
+        // SUBMITTED แจ้งเฉพาะ System Owner (ผู้พิจารณารับ+จัดประเภท) — ไม่แจ้ง Change Manager ในขั้นนี้
+        assertThat(roleOf(ChangeStatus.SUBMITTED)).containsExactly(NotificationRule.RecipientRole.SYSTEM_OWNER);
         assertThat(roleOf(ChangeStatus.SCREENING)).contains(NotificationRule.RecipientRole.SYSTEM_OWNER);
         assertThat(roleOf(ChangeStatus.PENDING_APPROVAL)).contains(NotificationRule.RecipientRole.APPROVER);
         assertThat(roleOf(ChangeStatus.APPROVED)).contains(NotificationRule.RecipientRole.ASSIGNEE);
