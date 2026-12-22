@@ -163,12 +163,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanMonitorLog(s == ChangeStatus.MONITORING && (sysOwner || assigned || cm || admin));
         dto.setCanMonitorIssue(s == ChangeStatus.MONITORING && (sysOwner || cm || admin));
         dto.setCanRetry(s == ChangeStatus.EXECUTION_FAILED && (assigned || sysOwner || cm || admin));
-        // เปิดคำร้องกู้คืนได้ทุกประเภท (Minor/Standard/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
-        dto.setCanRollback(rollbackOpenable(s) && (assigned || sysOwner || cm || admin));
+        // เปิดคำร้องกู้คืนได้ทุก flow (Minor/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
+        // — Standard (pre-approved) คงเดิม: ไม่ใช้ส่วนนี้ (เป็น flow บันทึก+รับทราบ)
+        dto.setCanRollback(rollbackOpenable(s) && (assigned || sysOwner || cm || admin) && !cr.isStandardPreApproved());
         // ลงนามรับทราบได้: Service Owner ของระบบ หรือ System Owner ของระบบ+ฝ่ายนั้น (หรือ ADMIN)
-        // — Standard ที่ปิดไม่สำเร็จ (เช่น เปิดกู้คืน) ให้ลงนามรับทราบได้เช่นกัน
-        dto.setCanAcknowledge(closed && (svcOwner || sysOwner || admin) && cr.getAcknowledgedBy() == null
-                && (!cr.isStandardPreApproved() || s == ChangeStatus.CLOSED_FAILED));
+        dto.setCanAcknowledge(closed && (svcOwner || sysOwner || admin) && cr.getAcknowledgedBy() == null && !cr.isStandardPreApproved());
 
         // ----- Standard (Pre-Approved): แบบบันทึก ISMS-3FM-012 -----
         boolean standard = cr.isStandardPreApproved();
@@ -1407,9 +1406,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             if (success) {
                 newStatus = ChangeStatus.MONITORING;
                 note = "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
+            } else if (cr.isStandardPreApproved() && Boolean.TRUE.equals(dto.getRollbackPerformed())) {
+                // Standard (pre-approved) คงเดิม: ไม่สำเร็จ + กู้คืนแล้ว → กลับไปดำเนินการใหม่
+                newStatus = ChangeStatus.IN_PROGRESS;
+                note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
             } else {
                 // บันทึกผล "ไม่สำเร็จ" → ปิดคำร้องเป็นไม่สำเร็จทันที + เข้าสู่ขั้นรอลงนามรับทราบผล
-                // (ไม่กลับไป IN_PROGRESS แม้จะกู้คืนระบบแล้ว — ยังคงบันทึกว่ากู้คืนระบบไว้ในผลดำเนินงาน)
                 newStatus = ChangeStatus.CLOSED_FAILED;
                 String rb = Boolean.TRUE.equals(dto.getRollbackPerformed()) ? " (กู้คืนระบบเรียบร้อย)" : "";
                 note = "ดำเนินการไม่สำเร็จ — ปิดคำร้องเป็นไม่สำเร็จ" + rb + ": " + dto.getFailureReason();

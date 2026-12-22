@@ -49,8 +49,13 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
             throw new AccessDeniedException("คุณไม่มีสิทธิ์เปิดคำร้องกู้คืนสำหรับคำร้องนี้");
         }
 
-        // เปิด Rollback ได้ทุกประเภท (Minor/Standard/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
-        if (!rollbackOpenable(cr.getStatus())) {
+        // เปิด Rollback ได้ทุก flow (Minor/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
+        // — Standard (pre-approved) คงเดิม: เปิดได้เฉพาะอนุมัติ/เฝ้าระวัง/ปิดสำเร็จ
+        boolean openable = cr.isStandardPreApproved()
+                ? (cr.getStatus() == ChangeStatus.APPROVED || cr.getStatus() == ChangeStatus.MONITORING
+                    || cr.getStatus() == ChangeStatus.CLOSED_SUCCESS)
+                : rollbackOpenable(cr.getStatus());
+        if (!openable) {
             throw new IllegalStateException("เปิดคำร้อง Rollback ได้เฉพาะคำร้องที่อนุมัติ/กำลังดำเนินการ/เฝ้าระวัง/ปิดสำเร็จแล้วเท่านั้น");
         }
 
@@ -68,7 +73,11 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
 
         // เปิดกู้คืน = ถือว่าการเปลี่ยนแปลงไม่สำเร็จ → ปิดคำร้องเดิมเป็น CLOSED_FAILED ทันที (ทุก flow)
         // → ทำให้เข้าสู่ขั้น "ลงนามรับทราบ" (Service Owner / System Owner / Admin)
-        if (cr.getStatus() != ChangeStatus.CLOSED_FAILED) {
+        // — Standard (pre-approved) คงเดิม: ปิดเป็นไม่สำเร็จเฉพาะจาก APPROVED/MONITORING
+        boolean closeFailed = cr.isStandardPreApproved()
+                ? (cr.getStatus() == ChangeStatus.APPROVED || cr.getStatus() == ChangeStatus.MONITORING)
+                : (cr.getStatus() != ChangeStatus.CLOSED_FAILED);
+        if (closeFailed) {
             ChangeStatus oldStatus = cr.getStatus();
             cr.setStatus(ChangeStatus.CLOSED_FAILED);
             changeRequestRepository.save(cr);
