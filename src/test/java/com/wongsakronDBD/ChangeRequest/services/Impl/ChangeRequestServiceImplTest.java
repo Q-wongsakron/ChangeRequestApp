@@ -859,6 +859,31 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
+    void submitExecutionResult_failedWithRollback_closesAsFailed() {
+        // บันทึกผล "ไม่สำเร็จ" แม้กู้คืนระบบแล้ว → ต้องปิดเป็น CLOSED_FAILED (ไม่ค้างที่ IN_PROGRESS)
+        ChangeRequest cr = changeRequest(ChangeStatus.IN_PROGRESS);
+        User actor = user("สมปอง ผู้ดำเนินการ", Role.ASSIGNEE);
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(actor);
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
+        when(executionResultRepository.save(any(ExecutionResults.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestRepository.save(cr)).thenReturn(cr);
+        when(executionResultMapper.toDto(any(ExecutionResults.class))).thenReturn(new ExecutionResultResponseDto());
+
+        ExecutionResultDto dto = new ExecutionResultDto();
+        dto.setSuccess(false);
+        dto.setFailureReason("ระบบล่ม");
+        dto.setRollbackPerformed(true);
+
+        changeRequestService.submitExecutionResult(cr.getChangeId(), dto, actor);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
+    }
+
+    @Test
     void logMonitoring_requiresMonitoringStatus() {
         ChangeRequest cr = changeRequest(ChangeStatus.APPROVED);
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));

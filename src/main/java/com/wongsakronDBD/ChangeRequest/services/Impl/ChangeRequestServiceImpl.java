@@ -1396,12 +1396,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             if (success) {
                 newStatus = ChangeStatus.MONITORING;
                 note = "ดำเนินการสำเร็จ เข้าสู่ช่วงเฝ้าระวัง";
-            } else if (Boolean.TRUE.equals(dto.getRollbackPerformed())) {
-                newStatus = ChangeStatus.IN_PROGRESS;
-                note = "ดำเนินการไม่สำเร็จ กู้คืนระบบเรียบร้อย รอดำเนินการใหม่";
             } else {
+                // บันทึกผล "ไม่สำเร็จ" → ปิดคำร้องเป็นไม่สำเร็จทันที + เข้าสู่ขั้นรอลงนามรับทราบผล
+                // (ไม่กลับไป IN_PROGRESS แม้จะกู้คืนระบบแล้ว — ยังคงบันทึกว่ากู้คืนระบบไว้ในผลดำเนินงาน)
                 newStatus = ChangeStatus.CLOSED_FAILED;
-                note = "ดำเนินการไม่สำเร็จ ปิดคำร้องเป็นไม่สำเร็จ: " + dto.getFailureReason();
+                String rb = Boolean.TRUE.equals(dto.getRollbackPerformed()) ? " (กู้คืนระบบเรียบร้อย)" : "";
+                note = "ดำเนินการไม่สำเร็จ — ปิดคำร้องเป็นไม่สำเร็จ" + rb + ": " + dto.getFailureReason();
             }
             cr.setStatus(newStatus);
             changeRequestRepository.save(cr);
