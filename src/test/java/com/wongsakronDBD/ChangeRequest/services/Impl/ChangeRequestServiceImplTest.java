@@ -919,7 +919,7 @@ class ChangeRequestServiceImplTest {
         assertThat(cr.getAcknowledgedBy()).isEqualTo(actor);
         assertThat(cr.getAcknowledgedAt()).isNotNull();
         verify(statusHistoryService).record(cr, ChangeStatus.CLOSED_SUCCESS, ChangeStatus.CLOSED_SUCCESS, actor,
-                "Service Owner ลงนามรับทราบผลการปิดคำร้อง");
+                "ลงนามรับทราบผลการปิดคำร้อง");
     }
 
     @Test
@@ -940,6 +940,68 @@ class ChangeRequestServiceImplTest {
 
         assertThatThrownBy(() -> changeRequestService.acknowledge(cr.getChangeId(), user("มานี", Role.SERVICE_OWNER)))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void reviewImpactAnalysis_whenAlreadySigned_keepsFirstSignerAndDate() {
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_REVIEW);
+        User cm = user("ประธาน Change Manager", Role.CHANGE_MANAGER);
+        User admin = user("ผู้ดูแลระบบ", Role.ADMIN);
+        withSystem(cr, user("System Owner", Role.SYSTEM_OWNER), user("Service Owner", Role.SERVICE_OWNER));
+
+        ImpactAnalyses impact = new ImpactAnalyses();
+        impact.setImpactId(UUID.randomUUID());
+        impact.setChangeRequest(cr);
+        impact.setReviewedBy(cm);
+        impact.setReviewedAt(LocalDateTime.of(2026, 12, 1, 9, 0));
+        impact.setReviewNote("ทบทวนแล้ว");
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.of(impact));
+        when(impactAnalysisRepository.save(impact)).thenReturn(impact);
+        when(changeRequestRepository.save(cr)).thenReturn(cr);
+        when(impactAnalysisMapper.toDto(impact)).thenReturn(new ImpactAnalysisResponseDto());
+
+        // ADMIN เรียกซ้ำ (ข้าม guard สถานะ) — ต้องไม่ทับผู้ลงนาม/วันที่/หมายเหตุเดิม
+        changeRequestService.reviewImpactAnalysis(cr.getChangeId(), null, admin);
+
+        assertThat(impact.getReviewedBy()).isEqualTo(cm);
+        assertThat(impact.getReviewedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 9, 0));
+        assertThat(impact.getReviewNote()).isEqualTo("ทบทวนแล้ว");
+    }
+
+    @Test
+    void submitImpactAnalysis_whenAlreadyAnalyzed_keepsFirstAnalyzer() {
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_REVIEW);
+        User so = user("อรุณ System Owner", Role.SYSTEM_OWNER);
+        withSystem(cr, so, user("Service Owner", Role.SERVICE_OWNER));
+
+        ImpactAnalyses existing = new ImpactAnalyses();
+        existing.setImpactId(UUID.randomUUID());
+        existing.setChangeRequest(cr);
+        existing.setAnalyzedBy(so);
+
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(so);
+        link.setDuty("ทดสอบ");
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.of(existing));
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
+        when(impactAnalysisRepository.save(existing)).thenReturn(existing);
+        when(impactAnalysisMapper.toDto(existing)).thenReturn(new ImpactAnalysisResponseDto());
+
+        User admin = user("ผู้ดูแลระบบ", Role.ADMIN);
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
+        dto.setHasBackupPlan(false);
+        dto.setHasChangePlan(false);
+        dto.setHasRollBackPlan(false);
+        dto.setKeepStatus(true); // โหมดแก้ไขของ ADMIN
+
+        changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, admin);
+
+        assertThat(existing.getAnalyzedBy()).isEqualTo(so);
     }
 
     @Test

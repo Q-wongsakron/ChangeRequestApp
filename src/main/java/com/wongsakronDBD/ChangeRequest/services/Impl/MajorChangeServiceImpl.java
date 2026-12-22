@@ -301,7 +301,10 @@ public class MajorChangeServiceImpl implements MajorChangeService {
         ia.setRisks(dto.getRisks());
         ia.setPotentialImpact(dto.getPotentialImpact());
         ia.setMitigationMeasures(dto.getMitigationMeasures());
-        ia.setAnalyzedBy(currentUser); // ผู้กรอกผลกระทบจริง (CM หรือ SO)
+        // ล็อกผู้ลงนามวิเคราะห์ (คนแรก) — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
+        if (ia.getImpactId() == null) {
+            ia.setAnalyzedBy(currentUser); // ผู้กรอกผลกระทบจริง (CM หรือ SO)
+        }
         impactAnalysisRepository.save(ia);
 
         assigneeRepository.deleteAll(assigneeRepository.findByChangeRequestChangeId(changeRequestId));
@@ -402,9 +405,11 @@ public class MajorChangeServiceImpl implements MajorChangeService {
             throw new IllegalArgumentException("ติ๊กมี Roll Back Plan แต่ยังไม่แนบไฟล์ ROLLBACK_PLAN");
         }
 
-        // reviewedBy = Change Manager ที่ยืนยันก่อนส่ง CAB
-        ia.setReviewedBy(currentUser);
-        ia.setReviewedAt(java.time.LocalDateTime.now());
+        // reviewedBy = Change Manager ที่ยืนยันก่อนส่ง CAB — ล็อกครั้งแรก ไม่เปลี่ยนภายหลัง
+        if (ia.getReviewedBy() == null) {
+            ia.setReviewedBy(currentUser);
+            ia.setReviewedAt(java.time.LocalDateTime.now());
+        }
         impactAnalysisRepository.save(ia);
 
         moveTo(MajorChangeWorkflow.Action.SUBMIT_REVIEW, cr, currentUser,

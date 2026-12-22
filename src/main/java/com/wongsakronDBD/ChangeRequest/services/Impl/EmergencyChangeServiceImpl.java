@@ -565,9 +565,12 @@ public class EmergencyChangeServiceImpl implements EmergencyChangeService {
         if (!hasRole(currentUser, Role.SYSTEM_OWNER)) {
             throw new AccessDeniedException("งานนี้เป็นของ System Owner");
         }
-        cr.setSoReviewBy(currentUser);
-        cr.setSoReviewAt(LocalDateTime.now());
-        cr.setSoReviewNote(dto != null ? dto.getNote() : null);
+        // ล็อกการลงนามตรวจสอบของ System Owner: ตั้งครั้งแรกเท่านั้น
+        if (cr.getSoReviewBy() == null) {
+            cr.setSoReviewBy(currentUser);
+            cr.setSoReviewAt(LocalDateTime.now());
+            cr.setSoReviewNote(dto != null ? dto.getNote() : null);
+        }
         changeRequestRepository.save(cr);
         statusHistoryService.record(cr, cr.getStatus(), cr.getStatus(), currentUser, "System Owner ตรวจสอบการเปลี่ยนแปลง");
         return changeRequestService.getById(changeRequestId, currentUser);
@@ -583,9 +586,12 @@ public class EmergencyChangeServiceImpl implements EmergencyChangeService {
         if (!hasRole(currentUser, Role.CHANGE_MANAGER)) {
             throw new AccessDeniedException("งานนี้เป็นของ Change Manager");
         }
-        cr.setCmReportBy(currentUser);
-        cr.setCmReportAt(LocalDateTime.now());
-        if (dto != null && dto.isRequesterNotified()) {
+        // ล็อกการลงนามรายงานของ Change Manager: ตั้งครั้งแรกเท่านั้น
+        if (cr.getCmReportBy() == null) {
+            cr.setCmReportBy(currentUser);
+            cr.setCmReportAt(LocalDateTime.now());
+        }
+        if (dto != null && dto.isRequesterNotified() && cr.getRequesterNotifiedAt() == null) {
             cr.setRequesterNotifiedAt(LocalDateTime.now());
         }
         changeRequestRepository.save(cr);

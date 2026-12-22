@@ -344,9 +344,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalArgumentException("กรุณาระบุเหตุผลในการไม่อนุมัติ");
         }
 
-        cr.setInitialDecidedBy(currentUser);
-        cr.setInitialDecidedAt(LocalDateTime.now());
-        cr.setInitialDecisionNote(dto.getNote());
+        // ล็อกการลงนามพิจารณารับคำร้อง: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
+        if (cr.getInitialDecidedBy() == null) {
+            cr.setInitialDecidedBy(currentUser);
+            cr.setInitialDecidedAt(LocalDateTime.now());
+            cr.setInitialDecisionNote(dto.getNote());
+        }
 
         ChangeStatus oldStatus = cr.getStatus();
         if (dto.getDecision() == ApprovalDecision.APPROVED) {
@@ -1056,7 +1059,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         impact.setRollbackPlanDetail(dto.getRollbackPlanDetail());
         impact.setBackupDetail(dto.getBackupDetail());
         impact.setOtherDetail(dto.getOtherDetail());
-        impact.setAnalyzedBy(currentUser);
+        // ล็อกการลงนามวิเคราะห์: เก็บ "ผู้ลงนามคนแรก" และ analyzedAt (ตั้งครั้งเดียวตอนสร้าง) — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
+        if (impact.getImpactId() == null) {
+            impact.setAnalyzedBy(currentUser);
+        }
 
         ImpactAnalyses saved = impactAnalysisRepository.save(impact);
 
@@ -1123,9 +1129,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalStateException("ต้องแนบเอกสารแผนกู้คืนระบบ (Roll Back Plan) ก่อนให้ Change Manager ลงนาม");
         }
 
-        impact.setReviewedBy(currentUser);
-        impact.setReviewedAt(LocalDateTime.now());
-        impact.setReviewNote(dto == null ? null : dto.getReviewNote());
+        // ล็อกการลงนามทบทวนของ Change Manager: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลัง (รวม admin) ไม่เปลี่ยนผู้ลงนาม/วันที่/หมายเหตุ
+        if (impact.getReviewedBy() == null) {
+            impact.setReviewedBy(currentUser);
+            impact.setReviewedAt(LocalDateTime.now());
+            impact.setReviewNote(dto == null ? null : dto.getReviewNote());
+        }
         ImpactAnalyses saved = impactAnalysisRepository.save(impact);
 
         // Change Manager ลงนามทบทวน → ส่งเข้าสู่การอนุมัติของ Service Owner (PENDING_APPROVAL)
@@ -1537,8 +1546,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new AccessDeniedException("ต้องเป็น Service Owner หรือ System Owner ของระบบและฝ่ายนี้เท่านั้นจึงจะลงนามรับทราบได้");
         }
 
-        cr.setAcknowledgedBy(currentUser);
-        cr.setAcknowledgedAt(LocalDateTime.now());
+        // ล็อกการลงนามรับทราบ: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
+        if (cr.getAcknowledgedBy() == null) {
+            cr.setAcknowledgedBy(currentUser);
+            cr.setAcknowledgedAt(LocalDateTime.now());
+        }
 
         ChangeRequest saved = changeRequestRepository.save(cr);
 
@@ -1689,8 +1701,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         cr.setExternalRequesterPhone(dto.getExternalRequesterPhone());
         cr.setExternalRequesterEmail(dto.getExternalRequesterEmail());
         cr.setExternalRequesterDepartment(dto.getExternalRequesterDepartment());
-        cr.setSponsorSystemAdmin(sponsor);
-        cr.setSponsorSignedAt(LocalDateTime.now());
+        // ล็อกผู้ลงนามกำกับ (ผู้ดูแลระบบ จนท. DBD): ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
+        if (cr.getSponsorSystemAdmin() == null) {
+            cr.setSponsorSystemAdmin(sponsor);
+            cr.setSponsorSignedAt(LocalDateTime.now());
+        }
     }
 
     /** ค่าที่ผ่านการตรวจของผลทดสอบ 1 ชุด */
