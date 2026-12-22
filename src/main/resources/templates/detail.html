@@ -1701,18 +1701,32 @@
                     fld("กำหนดการ", textarea("schedule"), false) +
                     fld("ผู้รับผิดชอบ", '<input name="responsiblePerson" class="' + inputCls + '"/>', false) +
                     fld("ขั้นตอนดำเนินการ", textarea("procedureSteps"), false) +
-                    fld("ทรัพยากรที่ต้องใช้", textarea("requiredResource"), false),
+                    fld("ทรัพยากรที่ต้องใช้", textarea("requiredResource"), false) +
+                    fld("เอกสารแนบการกู้คืน", '<input type="file" name="rollbackFiles" multiple accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg" class="' + inputCls + '"/>', false) +
+                    '<p class="-mt-1 mb-1 text-xs text-slate-400">แนบได้หลายไฟล์ (PDF/Word/Excel/รูป) — เอกสารประกอบการกู้คืน (แนบเพิ่มภายหลังได้ที่การ์ดคำร้องกู้คืน)</p>',
                 onSubmit: async function (form, close) {
                     const reason = form.reason.value.trim();
                     if (!reason) throw new Error("กรุณาระบุเหตุผลในการกู้คืน");
-                    await DCR.api("/rollback-requests", {
+                    const created = await DCR.api("/rollback-requests", {
                         method: "POST", body: {
                             changeId: id, reason: reason, schedule: form.schedule.value,
                             responsiblePerson: form.responsiblePerson.value, procedureSteps: form.procedureSteps.value,
                             requiredResource: form.requiredResource.value
                         }
                     });
-                    close(); DCR.toast("เปิดคำร้องกู้คืนแล้ว — ปิดคำร้องเดิมว่าไม่สำเร็จ", "success"); reload(); loadRollbacks();
+                    // แนบไฟล์เอกสารกู้คืนตอนเปิดคำร้อง (แนบได้ทุกช่วง flow ที่เปิด rollback ได้)
+                    const rbId = created && created.rollbackId;
+                    const files = form.rollbackFiles && form.rollbackFiles.files ? Array.from(form.rollbackFiles.files) : [];
+                    let attached = 0;
+                    if (rbId && files.length) {
+                        for (const f of files) {
+                            if (await uploadAttachment(f, "ROLLBACK_REQUEST", rbId, "ROLLBACK_PLAN", null, true)) attached++;
+                        }
+                    }
+                    close();
+                    DCR.toast("เปิดคำร้องกู้คืนแล้ว — ปิดคำร้องเดิมว่าไม่สำเร็จ"
+                        + (files.length ? (" · แนบเอกสาร " + attached + "/" + files.length + " ไฟล์") : ""), "success");
+                    reload(); loadRollbacks();
                 }
             });
         }
