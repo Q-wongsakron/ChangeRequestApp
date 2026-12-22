@@ -101,7 +101,7 @@
 | `a9fe3c6` | เปิดให้แอดมินดาวน์โหลด SPEC / API-SPEC จากหน้า manual (HEAD ปัจจุบัน) |
 
 ### เฟส 9 — เอกสารขั้นการพัฒนา (2026-12-22)
-- เพิ่ม [`DEVELOPMENT.md`](DEVELOPMENT.md) — คู่มือนักพัฒนา (รวม **ขั้นตอน deploy ลง VM** ฉบับเต็ม: ติดตั้ง Docker, นำโค้ดขึ้น VM, ตั้งค่า `.env`, รัน, bootstrap, ufw, redeploy, สำรองข้อมูล)
+- เพิ่ม [`DEVELOPMENT.md`](DEVELOPMENT.md) — คู่มือนักพัฒนา (รวม **ขั้นตอน deploy ลง VM** ฉบับเต็ม + **แก้โค้ดแล้ว redeploy** § 8.3 ทั้ง VM และ Cloud)
 - เพิ่ม [`CHANGELOG.md`](CHANGELOG.md) — ไฟล์นี้ (บันทึกความคืบหน้า)
 - redeploy Cloud Run เป็น HEAD (rev `change-request-00021-j4t`)
 

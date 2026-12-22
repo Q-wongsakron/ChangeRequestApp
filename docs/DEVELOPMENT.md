@@ -236,19 +236,16 @@ sudo ufw enable
 ```
 > อย่าเปิดพอร์ต **5432** ออก (DB ไม่ได้ publish ออก host อยู่แล้ว)
 
-**อัปเดตโค้ดใหม่ (redeploy) + คำสั่งที่ใช้บ่อย**
+**คำสั่งที่ใช้บ่อย**
 ```bash
-cd deploy
-# อัปเดตเวอร์ชันใหม่: ดึงโค้ดใหม่ก่อน แล้ว build ใหม่
-#   (วิธี โคลน)  cd ~/change-request && git pull
-#   (วิธีแพ็ก)   อัปโหลด tgz ใหม่ + แตกทับ ~/change-request
-docker compose up -d --build   # build image ใหม่จากโค้ดล่าสุด + รีสตาร์ท
+cd ~/change-request/deploy
 docker compose ps
 docker compose logs -f app
 docker compose restart app
 docker compose down            # หยุด (ข้อมูลยังอยู่)
 docker compose down -v         # ล้างทั้งหมด (DB + uploads) — ระวัง!
 ```
+> ดูวิธี **แก้โค้ดแล้วดีพลอยใหม่** ที่หัวข้อ [8.3](#83-แก้โค้ดแล้วดีพลอยใหม่-edit--redeploy)
 
 **สำรองข้อมูล (แนะนำตั้ง cron รายวัน)**
 ```bash
@@ -271,6 +268,67 @@ powershell -ExecutionPolicy Bypass -File .\deploy-gcloud.ps1
 Seeder หลัง deploy: `.\seed-users.ps1 -BaseUrl <URL> -ConfirmProd`
 
 > ⚠️ ถ้า `CLOUD_RUN_ALLOW_UNAUTH=true` บริการจะเปิดแบบไม่ล็อกอิน (สาธารณะ) — **ห้าม seed บัญชี default บน URL นั้น**
+
+### 8.3 แก้โค้ดแล้วดีพลอยใหม่ (Edit → Redeploy)
+
+หลักการ: **แก้ที่เครื่อง dev → รัน test → commit/push → ดึงโค้ดใหม่ที่ปลายทาง → rebuild**
+ข้อมูลในฐานข้อมูล **ไม่หาย** เมื่อ redeploy (เก็บใน named volume `pgdata` / Cloud SQL)
+
+**ขั้นเตรียม (เครื่อง dev — ทำทุกครั้งก่อน redeploy)**
+```powershell
+.\mvnw.cmd test                 # ให้ผ่านก่อน commit
+git add -A
+git commit -m "feat(scope): สรุปสั้น ๆ"
+git push origin main
+```
+> ⚠️ แก้แค่ template/static ก็ยังต้อง **rebuild image** — โค้ดถูกฝังใน image (ไม่ได้ mount)
+
+#### A) redeploy บน VM (Docker Compose)
+บน VM เป็น git clone ของ repo อยู่แล้ว (branch `main`) — ดึงโค้ดใหม่แล้ว rebuild
+```bash
+# 1) บน VM — ดึงโค้ดล่าสุด
+cd ~/change-request
+git pull
+
+# 2) rebuild + สลับ container (build context = repo root ตาม deploy/docker-compose.yml)
+cd deploy
+docker compose up -d --build app
+
+# 3) ตรวจสถานะ
+docker compose ps                 # app/db ต้อง Up (healthy)
+docker compose logs -f app        # ดู log จนแอปสตาร์ทเสร็จ (Ctrl+C เพื่อออก)
+```
+- ถ้า VM **ไม่ใช่ git clone** (ส่งโค้ดด้วย tgz): แพ็กใหม่จากเครื่อง dev แล้วอัปทับ
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\deploy\package-vm.ps1   # -> deploy\change-request-src.tgz
+  scp .\deploy\change-request-src.tgz <user>@<VM-IP>:~/
+  ```
+  ```bash
+  # บน VM
+  tar -xzf ~/change-request-src.tgz -C ~/change-request
+  cd ~/change-request/deploy && docker compose up -d --build app
+  ```
+- ⏱️ ใช้เวลาหลายนาที (Maven build) — แอปหยุดชั่วครู่ตอน recreate container
+- ✅ ตรวจปลายทาง: เปิด `http://<VM-IP>/login`
+- 🔒 ข้อมูล DB ไม่หาย (volume `pgdata`) — แต่ `docker compose down -v` จะลบทั้ง DB + uploads
+
+#### B) redeploy บน Cloud (Cloud Run — zero-downtime)
+```powershell
+# เครื่อง dev — build/push image ใหม่ + deploy revision ใหม่ (สคริปต์เดิม)
+powershell -ExecutionPolicy Bypass -File .\deploy-gcloud.ps1
+```
+- ได้ **revision ใหม่** และสลับ traffic ให้อัตโนมัติ (zero-downtime)
+- เก็บ revision เก่าไว้ → ย้อนกลับได้:
+  ```powershell
+  gcloud run revisions list --service change-request --region asia-southeast1
+  gcloud run services update-traffic change-request --region asia-southeast1 --to-revisions <REVISION>=100
+  ```
+
+#### แก้แค่ config/env (ไม่ต้อง build ใหม่)
+- **VM**: แก้ `deploy/.env` แล้ว `docker compose up -d app` (recreate เพื่อรับค่าใหม่)
+- **Cloud Run**: `gcloud run services update change-request --region asia-southeast1 --update-env-vars KEY=VALUE`
+
+> 💡 image tag ปัจจุบันเป็น `:1.0` ค่าคงที่ (ทับทุกครั้ง) — ถ้าต้องการเก็บหลายเวอร์ชัน ให้เปลี่ยน `IMAGE_TAG` ใน `.env.gcloud` เป็นเลขใหม่ก่อนรันสคริปต์
 
 ---
 
