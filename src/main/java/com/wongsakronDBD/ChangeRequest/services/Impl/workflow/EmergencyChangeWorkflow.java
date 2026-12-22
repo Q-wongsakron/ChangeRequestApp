@@ -55,6 +55,7 @@ public class EmergencyChangeWorkflow {
             new Transition(Action.BEGIN_IMPLEMENT, ChangeStatus.PLAN_PREPARATION, ChangeStatus.IMPLEMENTING, ASG),
             new Transition(Action.RECORD_RESULT, ChangeStatus.IMPLEMENTING, ChangeStatus.MONITORING, ASG),
             new Transition(Action.RECORD_RESULT, ChangeStatus.IMPLEMENTING, ChangeStatus.ROLLED_BACK, ASG),
+            new Transition(Action.RECORD_RESULT, ChangeStatus.IMPLEMENTING, ChangeStatus.CLOSED_FAILED, ASG),
             new Transition(Action.REVISE_PLAN, ChangeStatus.ROLLED_BACK, ChangeStatus.PLAN_PREPARATION, ASG),
             new Transition(Action.CLOSE_MONITORING, ChangeStatus.MONITORING, ChangeStatus.AWAITING_ACK, ASG),
             new Transition(Action.SV_ACK, ChangeStatus.AWAITING_ACK, ChangeStatus.CLOSED_SUCCESS, SV),

@@ -392,8 +392,10 @@ public class EmergencyChangeServiceImpl implements EmergencyChangeService {
             moveTo(EmergencyChangeWorkflow.Action.RECORD_RESULT, cr, currentUser, ChangeStatus.MONITORING,
                     "ดำเนินการสำเร็จ — เข้าสู่ช่วงเฝ้าระวังผลกระทบ");
         } else {
-            moveTo(EmergencyChangeWorkflow.Action.RECORD_RESULT, cr, currentUser, ChangeStatus.ROLLED_BACK,
-                    "ดำเนินการไม่สำเร็จ — กู้คืนระบบแล้ว รอกำหนดแผนใหม่");
+            // บันทึกผล "ไม่สำเร็จ" → ปิดคำร้องเป็นไม่สำเร็จ → ไปขั้นลงนามรับทราบ (Service Owner)
+            String rb = Boolean.TRUE.equals(dto.getRollbackPerformed()) ? " (กู้คืนระบบเรียบร้อย)" : "";
+            moveTo(EmergencyChangeWorkflow.Action.RECORD_RESULT, cr, currentUser, ChangeStatus.CLOSED_FAILED,
+                    "ดำเนินการไม่สำเร็จ" + rb + " — ปิดคำร้องไม่สำเร็จ");
         }
         return changeRequestService.getById(changeRequestId, currentUser);
     }

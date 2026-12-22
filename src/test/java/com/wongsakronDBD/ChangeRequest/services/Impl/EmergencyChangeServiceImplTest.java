@@ -160,7 +160,7 @@ class EmergencyChangeServiceImplTest {
     }
 
     @Test
-    void recordResult_failThenRevise() {
+    void recordResult_fail_closedFailed() {
         ChangeRequest c = cr(ChangeStatus.IMPLEMENTING);
         User asg = user(Role.ASSIGNEE);
         stub(c);
@@ -172,11 +172,7 @@ class EmergencyChangeServiceImplTest {
         dto.setRollbackPerformed(true);
         dto.setExecutionDate(LocalDate.now());
         service.recordResult(c.getChangeId(), dto, asg);
-        assertThat(c.getStatus()).isEqualTo(ChangeStatus.ROLLED_BACK);
-
-        stubPlan(c, fullPlan(c));
-        service.revisePlan(c.getChangeId(), asg);
-        assertThat(c.getStatus()).isEqualTo(ChangeStatus.PLAN_PREPARATION);
+        assertThat(c.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
     }
 
     @Test

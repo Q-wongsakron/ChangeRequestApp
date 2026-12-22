@@ -491,12 +491,11 @@ public class MajorChangeServiceImpl implements MajorChangeService {
         if (success) {
             moveTo(MajorChangeWorkflow.Action.RECORD_RESULT, cr, currentUser,
                     ChangeStatus.MONITORING, "ดำเนินการสำเร็จ — เข้าสู่ช่วงเฝ้าระวังผลกระทบ");
-        } else if (Boolean.TRUE.equals(dto.getRollbackPerformed())) {
-            moveTo(MajorChangeWorkflow.Action.RECORD_RESULT, cr, currentUser,
-                    ChangeStatus.ROLLED_BACK, "ดำเนินการไม่สำเร็จ — กู้คืนระบบแล้ว รอปรับแผน");
         } else {
+            // บันทึกผล "ไม่สำเร็จ" → ปิดคำร้องเป็นไม่สำเร็จ (ทุกกรณี แม้กู้คืนระบบแล้ว) → ไปขั้นลงนามรับทราบ
+            String rb = Boolean.TRUE.equals(dto.getRollbackPerformed()) ? " (กู้คืนระบบเรียบร้อย)" : "";
             moveTo(MajorChangeWorkflow.Action.RECORD_RESULT, cr, currentUser,
-                    ChangeStatus.CLOSED_FAILED, "ดำเนินการไม่สำเร็จและไม่กู้คืน — ปิดคำร้องไม่สำเร็จ");
+                    ChangeStatus.CLOSED_FAILED, "ดำเนินการไม่สำเร็จ" + rb + " — ปิดคำร้องไม่สำเร็จ");
         }
         return changeRequestService.getById(changeRequestId, currentUser);
     }

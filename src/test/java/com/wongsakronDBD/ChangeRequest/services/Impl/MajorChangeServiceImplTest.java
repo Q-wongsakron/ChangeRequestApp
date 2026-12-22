@@ -312,23 +312,19 @@ class MajorChangeServiceImplTest {
     }
 
     @Test
-    void recordResult_failWithRollback_thenRevise() {
+    void recordResult_failWithRollback_closedFailed() {
         ChangeRequest c = cr(ChangeType.MAJOR, ChangeStatus.IMPLEMENTING);
         User asg = user(Role.ASSIGNEE);
         stub(c);
         assign(c, asg);
         when(executionResultRepository.save(any(ExecutionResults.class))).thenAnswer(i -> i.getArgument(0));
-        stubPlan(c, fullPlan(c));
         MajorResultDto dto = new MajorResultDto();
         dto.setSuccess(false);
         dto.setFailureReason("ล่ม");
         dto.setRollbackPerformed(true);
         dto.setExecutionDate(LocalDate.now());
         service.recordResult(c.getChangeId(), dto, asg);
-        assertThat(c.getStatus()).isEqualTo(ChangeStatus.ROLLED_BACK);
-
-        service.revisePlan(c.getChangeId(), user(Role.CHANGE_MANAGER));
-        assertThat(c.getStatus()).isEqualTo(ChangeStatus.PLAN_PREPARATION);
+        assertThat(c.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
     }
 
     @Test
