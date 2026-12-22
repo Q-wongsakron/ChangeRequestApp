@@ -151,9 +151,10 @@ public class Isms3fm011PdfRenderer {
         drawSignature(doc, doc.getPage(0), P1.SIGN_APPROVER_NAME, p1Approver, -4f);
         ImpactAnalyses ia = cr.getImpactAnalysis();
         if (ia != null) {
-            boolean majorSig = cr.getChangeType() == ChangeType.MAJOR;
             User so = ia.getAnalyzedBy();
-            if (!(majorSig && isChangeManager(so))) {
+            // ช่อง "ผู้ดูแลระบบ (Hardware, Application)" = ลายเซ็น System Owner เท่านั้น
+            // ถ้าผู้กรอกวิเคราะห์เป็น Change Manager จะไม่ลงช่องนี้ (ลงช่อง Change Manager ตอนทบทวนแทน)
+            if (!isChangeManager(so)) {
                 drawSignature(doc, doc.getPage(1), P2.SIGN_SO_NAME, so, -2f);
             }
             drawSignature(doc, doc.getPage(1), P2.SIGN_CM_NAME, ia.getReviewedBy(), -2f);
@@ -436,9 +437,9 @@ public class Isms3fm011PdfRenderer {
             else if (cr.getChangeType() == ChangeType.MAJOR) tick(cs, P2.TYPE_MAJOR);
             else if (cr.getChangeType() == ChangeType.MINOR) tick(cs, P2.TYPE_MINOR);
 
-            // ลงชื่อผู้ดูแลระบบ (analyzedBy) + วันที่ — Major: ถ้าผู้กรอกเป็น Change Manager ให้ข้ามช่องนี้ (ไปลงช่อง CM)
-            boolean major = cr.getChangeType() == ChangeType.MAJOR;
-            if (ia != null && ia.getAnalyzedBy() != null && !(major && isChangeManager(ia.getAnalyzedBy()))) {
+            // ลงชื่อผู้ดูแลระบบ (analyzedBy) + วันที่
+            // ช่องนี้เป็นของ System Owner เท่านั้น — ถ้าผู้กรอกวิเคราะห์เป็น Change Manager ให้ข้าม (ไปลงช่อง CM เมื่อทบทวน)
+            if (ia != null && ia.getAnalyzedBy() != null && !isChangeManager(ia.getAnalyzedBy())) {
                 User so = ia.getAnalyzedBy();
                 textC(cs, font, P2.SIGN_SO_NAME_PAREN, so.getFullName());
                 textC(cs, font, P2.SIGN_SO_POSITION, so.getPosition());
