@@ -102,13 +102,22 @@ stateDiagram-v2
     PENDING_APPROVAL --> APPROVED : decide (อนุมัติ)
     PENDING_APPROVAL --> REJECTED : decide (ไม่อนุมัติ)
     APPROVED --> MONITORING : execution (สำเร็จ)
-    APPROVED --> IN_PROGRESS : execution (ล้มเหลว + กู้คืน)
-    IN_PROGRESS --> MONITORING : ลองใหม่สำเร็จ
+    APPROVED --> CLOSED_FAILED : execution (ไม่สำเร็จ)
+    APPROVED --> CLOSED_FAILED : เปิดคำร้องกู้คืน
+    IN_PROGRESS --> MONITORING : execution (สำเร็จ)
+    IN_PROGRESS --> CLOSED_FAILED : execution (ไม่สำเร็จ)
     MONITORING --> CLOSED_SUCCESS : close
     MONITORING --> CLOSED_FAILED : close (ยุติ)
-    CLOSED_SUCCESS --> CLOSED_SUCCESS : ลงนามรับทราบ
+    MONITORING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
+    CLOSED_FAILED --> CLOSED_FAILED : ลงนามรับทราบผล
+    CLOSED_SUCCESS --> CLOSED_SUCCESS : ลงนามรับทราบผล
     DRAFT --> CANCELLED : cancel
     SUBMITTED --> CANCELLED : cancel
+    note right of CLOSED_FAILED
+      บันทึกผล "ไม่สำเร็จ" หรือเปิดคำร้องกู้คืน → ปิดเป็น CLOSED_FAILED
+      แล้วเข้าสู่ขั้น "ลงนามรับทราบผล" (Service Owner / System Owner / Admin)
+      Standard (pre-approved) ใช้การรับทราบผ่าน ISMS-3FM-012 แทน
+    end note
 ```
 
 ### 4.2 ตารางเปลี่ยนสถานะที่สำคัญ
@@ -121,16 +130,20 @@ stateDiagram-v2
 | SCREENING | system-analysis | PENDING_REVIEW | System Owner |
 | PENDING_REVIEW | review | PENDING_APPROVAL | Change Manager |
 | PENDING_APPROVAL | decide | APPROVED / REJECTED | Service Owner / CAB |
-| APPROVED | execution-result | MONITORING / IN_PROGRESS / CLOSED_FAILED | Assignee |
-| MONITORING | close | CLOSED_SUCCESS / CLOSED_FAILED / IN_PROGRESS | Assignee / System Owner |
-| CLOSED_SUCCESS | acknowledge | CLOSED_SUCCESS (ลงนามแล้ว) | Service Owner / System Owner |
+| APPROVED / IN_PROGRESS | execution-result | MONITORING (สำเร็จ) / CLOSED_FAILED (ไม่สำเร็จ) | Assignee |
+| APPROVED / MONITORING | เปิดคำร้องกู้คืน | CLOSED_FAILED | Assignee / System Owner / Change Manager |
+| MONITORING | close | CLOSED_SUCCESS / CLOSED_FAILED | Assignee |
+| CLOSED_SUCCESS / CLOSED_FAILED | acknowledge | คงสถานะ + บันทึกผู้ลงนาม/วันที่ | Service Owner / System Owner (ระบบ+ฝ่าย) / Admin |
+| IN_PROGRESS (Standard) | execution-result (ไม่สำเร็จ + กู้คืน) | IN_PROGRESS (คงเดิม) | Assignee |
 
 ### 4.3 สี่เส้นทาง (Four Flows)
 
-- **Standard** (Pre-approved, ISMS-3FM-012) — ส่งแล้วดำเนินการได้ทันที ปิดด้วยการลงนามรับทราบ (ผู้ดูแลระบบ/System Owner)
+- **Standard** (Pre-approved, ISMS-3FM-012) — ส่งแล้วดำเนินการได้ทันที ปิดด้วยการลงนามรับทราบ (ผู้ดูแลระบบ/System Owner) — **ไม่ใช้ส่วนเปิดคำร้องกู้คืน และ "ไม่สำเร็จ + กู้คืน" ยังกลับไปดำเนินการใหม่ (คงเดิม)**
 - **Minor** — อนุมัติโดย Service Owner
 - **Major** — ผ่าน CAB (นัดประชุม → วิเคราะห์ → พิจารณาแผน → เฝ้าระวัง → CAB ลงนามรับทราบ)
 - **Emergency** — เร่งด่วน เป้าหมาย 12 ชั่วโมง ประกาศ Emergency, แผนย้อนหลัง, Service Owner ลงนามรับทราบ
+
+> **กฎร่วม (ใช้กับ Minor/Major/Emergency):** เมื่อ assignee บันทึกผลว่า **"ไม่สำเร็จ"** (จะกู้คืนระบบแล้วหรือไม่ก็ตาม) หรือ **เปิดคำร้องกู้คืนระบบ** → ปิดคำร้องเป็น `CLOSED_FAILED` ทันที แล้วเข้าสู่ขั้น **"ลงนามรับทราบผล"** (Service Owner / System Owner ของระบบ+ฝ่ายนั้น / Admin) — ไม่มีเส้นทาง "กลับไปปรับแผนใหม่ (ROLLED_BACK)" จาก action บันทึกผลแล้ว
 
 **Standard — แผนภาพสถานะ** (Pre-approved, ISMS-3FM-012)
 
@@ -160,11 +173,15 @@ stateDiagram-v2
     PENDING_REVIEW --> PENDING_APPROVAL : review (CM)
     PENDING_APPROVAL --> APPROVED : decide (Service Owner อนุมัติ)
     PENDING_APPROVAL --> REJECTED : ไม่อนุมัติ
-    APPROVED --> IN_PROGRESS : เริ่มดำเนินการ
+    APPROVED --> MONITORING : execution สำเร็จ
+    APPROVED --> CLOSED_FAILED : execution ไม่สำเร็จ
     IN_PROGRESS --> MONITORING : execution สำเร็จ
-    IN_PROGRESS --> CLOSED_FAILED : ล้มเหลว + ยุติ
-    MONITORING --> CLOSED_SUCCESS : close
+    IN_PROGRESS --> CLOSED_FAILED : execution ไม่สำเร็จ
+    MONITORING --> CLOSED_SUCCESS : close (สำเร็จ)
+    MONITORING --> CLOSED_FAILED : close (ยุติ)
+    MONITORING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
     CLOSED_SUCCESS --> CLOSED_SUCCESS : ลงนามรับทราบ
+    CLOSED_FAILED --> CLOSED_FAILED : ลงนามรับทราบ
 ```
 
 **Major — แผนภาพสถานะ**
@@ -178,10 +195,16 @@ stateDiagram-v2
     CAB_REVIEW --> IMPLEMENTING : อนุมัติแผน
     CAB_REVIEW --> REJECTED : ไม่อนุมัติ
     IMPLEMENTING --> MONITORING : ดำเนินการสำเร็จ
-    IMPLEMENTING --> ROLLED_BACK : ล้มเหลว + กู้คืน
-    ROLLED_BACK --> PLAN_PREPARATION : ปรับแผนใหม่
+    IMPLEMENTING --> CLOSED_FAILED : บันทึกผลไม่สำเร็จ (แม้กู้คืนแล้ว)
+    IMPLEMENTING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
+    MONITORING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
     MONITORING --> AWAITING_CAB_ACK : เฝ้าระวังครบ
     AWAITING_CAB_ACK --> CLOSED_SUCCESS : CAB ลงนามรับทราบ
+    CLOSED_FAILED --> CLOSED_FAILED : ลงนามรับทราบผล
+    note right of CLOSED_FAILED
+      เส้นทาง ROLLED_BACK / ปรับแผนใหม่ (REVISE_PLAN)
+      ถูกยกเลิกจาก action บันทึกผล — ไม่สำเร็จ = ปิดงานทันที
+    end note
 ```
 
 **Emergency — แผนภาพสถานะ**
@@ -193,11 +216,35 @@ stateDiagram-v2
     EMERGENCY_ASSIGNED --> IMPLEMENTING : ลงมือก่อน (เร่งด่วน)
     PLAN_PREPARATION --> IMPLEMENTING : เริ่มดำเนินการ
     IMPLEMENTING --> MONITORING : สำเร็จ
-    IMPLEMENTING --> ROLLED_BACK : ล้มเหลว + กู้คืน
-    ROLLED_BACK --> PLAN_PREPARATION : ปรับแผน
+    IMPLEMENTING --> CLOSED_FAILED : บันทึกผลไม่สำเร็จ (แม้กู้คืนแล้ว)
+    IMPLEMENTING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
+    MONITORING --> CLOSED_FAILED : เปิดคำร้องกู้คืน
     MONITORING --> AWAITING_ACK : เฝ้าระวังครบ
     AWAITING_ACK --> CLOSED_SUCCESS : Service Owner ลงนามรับทราบ
+    CLOSED_FAILED --> CLOSED_FAILED : Service Owner ลงนามรับทราบผล
+    note right of CLOSED_FAILED
+      เส้นทาง ROLLED_BACK / ปรับแผน ถูกยกเลิกจาก action บันทึกผล
+    end note
 ```
+
+### 4.6 กฎการปิดงานไม่สำเร็จ & การลงนามรับทราบ & การล็อกลายเซ็น
+
+**ก. บันทึกผล "ไม่สำเร็จ" (Minor / Major / Emergency)**
+- assignee บันทึกผลดำเนินงานว่าไม่สำเร็จ (จะกู้คืนระบบแล้วหรือไม่ก็ตาม) → ตั้งสถานะเป็น `CLOSED_FAILED`
+- เข้าสู่ขั้น **"ลงนามรับทราบผล"** ทันที (แถบความคืบหน้าชี้ที่ขั้นสุดท้าย)
+- *ยกเว้น Standard (pre-approved): "ไม่สำเร็จ + กู้คืน" คงสถานะ `IN_PROGRESS` (กลับไปดำเนินการใหม่) และใช้การรับทราบผ่าน ISMS-3FM-012*
+
+**ข. เปิดคำร้องกู้คืนระบบ (Rollback Request)**
+- เปิดได้ทุก flow (Minor/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป: `APPROVED`, `IN_PROGRESS`, `MONITORING`, `EXECUTION_FAILED`, `IMPLEMENTING`, `ROLLED_BACK`, `AWAITING_CAB_ACK`, `EMERGENCY_ASSIGNED`, `AWAITING_ACK`, `CLOSED_SUCCESS`
+- เปิดแล้ว → ปิดคำร้องเดิมเป็น `CLOSED_FAILED` ทันที + เข้าสู่ขั้นลงนามรับทราบ
+- **แนบไฟล์เอกสารกู้คืนได้** ทั้งตอนเปิดคำร้อง และภายหลัง (ปุ่ม "แนบไฟล์" ที่การ์ดคำร้องกู้คืน) — หมวด `ROLLBACK_PLAN`
+- Standard (pre-approved) ไม่ใช้ส่วนนี้
+
+**ค. ผู้มีสิทธิ์ลงนามรับทราบ:** Service Owner ของระบบ · System Owner ที่ผูก (ระบบ + ฝ่าย HARDWARE/APPLICATION) · Admin
+
+**ง. การล็อกลายเซ็น/วันที่ (Set-once):** ช่องลายเซ็นในเอกสาร ISMS-3FM-011 ใช้ "ชื่อ/ลายเซ็น/วันที่ ของคนแรกที่บันทึกข้อมูล" ของแต่ละขั้น และหากมีการแก้ไขข้อมูลภายหลัง ผู้ลงนาม/วันที่เดิมจะไม่ถูกเปลี่ยน (รวมถึงการแก้ไขโดย Admin) — บังคับใช้กับ ผลวิเคราะห์ (System Owner), ทบทวน (Change Manager), พิจารณารับคำร้อง, ลงนามกำกับผู้อนุมัติ, ลงนามรับทราบผล, และ post-review ของ Emergency
+
+---
 
 ### 4.4 แผนภาพผู้ใช้งาน (Use Case / Actor Diagram)
 
@@ -281,9 +328,11 @@ sequenceDiagram
     ASG->>UI: บันทึกผลดำเนินงาน + ทดสอบ
     UI->>API: POST /{id}/execution-result
     API->>S: submitExecutionResult()
-    S->>DB: MONITORING + execution_results
-    S->>N: แจ้ง Service Owner (เฝ้าระวัง)
+    S->>DB: MONITORING (สำเร็จ) หรือ CLOSED_FAILED (ไม่สำเร็จ) + execution_results
+    S->>N: แจ้ง Service Owner
     S-->>API: DTO
+
+    Note over ASG,SV: ไม่สำเร็จ → ปิด CLOSED_FAILED แล้วไปขั้น "ลงนามรับทราบ" ทันที (ข้ามการปิด/เฝ้าระวัง)
 
     ASG->>UI: ปิดคำร้อง
     UI->>API: POST /{id}/close
@@ -372,7 +421,7 @@ sequenceDiagram
     ASG->>UI: ดำเนินการ (+กู้คืนถ้าล้มเหลว)
     UI->>API: POST /major/result
     API->>S: result()
-    S->>DB: MONITORING / ROLLED_BACK + execution_results
+    S->>DB: MONITORING (สำเร็จ) / CLOSED_FAILED (ไม่สำเร็จ) + execution_results
     ASG->>UI: ปิดหลังเฝ้าระวัง
     UI->>API: POST /major/close
     API->>S: close()
@@ -408,15 +457,22 @@ sequenceDiagram
     ASG->>UI: บันทึกแผน/ผลดำเนินการ (+กู้คืน)
     UI->>API: POST /emergency/plan หรือ /emergency/result
     API->>S: plan() / result()
-    S->>DB: emergency_plans / execution_results + status
-    ASG->>UI: ปิดหลังเฝ้าระวัง
-    UI->>API: POST /emergency/close
-    API->>S: closeMonitoring()
-    S->>DB: AWAITING_ACK
-    SV->>UI: Service Owner ลงนามรับทราบ
-    UI->>API: POST /emergency/sv-ack
-    API->>S: svAck()
-    S->>DB: CLOSED_SUCCESS
+    S->>DB: emergency_plans / execution_results + MONITORING (สำเร็จ) / CLOSED_FAILED (ไม่สำเร็จ)
+    alt สำเร็จ → เฝ้าระวังแล้วปิด
+        ASG->>UI: ปิดหลังเฝ้าระวัง
+        UI->>API: POST /emergency/close
+        API->>S: closeMonitoring()
+        S->>DB: AWAITING_ACK
+        SV->>UI: Service Owner ลงนามรับทราบ
+        UI->>API: POST /emergency/sv-ack
+        API->>S: svAck()
+        S->>DB: CLOSED_SUCCESS
+    else ไม่สำเร็จ → CLOSED_FAILED
+        SV->>UI: Service Owner ลงนามรับทราบผล
+        UI->>API: POST /{id}/acknowledge
+        API->>S: acknowledge()
+        S->>DB: acknowledged_by / acknowledged_at
+    end
 ```
 
 ---
@@ -432,10 +488,10 @@ sequenceDiagram
 | FR-05 | มอบหมายผู้รับผิดชอบ | เพิ่ม/ลด/แก้ไข assignee ให้ตรงกับรายการล่าสุดเสมอ |
 | FR-06 | ทบทวน/อนุมัติ | Change Manager ทบทวน, Service Owner/CAB อนุมัติ |
 | FR-07 | ประชุม CAB | นัดประชุม + บันทึกมติ (Major) |
-| FR-08 | ดำเนินการ + ทดสอบ | บันทึกผล + ผลทดสอบ 3 ชุด (เจ้าของระบบ/ผู้ใช้/Security) + ไฟล์แนบ |
-| FR-09 | กู้คืนระบบ | บันทึก rollback + เลขรหัส RB- แบบไม่ซ้ำ |
+| FR-08 | ดำเนินการ + ทดสอบ | บันทึกผล + ผลทดสอบ 3 ชุด (เจ้าของระบบ/ผู้ใช้/Security) + ไฟล์แนบ — **ไม่สำเร็จ → ปิดเป็น `CLOSED_FAILED` + ไปขั้นลงนามรับทราบ** |
+| FR-09 | กู้คืนระบบ | เปิดคำร้องกู้คืน (RB- ไม่ซ้ำ) ได้ทุก flow หลังอนุมัติ + **แนบไฟล์เอกสารกู้คืน** — เปิดแล้วปิดคำร้องเดิมเป็น `CLOSED_FAILED` |
 | FR-10 | เฝ้าระวัง + ปิด | นับวันทำการ, ปิดอัตโนมัติ, บันทึกปัญหา/ความเสี่ยง |
-| FR-11 | ลงนามรับทราบ | Service Owner หรือ System Owner (ระบบ+ฝ่าย) ลงนามปิด |
+| FR-11 | ลงนามรับทราบ | Service Owner / System Owner (ระบบ+ฝ่าย) / Admin ลงนามปิด — **รวมกรณีปิดไม่สำเร็จ (`CLOSED_FAILED`)** |
 | FR-12 | แจ้งเตือน | In-app + Email/LINE/Telegram/Discord ตามกฎต่อสถานะ |
 | FR-13 | ส่งออกเอกสาร | ISMS-3FM-011 / ISMS-3FM-012 (PDF), รายงานออดิท (PDF/Excel) |
 | FR-14 | แดชบอร์ด/ติดตาม | หน้า Dashboard, ติดตามการดำเนินงาน, รายงานย้อนหลัง + SLA |
@@ -1307,8 +1363,9 @@ private static final List<Transition> TABLE = List.of(
     new Transition(SAVE_PLAN,        PLAN_PREPARATION,   PLAN_PREPARATION,   ASG),
     new Transition(BEGIN_IMPLEMENT,  PLAN_PREPARATION,   IMPLEMENTING,       ASG),
     new Transition(RECORD_RESULT,    IMPLEMENTING,       MONITORING,         ASG),
-    new Transition(RECORD_RESULT,    IMPLEMENTING,       ROLLED_BACK,        ASG),
-    new Transition(REVISE_PLAN,      ROLLED_BACK,        PLAN_PREPARATION,   ASG),
+    new Transition(RECORD_RESULT,    IMPLEMENTING,       CLOSED_FAILED,      ASG),   // ไม่สำเร็จ → ปิดงาน (ปัจจุบัน)
+    new Transition(RECORD_RESULT,    IMPLEMENTING,       ROLLED_BACK,        ASG),   // (เลิกใช้) เส้นทางปรับแผนเดิม
+    new Transition(REVISE_PLAN,      ROLLED_BACK,        PLAN_PREPARATION,   ASG),   // (เลิกใช้)
     new Transition(CLOSE_MONITORING, MONITORING,         AWAITING_ACK,       ASG),
     new Transition(SV_ACK,           AWAITING_ACK,       CLOSED_SUCCESS,     SV),
     new Transition(CANCEL,           DRAFT,              CANCELLED,          REQ),
