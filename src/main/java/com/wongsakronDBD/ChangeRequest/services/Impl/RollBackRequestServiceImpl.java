@@ -49,11 +49,9 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
             throw new AccessDeniedException("คุณไม่มีสิทธิ์เปิดคำร้องกู้คืนสำหรับคำร้องนี้");
         }
 
-        // เปิด Rollback ได้เมื่อ: อนุมัติแล้ว (APPROVED), ระหว่างเฝ้าระวัง (MONITORING) หรือปิดสำเร็จแล้ว (พบปัญหาย้อนหลัง)
-        if (cr.getStatus() != ChangeStatus.APPROVED
-                && cr.getStatus() != ChangeStatus.MONITORING
-                && cr.getStatus() != ChangeStatus.CLOSED_SUCCESS) {
-            throw new IllegalStateException("เปิดคำร้อง Rollback ได้เฉพาะคำร้องที่อนุมัติแล้ว/กำลังเฝ้าระวัง/ปิดสำเร็จแล้วเท่านั้น");
+        // เปิด Rollback ได้ทุกประเภท (Minor/Standard/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
+        if (!rollbackOpenable(cr.getStatus())) {
+            throw new IllegalStateException("เปิดคำร้อง Rollback ได้เฉพาะคำร้องที่อนุมัติ/กำลังดำเนินการ/เฝ้าระวัง/ปิดสำเร็จแล้วเท่านั้น");
         }
 
         RollbackRequest rollback = new RollbackRequest();
@@ -68,8 +66,9 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
 
         RollbackRequest saved = rollbackRequestRepository.save(rollback);
 
-        // เปิดกู้คืน = ถือว่าการเปลี่ยนแปลงไม่สำเร็จ → ปิดคำร้องเดิมเป็น CLOSED_FAILED ทันที (ยกเว้นที่ปิดสำเร็จไปแล้ว)
-        if (cr.getStatus() == ChangeStatus.APPROVED || cr.getStatus() == ChangeStatus.MONITORING) {
+        // เปิดกู้คืน = ถือว่าการเปลี่ยนแปลงไม่สำเร็จ → ปิดคำร้องเดิมเป็น CLOSED_FAILED ทันที (ทุก flow)
+        // → ทำให้เข้าสู่ขั้น "ลงนามรับทราบ" (Service Owner / System Owner / Admin)
+        if (cr.getStatus() != ChangeStatus.CLOSED_FAILED) {
             ChangeStatus oldStatus = cr.getStatus();
             cr.setStatus(ChangeStatus.CLOSED_FAILED);
             changeRequestRepository.save(cr);
@@ -122,6 +121,15 @@ public class RollBackRequestServiceImpl implements RollbackRequestService {
         return  rollbackRequestRepository.findByChangeRequestChangeId(changeRequestId).stream()
                 .map(rollbackRequestMapper::toDto)
                 .toList();
+    }
+
+    /** เปิดคำร้องกู้คืนได้หรือไม่ — รองรับทุกประเภท (Minor/Standard/Major/Emergency) */
+    private static boolean rollbackOpenable(ChangeStatus s) {
+        return switch (s) {
+            case APPROVED, IN_PROGRESS, MONITORING, EXECUTION_FAILED, CLOSED_SUCCESS,
+                 IMPLEMENTING, ROLLED_BACK, AWAITING_CAB_ACK, EMERGENCY_ASSIGNED, AWAITING_ACK -> true;
+            default -> false;
+        };
     }
 
     private String generateRollbackCode() {

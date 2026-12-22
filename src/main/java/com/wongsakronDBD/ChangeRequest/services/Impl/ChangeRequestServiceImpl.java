@@ -163,10 +163,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanMonitorLog(s == ChangeStatus.MONITORING && (sysOwner || assigned || cm || admin));
         dto.setCanMonitorIssue(s == ChangeStatus.MONITORING && (sysOwner || cm || admin));
         dto.setCanRetry(s == ChangeStatus.EXECUTION_FAILED && (assigned || sysOwner || cm || admin));
-        dto.setCanRollback((s == ChangeStatus.APPROVED || s == ChangeStatus.MONITORING || s == ChangeStatus.CLOSED_SUCCESS)
-                && (assigned || sysOwner || cm || admin) && !cr.isStandardPreApproved());
+        // เปิดคำร้องกู้คืนได้ทุกประเภท (Minor/Standard/Major/Emergency) เมื่ออยู่ช่วงหลังอนุมัติขึ้นไป
+        dto.setCanRollback(rollbackOpenable(s) && (assigned || sysOwner || cm || admin));
         // ลงนามรับทราบได้: Service Owner ของระบบ หรือ System Owner ของระบบ+ฝ่ายนั้น (หรือ ADMIN)
-        dto.setCanAcknowledge(closed && (svcOwner || sysOwner || admin) && cr.getAcknowledgedBy() == null && !cr.isStandardPreApproved());
+        // — Standard ที่ปิดไม่สำเร็จ (เช่น เปิดกู้คืน) ให้ลงนามรับทราบได้เช่นกัน
+        dto.setCanAcknowledge(closed && (svcOwner || sysOwner || admin) && cr.getAcknowledgedBy() == null
+                && (!cr.isStandardPreApproved() || s == ChangeStatus.CLOSED_FAILED));
 
         // ----- Standard (Pre-Approved): แบบบันทึก ISMS-3FM-012 -----
         boolean standard = cr.isStandardPreApproved();
@@ -184,6 +186,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 && !isBlank(stdRec.getResultDetail()) && stdRec.getTestResult() != null);
         dto.setCanAcknowledgeStandard(standard && s == ChangeStatus.IN_PROGRESS
                 && stdStatus == StandardRecordStatus.AWAITING_ACK && !stdAcked && (sysOwner || cm || admin));
+    }
+
+    /** เปิดคำร้องกู้คืน (Rollback Request) ได้หรือไม่ — รองรับทุกประเภท (Minor/Standard/Major/Emergency) */
+    private static boolean rollbackOpenable(ChangeStatus s) {
+        return switch (s) {
+            case APPROVED, IN_PROGRESS, MONITORING, EXECUTION_FAILED, CLOSED_SUCCESS,
+                 IMPLEMENTING, ROLLED_BACK, AWAITING_CAB_ACK, EMERGENCY_ASSIGNED, AWAITING_ACK -> true;
+            default -> false;
+        };
     }
 
     @Override

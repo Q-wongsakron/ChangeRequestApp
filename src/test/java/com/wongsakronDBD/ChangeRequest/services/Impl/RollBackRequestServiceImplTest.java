@@ -117,7 +117,7 @@ class RollBackRequestServiceImplTest {
     }
 
     @Test
-    void create_persistsRollbackWhenChangeRequestClosedSuccess() {
+    void create_fromClosedSuccess_closesChangeRequestAsFailed() {
         ChangeRequest cr = changeRequest(ChangeStatus.CLOSED_SUCCESS);
         User actor = user();
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
@@ -131,8 +131,23 @@ class RollBackRequestServiceImplTest {
         RollbackRequestResponseDto result = service.create(dto(cr.getChangeId()), actor);
 
         assertThat(result.getRollbackCode()).startsWith("RB-");
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
         verify(rollbackRequestRepository).save(any(RollbackRequest.class));
-        verify(statusHistoryService).record(eq(cr), eq(ChangeStatus.CLOSED_SUCCESS), eq(ChangeStatus.CLOSED_SUCCESS), eq(actor), anyString());
+        verify(statusHistoryService).record(eq(cr), eq(ChangeStatus.CLOSED_SUCCESS), eq(ChangeStatus.CLOSED_FAILED), eq(actor), anyString());
+    }
+
+    @Test
+    void create_allowsMajorImplementingStatus_andClosesAsFailed() {
+        ChangeRequest cr = changeRequest(ChangeStatus.IMPLEMENTING);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestService.canView(any(), any())).thenReturn(true);
+        when(rollbackRequestRepository.save(any(RollbackRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(rollbackRequestMapper.toDto(any(RollbackRequest.class))).thenReturn(new RollbackRequestResponseDto());
+
+        service.create(dto(cr.getChangeId()), user());
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CLOSED_FAILED);
+        verify(statusHistoryService).record(eq(cr), eq(ChangeStatus.IMPLEMENTING), eq(ChangeStatus.CLOSED_FAILED), any(), anyString());
     }
 
     @Test
