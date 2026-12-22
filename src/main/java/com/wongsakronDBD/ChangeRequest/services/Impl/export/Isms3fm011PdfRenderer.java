@@ -151,12 +151,9 @@ public class Isms3fm011PdfRenderer {
         drawSignature(doc, doc.getPage(0), P1.SIGN_APPROVER_NAME, p1Approver, -4f);
         ImpactAnalyses ia = cr.getImpactAnalysis();
         if (ia != null) {
-            User so = ia.getAnalyzedBy();
-            // ช่อง "ผู้ดูแลระบบ (Hardware, Application)" = ลายเซ็น System Owner เท่านั้น
-            // ถ้าผู้กรอกวิเคราะห์เป็น Change Manager จะไม่ลงช่องนี้ (ลงช่อง Change Manager ตอนทบทวนแทน)
-            if (!isChangeManager(so)) {
-                drawSignature(doc, doc.getPage(1), P2.SIGN_SO_NAME, so, -2f);
-            }
+            // ช่อง "ผู้ดูแลระบบ (Hardware, Application)" = ลายเซ็นของ "คนแรกที่บันทึกผลวิเคราะห์" (ไม่ล็อกตาม role)
+            drawSignature(doc, doc.getPage(1), P2.SIGN_SO_NAME, ia.getAnalyzedBy(), -2f);
+            // ช่อง "Change Manager" = ลายเซ็นของ "คนแรกที่ทบทวน"
             drawSignature(doc, doc.getPage(1), P2.SIGN_CM_NAME, ia.getReviewedBy(), -2f);
         }
         drawSignature(doc, doc.getPage(2), P3.APPROVER_NAME, latestApprover(cr), -2f);
@@ -219,11 +216,6 @@ public class Isms3fm011PdfRenderer {
                 .max(Comparator.comparing(a -> a.getDecidedAt() == null ? LocalDateTime.MIN : a.getDecidedAt()))
                 .map(Approvals::getApprover)
                 .orElse(null);
-    }
-
-    private static boolean isChangeManager(User u) {
-        return u != null && u.getRoles() != null && u.getRoles().stream()
-                .anyMatch(r -> r.getRole() == com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role.CHANGE_MANAGER);
     }
 
     /** ผู้ลงนามรับทราบฝั่ง CAB ของ Major (approval ล่าสุดที่ APPROVED ซึ่งคือ CAB_ACK) */
@@ -437,9 +429,8 @@ public class Isms3fm011PdfRenderer {
             else if (cr.getChangeType() == ChangeType.MAJOR) tick(cs, P2.TYPE_MAJOR);
             else if (cr.getChangeType() == ChangeType.MINOR) tick(cs, P2.TYPE_MINOR);
 
-            // ลงชื่อผู้ดูแลระบบ (analyzedBy) + วันที่
-            // ช่องนี้เป็นของ System Owner เท่านั้น — ถ้าผู้กรอกวิเคราะห์เป็น Change Manager ให้ข้าม (ไปลงช่อง CM เมื่อทบทวน)
-            if (ia != null && ia.getAnalyzedBy() != null && !isChangeManager(ia.getAnalyzedBy())) {
+            // ลงชื่อผู้ดูแลระบบ (analyzedBy = คนแรกที่บันทึกผลวิเคราะห์) + วันที่ — ไม่ล็อกตาม role
+            if (ia != null && ia.getAnalyzedBy() != null) {
                 User so = ia.getAnalyzedBy();
                 textC(cs, font, P2.SIGN_SO_NAME_PAREN, so.getFullName());
                 textC(cs, font, P2.SIGN_SO_POSITION, so.getPosition());
