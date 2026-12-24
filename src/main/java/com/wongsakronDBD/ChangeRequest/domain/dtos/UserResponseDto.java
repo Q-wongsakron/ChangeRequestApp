@@ -17,6 +17,7 @@ public class UserResponseDto {
     private String department;
     private String phone;
     private String lineUserId;
+    private String discordUserId;
     private Boolean active;
     // ข้อมูลโปรไฟล์ครบถ้วนหรือยัง (ตำแหน่ง/เบอร์/หน่วยงาน)
     private Boolean profileComplete;

@@ -225,7 +225,8 @@
                     '<td class="px-3 py-3"><div class="flex items-center gap-3">' +
                     '<span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' + DCR.escapeHtml(initials) + '</span>' +
                     '<span class="font-semibold text-slate-800 dark:text-white">' + DCR.escapeHtml(u.fullName || "—") + '</span>' +
-                    (u.lineUserId ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">LINE</span>' : '') +
+                                (u.lineUserId ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">LINE</span>' : '') +
+                                (u.discordUserId ? '<span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-200">Discord</span>' : '') +
                     '</div></td>' +
                     '<td class="px-3 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(u.username) + '</td>' +
                     '<td class="px-3 py-3 text-slate-600 dark:text-slate-300">' + DCR.escapeHtml(u.email || "—") + '</td>' +
@@ -300,6 +301,7 @@
                     fld("ชื่อ-นามสกุล", '<input name="fullName" class="' + inputCls + '" required/>', true) +
                     fld("อีเมล", '<input name="email" type="email" class="' + inputCls + '" required/>', true) +
                     fld("LINE User ID (ถ้ามี)", '<input name="lineUserId" class="' + inputCls + '" placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/>', false) +
+                    fld("Discord User ID (ถ้ามี)", '<input name="discordUserId" class="' + inputCls + '" placeholder="123456789012345678 (DM รายคน)"/>', false) +
                     '<div><label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">บทบาท <span class="text-rose-500">*</span></label>' +
                     '<div class="grid grid-cols-2 gap-2">' + ALL_ROLES.map(function (r) {
                         return '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">' +
@@ -315,7 +317,7 @@
                         method: "POST", body: {
                             username: form.username.value.trim(), password: password,
                             fullName: form.fullName.value.trim(), email: form.email.value.trim(),
-                            lineUserId: form.lineUserId.value.trim(), roles: roles
+                            lineUserId: form.lineUserId.value.trim(), discordUserId: form.discordUserId.value.trim(), roles: roles
                         }
                     });
                     close(); DCR.toast("สร้างผู้ใช้สำเร็จ", "success"); loadUsers();
@@ -437,6 +439,7 @@
                     fld("หน่วยงาน (ถ้ามี)", '<input name="department" class="' + inputCls + '" value="' + DCR.escapeHtml(u.department || "") + '"/>', false) +
                     fld("เบอร์โทร (ถ้ามี)", '<input name="phone" class="' + inputCls + '" value="' + DCR.escapeHtml(u.phone || "") + '"/>', false) +
                     fld("LINE User ID (ถ้ามี)", '<input name="lineUserId" class="' + inputCls + '" value="' + DCR.escapeHtml(u.lineUserId || "") + '"/>', false) +
+                    fld("Discord User ID (ถ้ามี)", '<input name="discordUserId" class="' + inputCls + '" value="' + DCR.escapeHtml(u.discordUserId || "") + '" placeholder="123456789012345678"/>', false) +
                     fld("รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)", '<input name="password" type="password" class="' + inputCls + '" placeholder="อย่างน้อย 8 ตัวอักษร" autocomplete="new-password"/>', false) +
                     '<label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:text-slate-200">' +
                     '<input type="checkbox" name="active"' + (active ? " checked" : "") + ' class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/> เปิดใช้งานบัญชี</label>' +
@@ -452,7 +455,7 @@
                             username: form.username.value.trim(),
                             fullName: form.fullName.value.trim(), email: form.email.value.trim(),
                             position: form.position.value, department: form.department.value,
-                            phone: form.phone.value, lineUserId: form.lineUserId.value,
+                            phone: form.phone.value, lineUserId: form.lineUserId.value, discordUserId: form.discordUserId.value,
                             active: form.active.checked, roles: roles
                         }
                     });
@@ -557,8 +560,9 @@
                 { name: "botToken", label: "Bot Token", type: "password" },
                 { name: "chatId", label: "Chat ID", ph: "-1001234567890" }
             ]},
-            { key: "DISCORD", label: "Discord", hint: "ส่งผ่าน Webhook ของ channel", fields: [
-                { name: "webhookUrl", label: "Webhook URL", type: "password", ph: "https://discord.com/api/webhooks/..." }
+            { key: "DISCORD", label: "Discord", hint: "ส่ง DM รายคนผ่านบอท (Bot Token + Discord User ID ของผู้รับ) หรือส่งเข้า channel ผ่าน Webhook", fields: [
+                { name: "botToken", label: "Bot Token (สำหรับ DM รายคน)", type: "password" },
+                { name: "webhookUrl", label: "Webhook URL (ส่งเข้า channel/ทีม)", type: "password", ph: "https://discord.com/api/webhooks/..." }
             ]}
         ];
 

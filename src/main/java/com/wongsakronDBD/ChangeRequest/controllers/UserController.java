@@ -74,6 +74,7 @@ public class UserController {
         if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment().trim());
         if (dto.getPhone() != null) user.setPhone(dto.getPhone().trim());
         if (dto.getLineUserId() != null) user.setLineUserId(dto.getLineUserId().isBlank() ? null : dto.getLineUserId().trim());
+        if (dto.getDiscordUserId() != null) user.setDiscordUserId(dto.getDiscordUserId().isBlank() ? null : dto.getDiscordUserId().trim());
         userRepository.save(user);
         return ResponseEntity.ok(userMapper.toDto(user));
     }
@@ -126,6 +127,7 @@ public class UserController {
             UserResponseDto dto = userMapper.toDto(u);
             if (!admin && !u.getId().equals(caller.getId())) {
                 dto.setLineUserId(null);   // ไม่เปิดเผย LINE ID ของคนอื่นให้ผู้ที่ไม่ใช่ ADMIN
+        dto.setDiscordUserId(null);
             }
             return dto;
         });
@@ -170,6 +172,7 @@ public class UserController {
         if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment());
         if (dto.getPhone() != null) user.setPhone(dto.getPhone());
         if (dto.getLineUserId() != null) user.setLineUserId(dto.getLineUserId().isBlank() ? null : dto.getLineUserId().trim());
+        if (dto.getDiscordUserId() != null) user.setDiscordUserId(dto.getDiscordUserId().isBlank() ? null : dto.getDiscordUserId().trim());
 
         if (dto.getRoles() != null && !dto.getRoles().isEmpty()) {
             user.getRoles().clear();

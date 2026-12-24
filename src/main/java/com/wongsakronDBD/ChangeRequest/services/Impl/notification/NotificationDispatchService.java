@@ -69,7 +69,10 @@ public class NotificationDispatchService {
                         }
                     }
                     case DISCORD -> {
-                        if (notBlank(cfg.get("webhookUrl"))) {
+                        String discordId = recipient != null ? recipient.getDiscordUserId() : null;
+                        if (notBlank(cfg.get("botToken")) && notBlank(discordId)) {
+                            sendDiscordDm(cfg.get("botToken"), discordId, message);
+                        } else if (notBlank(cfg.get("webhookUrl"))) {
                             sendDiscord(cfg.get("webhookUrl"), message);
                         }
                     }
@@ -100,7 +103,14 @@ public class NotificationDispatchService {
                 if (!notBlank(chat)) throw new IllegalArgumentException("ต้องระบุ chatId ปลายทางสำหรับทดสอบ");
                 sendTelegram(cfg.get("botToken"), chat, msg);
             }
-            case DISCORD -> sendDiscord(cfg.get("webhookUrl"), msg);
+            case DISCORD -> {
+                String target = firstNonBlank(to, cfg.get("to"));
+                if (notBlank(cfg.get("botToken")) && notBlank(target)) {
+                    sendDiscordDm(cfg.get("botToken"), target, msg);
+                } else {
+                    sendDiscord(cfg.get("webhookUrl"), msg);
+                }
+            }
         }
     }
 
@@ -165,6 +175,28 @@ public class NotificationDispatchService {
     private void sendDiscord(String webhookUrl, String message) {
         if (!notBlank(webhookUrl)) throw new IllegalArgumentException("ยังไม่ได้ตั้งค่า Discord webhook URL");
         http().post().uri(webhookUrl)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("content", message))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /** ส่ง Discord DM รายคนผ่านบอท (Bot Token + Discord User ID ของผู้รับ) */
+    private void sendDiscordDm(String botToken, String userId, String message) {
+        if (!notBlank(botToken)) throw new IllegalArgumentException("ยังไม่ได้ตั้งค่า Discord bot token");
+        if (!notBlank(userId)) throw new IllegalArgumentException("ผู้รับยังไม่มี Discord User ID");
+        String auth = "Bot " + botToken.trim();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> ch = http().post().uri("https://discord.com/api/v10/users/@me/channels")
+                .header(HttpHeaders.AUTHORIZATION, auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("recipient_id", userId.trim()))
+                .retrieve()
+                .body(Map.class);
+        Object channelId = ch == null ? null : ch.get("id");
+        if (channelId == null) throw new IllegalStateException("สร้าง DM channel กับผู้รับไม่สำเร็จ");
+        http().post().uri("https://discord.com/api/v10/channels/" + channelId + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, auth)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("content", message))
                 .retrieve()

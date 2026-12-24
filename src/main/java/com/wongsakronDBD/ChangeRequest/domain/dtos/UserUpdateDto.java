@@ -16,6 +16,7 @@ public class UserUpdateDto {
     private String department;
     private String phone;
     private String lineUserId;
+    private String discordUserId;
     private Boolean active;
     private List<Role> roles;
 }

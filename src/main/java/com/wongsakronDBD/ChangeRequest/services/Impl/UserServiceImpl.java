@@ -55,6 +55,9 @@ public class UserServiceImpl implements UserService {
         if (request.getLineUserId() != null && !request.getLineUserId().isBlank()) {
             user.setLineUserId(request.getLineUserId().trim());
         }
+        if (request.getDiscordUserId() != null && !request.getDiscordUserId().isBlank()) {
+            user.setDiscordUserId(request.getDiscordUserId().trim());
+        }
         user.setActive(true);
 
         List<UserRole> userRoles = roles.stream().map(role -> {

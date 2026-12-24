@@ -50,6 +50,9 @@ public class User {
     @Column(name = "line_user_id", length = 100)
     private String lineUserId;
 
+    @Column(name = "discord_user_id", length = 32)
+    private String discordUserId;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 

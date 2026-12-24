@@ -17,6 +17,7 @@ public class UserMapper {
         dto.setDepartment(user.getDepartment());
         dto.setPhone(user.getPhone());
         dto.setLineUserId(user.getLineUserId());
+        dto.setDiscordUserId(user.getDiscordUserId());
         dto.setActive(user.isActive());
         dto.setProfileComplete(notBlank(user.getPosition()) && notBlank(user.getPhone()) && notBlank(user.getDepartment()));
         dto.setRoles(user.getRoles() == null ? java.util.List.of()

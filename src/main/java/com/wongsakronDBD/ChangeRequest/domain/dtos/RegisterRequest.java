@@ -32,4 +32,5 @@ public class RegisterRequest {
 
     // LINE User ID (ไม่บังคับ)
     private String lineUserId;
+    private String discordUserId;
 }
