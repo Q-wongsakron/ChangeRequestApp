@@ -58,6 +58,11 @@
                 <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">E-Mail</label>
                 <input name="email" type="email" class="pf-input" placeholder="user@dbd.go.th"/>
             </div>
+            <div>
+                <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Discord User ID (ถ้ามี)</label>
+                <input name="discordUserId" type="text" class="pf-input" placeholder="123456789012345678 — รับแจ้งเตือนทาง Discord DM"/>
+                <p class="mt-1 text-xs text-slate-400">วิธีดู: Discord → Settings → Advanced → เปิด Developer Mode → คลิกขวาชื่อตัวเอง → Copy User ID</p>
+            </div>
         </div>
 
         <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-5 dark:border-slate-800">
@@ -120,6 +125,7 @@
             form.phone.value = me.phone || "";
             form.department.value = me.department || "";
             form.email.value = me.email || "";
+            form.discordUserId.value = me.discordUserId || "";
             document.getElementById("profile-roles").textContent = "บทบาท: " + ((me.roles || []).join(", ") || "-");
             if (first || !me.profileComplete) warn.classList.remove("hidden");
         }).catch(function () { window.location.href = "/login"; });
@@ -131,7 +137,8 @@
                 email: form.email.value.trim(),
                 position: form.position.value.trim(),
                 phone: form.phone.value.trim(),
-                department: form.department.value.trim()
+                department: form.department.value.trim(),
+                discordUserId: form.discordUserId.value.trim()
             };
             if (!body.fullName || !body.position || !body.phone || !body.department) {
                 DCR.toast("กรุณากรอก ชื่อ-สกุล / ตำแหน่ง / เบอร์โทร / หน่วยงาน ให้ครบ", "error");
