@@ -648,7 +648,7 @@
                     b.disabled = true;
                     try {
                         await DCR.api("/admin/notifications/" + key, { method: "PUT", body: { enabled: host.querySelector('[data-ch-enable="' + key + '"]').checked, config: collectNotifConfig(key) } });
-                        await DCR.api("/admin/notifications/" + key + "/test" + (to ? "?to=" + encodeURIComponent(to) : ""), { method: "POST" });
+                        await DCR.api("/admin/notifications/" + key + "/test" + (to ? "?to=" + encodeURIComponent(to) : ""), { method: "POST", body: {} });
                         DCR.toast("ส่งข้อความทดสอบ " + key + " แล้ว", "success");
                     } catch (err) { DCR.toast(err.message, "error"); }
                     finally { b.disabled = false; }
