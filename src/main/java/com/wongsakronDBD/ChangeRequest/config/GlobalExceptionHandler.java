@@ -126,4 +126,22 @@ public class GlobalExceptionHandler {
         error.put("message", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
     }
+
+    /** External notification channel: email (SMTP) failures -> 502 with a clear message (not 404). */
+    @ExceptionHandler(org.springframework.mail.MailException.class)
+    public ResponseEntity<Map<String, String>> handleMail(org.springframework.mail.MailException ex) {
+        log.warn("Mail send failed: {}", ex.getMessage());
+        Map<String, String> error = new HashMap<>();
+        error.put("message", "ส่งอีเมลไม่สำเร็จ: " + ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(error);
+    }
+
+    /** External notification channel: LINE/Telegram/Discord (HTTP) failures -> 502 with a clear message. */
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    public ResponseEntity<Map<String, String>> handleRestClient(org.springframework.web.client.RestClientException ex) {
+        log.warn("Notification HTTP send failed: {}", ex.getMessage());
+        Map<String, String> error = new HashMap<>();
+        error.put("message", "ส่งการแจ้งเตือนไม่สำเร็จ: " + ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(error);
+    }
 }
