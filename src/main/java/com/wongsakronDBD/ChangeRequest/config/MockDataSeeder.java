@@ -346,7 +346,7 @@ public class MockDataSeeder implements CommandLineRunner {
         User cab = u.get(rnd.nextBoolean() ? "cab1" : "cab2");
 
         ChangeRequest cr = new ChangeRequest();
-        cr.setChangeCode("CR-" + createdAt.getYear() + "-" + String.format("%04d", ++seq));
+        cr.setChangeCode("CHN-" + String.format("%02d%02d-", (createdAt.getYear() + 543) % 100, createdAt.getMonthValue()) + String.format("%03d", ++seq));
         cr.setRequester(requester);
         cr.setSystem(system);
         cr.setChangeCategory(cat);

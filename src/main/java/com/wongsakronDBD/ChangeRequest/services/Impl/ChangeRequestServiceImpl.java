@@ -1691,11 +1691,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     private String generateChangeCode() {
-        String year = String.valueOf(java.time.Year.now().getValue());
-        // ออกเลขจาก DB sequence (atomic) — กันรหัสชนกันเมื่อมีการส่งพร้อมกัน
-        Long seq = changeRequestRepository.nextChangeCodeSequence();
-        long next = seq == null ? 1L : seq;
-        return "CR-" + year + "-" + String.format("%04d", next);
+        java.time.LocalDate now = java.time.LocalDate.now();
+        int beYear = now.getYear() + 543;   // พ.ศ.
+        // รูปแบบ: CHN-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือน}
+        String prefix = String.format("CHN-%02d%02d-", beYear % 100, now.getMonthValue());
+        // ล็อกรายเดือน กันรหัสชนกันเมื่อสร้างพร้อมกัน แล้วออกเลขถัดไปจากค่าสูงสุดของเดือนนั้น
+        changeRequestRepository.lockChangeCodePrefix(prefix);
+        Long maxSeq = changeRequestRepository.maxChangeSeqForPrefix(prefix, prefix.length() + 1);
+        long next = (maxSeq == null ? 0L : maxSeq) + 1;
+        return prefix + String.format("%03d", next);
     }
 
     private boolean isBlank(String value) {

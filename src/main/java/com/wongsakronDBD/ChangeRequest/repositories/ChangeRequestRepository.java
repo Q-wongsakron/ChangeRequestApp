@@ -22,6 +22,14 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
     @Query(value = "select nextval('change_request_code_seq')", nativeQuery = true)
     Long nextChangeCodeSequence();
 
+    // ล็อกรายเดือน (advisory lock — ปลดเมื่อจบ transaction) กันรหัสคำร้องชนกันเมื่อสร้างพร้อมกัน
+    @Query(value = "select pg_advisory_xact_lock(hashtext(?1)) is null", nativeQuery = true)
+    Boolean lockChangeCodePrefix(String prefix);
+
+    // เลขรันสูงสุดของเดือนนั้น (จากรหัส CHN-{yymm}-NNN)
+    @Query(value = "select coalesce(max(cast(substr(change_code, ?2) as integer)), 0) from change_requests where change_code like concat(?1, '%')", nativeQuery = true)
+    Long maxChangeSeqForPrefix(String prefix, int startPos);
+
     // แบบแบ่งหน้า (paging) สำหรับหน้าลิสต์ของผู้ใช้
     Page<ChangeRequest> findByRequester(User requester, Pageable pageable);
     Page<ChangeRequest> findByRequesterAndStatus(User requester, ChangeStatus status, Pageable pageable);
