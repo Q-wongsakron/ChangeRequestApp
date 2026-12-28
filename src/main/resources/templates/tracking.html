@@ -352,7 +352,8 @@
                 '<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">' +
                 DCR.metaChip("ระบบ", r.systemName || "—") +
                 DCR.urgencyPill(r.urgency) +
-                (r.changeType ? DCR.softPill(DCR.CHANGE_TYPE_LABELS[r.changeType] || r.changeType, "brand") : '') +
+                (r.changeType ? DCR.softPill(DCR.CHANGE_TYPE_LABELS[r.changeType] || r.changeType, "brand")
+                    : (["SUBMITTED", "SCREENING", "PENDING_REVIEW"].indexOf(r.status) !== -1 ? DCR.softPill("รอจัดระดับโดย CM", "slate") : '')) +
                 '</div>';
             return '<div class="dcr-card dcr-card-hover group flex flex-col bg-white p-5 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">' +
                 '<a href="/requests/' + r.changeId + '" class="flex flex-col">' + inner + '</a>' +

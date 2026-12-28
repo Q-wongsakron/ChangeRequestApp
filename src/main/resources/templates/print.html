@@ -83,7 +83,7 @@
                 kv("ระบบที่เกี่ยวข้อง", esc(req.systemName || "—")) +
                 kv("ผู้รับผิดชอบ (Assignee)", esc((req.assignees || []).join(", ") || "—")) +
                 kv("ความเร่งด่วน", esc(DCR.URGENCY_LABELS[req.urgency] || "—")) +
-                kv("ประเภทการเปลี่ยนแปลง", req.changeType ? esc(DCR.CHANGE_TYPE_LABELS[req.changeType]) : "—") +
+                kv("ประเภทการเปลี่ยนแปลง", req.changeType ? esc(DCR.CHANGE_TYPE_LABELS[req.changeType]) : "รอจัดระดับโดย Change Manager") +
                 kv("ระดับผลกระทบ", req.impactLevel ? esc(DCR.IMPACT_LABELS[req.impactLevel]) : "—") +
                 kv("แนวทางอนุมัติ", req.requiresCabApproval ? "CAB (Major/Emergency)" : "Service Owner (Minor)") +
                 kv("วันที่สร้าง", DCR.fmtDateTime(req.createdAt)) +

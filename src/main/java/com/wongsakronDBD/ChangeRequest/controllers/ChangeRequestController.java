@@ -147,7 +147,7 @@ public class ChangeRequestController {
     @PreAuthorize("hasAnyRole('CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<ImpactAnalysisResponseDto> reviewImpactAnalysis(
             @PathVariable UUID id,
-            @RequestBody ReviewImpactAnalysisDto dto,
+            @Valid @RequestBody ReviewImpactAnalysisDto dto,
             @AuthenticationPrincipal UserDetails userDetails
     ){
         User currentUser = getCurrentUser(userDetails);
