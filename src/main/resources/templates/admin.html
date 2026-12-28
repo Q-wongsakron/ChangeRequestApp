@@ -779,7 +779,7 @@
             const submitBtn = overlay.querySelector("[data-submit]");
             function close() { root.innerHTML = ""; }
             overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", close));
-            overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
+            // ไม่ปิดเมื่อคลิกนอกกรอบ — ปิดได้เฉพาะปุ่ม ✕ (และปุ่มยกเลิก)
             async function submit() {
                 submitBtn.disabled = true;
                 try { await config.onSubmit(form, close); }
