@@ -18,6 +18,7 @@ public class SystemsOwnMapper {
       if(entity.getServiceOwn() != null) {
           dto.setServiceOwnerName(entity.getServiceOwn().getFullName());
       }
+      dto.setInScope(entity.getInScope());
 
       return dto;
   }

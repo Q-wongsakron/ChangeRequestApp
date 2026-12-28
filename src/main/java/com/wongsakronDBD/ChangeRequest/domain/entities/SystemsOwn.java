@@ -29,6 +29,10 @@ public class SystemsOwn {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    // true = อยู่ใน scope, false = อยู่นอก scope (null = ไม่ระบุ ถือว่าใน scope)
+    @Column(name = "in_scope")
+    private Boolean inScope;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "system_owner_id")
     private User systemOwn;

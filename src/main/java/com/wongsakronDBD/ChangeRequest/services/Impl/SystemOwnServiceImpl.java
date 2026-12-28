@@ -47,6 +47,7 @@ public class SystemOwnServiceImpl implements SystemOwnService {
         system.setDescription(dto.getDescription());
         system.setSystemOwn(systemOwner);
         system.setServiceOwn(serviceOwner);
+        system.setInScope(dto.getInScope() == null ? Boolean.TRUE : dto.getInScope());
 
         SystemsOwn saved = systemsOwnRepository.save(system);
 
@@ -83,6 +84,9 @@ public class SystemOwnServiceImpl implements SystemOwnService {
                 throw new IllegalArgumentException("ผู้ใช้งานที่เลือกไม่มีสิทธิ์ Service Owner");
             }
             system.setServiceOwn(serviceOwner);
+        }
+        if (dto.getInScope() != null) {
+            system.setInScope(dto.getInScope());
         }
 
         return systemsOwnMapper.toDto(systemsOwnRepository.save(system));

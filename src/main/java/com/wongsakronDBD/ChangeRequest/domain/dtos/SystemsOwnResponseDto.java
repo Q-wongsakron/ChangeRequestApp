@@ -13,4 +13,5 @@ public class SystemsOwnResponseDto {
     private String description;
     private String systemOwnerName;
     private String serviceOwnerName;
+    private Boolean inScope;
 }

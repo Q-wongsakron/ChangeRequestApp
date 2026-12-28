@@ -21,4 +21,5 @@ public class SystemsOwnCreateDto {
 
     @NotNull(message = "กรุณาระบุเจ้าของบริการ (Service Owner)")
     private UUID serviceOwnerId;
+    private Boolean inScope;
 }
