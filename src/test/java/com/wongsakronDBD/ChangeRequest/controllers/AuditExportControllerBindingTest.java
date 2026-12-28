@@ -40,7 +40,10 @@ class AuditExportControllerBindingTest {
         when(service.buildPdf(any(), any(), any())).thenReturn(new AuditReportService.ExportFile(new byte[]{1, 2, 3}, "x.pdf"));
         when(service.buildExcel(any(), any(), any())).thenReturn(new AuditReportService.ExportFile(new byte[]{1, 2, 3}, "x.xlsx"));
 
-        AuditExportController controller = new AuditExportController(service, userRepository);
+        AuditExportController controller = new AuditExportController(service, userRepository,
+                mock(com.wongsakronDBD.ChangeRequest.services.MonthlySummaryService.class),
+                mock(com.wongsakronDBD.ChangeRequest.services.Impl.export.MonthlySummaryDocxRenderer.class),
+                mock(com.wongsakronDBD.ChangeRequest.services.Impl.export.DocxToPdfConverter.class));
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();

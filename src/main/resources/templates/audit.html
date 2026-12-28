@@ -116,6 +116,21 @@
                             <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 13 6 6M15 13l-6 6"/></svg>
                             Excel (.xlsx)
                         </button>
+                        <button type="button" data-export-type="monthly" class="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700">
+                            <svg class="h-4 w-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                            ตารางสรุปเหตุการณ์การเปลี่ยนแปลงรายเดือน
+                        </button>
+                        <div id="monthly-picker" class="hidden border-t border-slate-100 px-4 py-3 dark:border-slate-700">
+                            <p class="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">เลือกเดือน + ปี (ค.ศ.)</p>
+                            <div class="flex gap-2">
+                                <select id="mp-month" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></select>
+                                <select id="mp-year" class="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></select>
+                            </div>
+                            <div class="mt-2 flex gap-2">
+                                <button type="button" id="mp-docx" class="flex-1 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/30">ดาวน์โหลด .docx</button>
+                                <button type="button" id="mp-pdf" class="flex-1 rounded-lg bg-brand-gradient px-3 py-1.5 text-xs font-bold text-white">ดาวน์โหลด .pdf</button>
+                            </div>
+                        </div>
                         <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-700">
                             <p class="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">ตัวเลือกรายงาน</p>
                             <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
@@ -222,11 +237,51 @@
                 document.getElementById(id).addEventListener("change", function () { applyFilters(); });
             });
             wireExport();
+            initMonthlyPicker();
             document.addEventListener("click", closeMsOnOutside);
         }
 
-        function wireExport() {
-            const btn = document.getElementById("btn-export");
+        /* ---------- monthly report (รายงานรายเดือน) ---------- */
+        function initMonthlyPicker() {
+            const mSel = document.getElementById("mp-month");
+            const ySel = document.getElementById("mp-year");
+            if (!mSel || mSel.dataset.wired) return;
+            const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+                "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+            mSel.innerHTML = MONTHS.map(function (n, i) { return '<option value="' + (i + 1) + '">' + n + '</option>'; }).join("");
+            const now = new Date();
+            mSel.value = String(now.getMonth() + 1);
+            let years = "";
+            for (let y = now.getFullYear() + 1; y >= now.getFullYear() - 3; y--) {
+                years += '<option value="' + y + '">' + y + '</option>';
+            }
+            ySel.innerHTML = years;
+            ySel.value = String(now.getFullYear());
+            mSel.dataset.wired = "1";
+            document.getElementById("mp-docx").addEventListener("click", function () { downloadMonthly("docx"); });
+            document.getElementById("mp-pdf").addEventListener("click", function () { downloadMonthly("pdf"); });
+        }
+
+        function downloadMonthly(format) {
+            const mSel = document.getElementById("mp-month");
+            const ySel = document.getElementById("mp-year");
+            const url = "/change-requests/audit/export/monthly?year=" + ySel.value + "&month=" + mSel.value + "&format=" + format;
+            DCR.toast("กำลังสร้างไฟล์รายงาน… อาจใช้เวลาสักครู่", "info");
+            DCR.fetchBlobUrl(url).then(function (blobUrl) {
+                const a = document.createElement("a");
+                a.href = blobUrl;
+                a.download = "สรุปการเปลี่ยนแปลง_" + mSel.selectedOptions[0].text + "_" + (Number(ySel.value) + 543) + "." + format;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 10000);
+                DCR.toast("ไฟล์พร้อมดาวน์โหลดแล้ว", "success");
+            }).catch(function (err) {
+                DCR.toast(err.message || "ไม่สามารถสร้างไฟล์ได้", "error");
+            });
+        }
+
+        function wireExport() {            const btn = document.getElementById("btn-export");
             const menu = document.getElementById("export-menu");
             btn.addEventListener("click", function (e) {
                 e.stopPropagation();
@@ -241,6 +296,11 @@
         }
 
         function doExport(type) {
+            if (type === "monthly") {
+                const p = document.getElementById("monthly-picker");
+                if (p) p.classList.toggle("hidden");
+                return;
+            }
             document.getElementById("export-menu").classList.add("hidden");
             const btn = document.getElementById("btn-export");
             const oldHtml = btn.innerHTML;

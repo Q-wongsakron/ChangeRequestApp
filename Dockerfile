@@ -22,6 +22,16 @@ ENV TZ=Asia/Bangkok
 COPY --from=build /app/app.jar app.jar
 # ไดเรกทอรีเก็บไฟล์อัปโหลด/ลายเซ็น (ผูก persistent disk หรือ GCS ในโปรดักชัน)
 RUN mkdir -p /app/uploads
+# LibreOffice (แปลงรายงาน .docx → .pdf) + ฟอนต์ไทย
+#  - ใช้ proxy ของเครื่อง (ถ้ามี) ตอน apt-get
+#  - คัดลอกฟอนต์จากโปรเจกต์: TH SarabunPSK (ฟอนต์ในเทมเพลตรายงาน) และ THSarabunNew (เอกสารอื่น)
+RUN AP=""; if [ -n "$HTTP_PROXY" ]; then AP="-o Acquire::http::Proxy=$HTTP_PROXY -o Acquire::https::Proxy=$HTTPS_PROXY"; fi; \
+    apt-get update $AP && \
+    apt-get install -y --no-install-recommends libreoffice-writer fonts-thai-tlwg $AP && \
+    rm -rf /var/lib/apt/lists/*
+COPY fonts/THSarabunPsk /usr/share/fonts/truetype/cr/THSarabunPsk
+COPY fonts/THSarabunNew /usr/share/fonts/truetype/cr/THSarabunNew
+RUN fc-cache -f
 EXPOSE 8080
 # ให้ Cloud Run ($PORT) กำหนดพอร์ตได้ผ่าน SV_PORT
 ENTRYPOINT ["sh","-c","java -jar app.jar --server.port=${SV_PORT:-8080}"]

@@ -31,10 +31,37 @@ public class AuditExportController {
 
     private final AuditReportService auditReportService;
     private final UserRepository userRepository;
+    private final com.wongsakronDBD.ChangeRequest.services.MonthlySummaryService monthlySummaryService;
+    private final com.wongsakronDBD.ChangeRequest.services.Impl.export.MonthlySummaryDocxRenderer monthlyDocxRenderer;
+    private final com.wongsakronDBD.ChangeRequest.services.Impl.export.DocxToPdfConverter docxToPdfConverter;
 
-    public AuditExportController(AuditReportService auditReportService, UserRepository userRepository) {
+    public AuditExportController(AuditReportService auditReportService, UserRepository userRepository,
+                                 com.wongsakronDBD.ChangeRequest.services.MonthlySummaryService monthlySummaryService,
+                                 com.wongsakronDBD.ChangeRequest.services.Impl.export.MonthlySummaryDocxRenderer monthlyDocxRenderer,
+                                 com.wongsakronDBD.ChangeRequest.services.Impl.export.DocxToPdfConverter docxToPdfConverter) {
         this.auditReportService = auditReportService;
         this.userRepository = userRepository;
+        this.monthlySummaryService = monthlySummaryService;
+        this.monthlyDocxRenderer = monthlyDocxRenderer;
+        this.docxToPdfConverter = docxToPdfConverter;
+    }
+
+    /** รายงานรายเดือน "ตารางสรุปเหตุการณ์การเปลี่ยนแปลง ประจำเดือน" — สิทธิ์เดียวกับหน้ารายงานย้อนหลัง */
+    @GetMapping("/monthly")
+    public ResponseEntity<byte[]> monthly(@RequestParam int year,
+                                          @RequestParam int month,
+                                          @RequestParam(defaultValue = "docx") String format,
+                                          @AuthenticationPrincipal UserDetails userDetails) {
+        currentUser(userDetails);
+        com.wongsakronDBD.ChangeRequest.domain.dtos.MonthlySummaryDto d = monthlySummaryService.build(year, month);
+        byte[] docx = monthlyDocxRenderer.render(d);
+        String base = "สรุปการเปลี่ยนแปลง_" + d.getMonthNameTh() + "_" + d.getBeYear();
+        if ("pdf".equalsIgnoreCase(format)) {
+            byte[] pdf = docxToPdfConverter.convert(docx, base);
+            return download(new AuditReportService.ExportFile(pdf, base + ".pdf"), MediaType.APPLICATION_PDF);
+        }
+        return download(new AuditReportService.ExportFile(docx, base + ".docx"),
+                MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
     }
 
     private User currentUser(UserDetails userDetails) {
