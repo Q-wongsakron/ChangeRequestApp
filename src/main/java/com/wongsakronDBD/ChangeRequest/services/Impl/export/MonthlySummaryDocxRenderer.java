@@ -1,0 +1,274 @@
+package com.wongsakronDBD.ChangeRequest.services.Impl.export;
+
+import com.wongsakronDBD.ChangeRequest.domain.dtos.MonthlySummaryDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.MonthlySummaryRowDto;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRow;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * สร้างเอกสาร "ตารางสรุปเหตุการณ์การเปลี่ยนแปลง ประจำเดือน" (.docx) จากไฟล์ต้นฉบับเป็นแม่แบบ
+ * เพื่อให้รูปแบบ (ฟอนต์/เส้นตาราง/ตำแหน่ง) ตรงกับต้นฉบับ 100%
+ */
+@Component
+public class MonthlySummaryDocxRenderer {
+
+    private static final String TEMPLATE = "templates/monthly-summary-template.docx";
+
+    // ข้อความตั้งต้นในแม่แบบ (แทนที่ด้วยค่าที่ Admin ตั้งไว้)
+    private static final String TPL_SIGNER1_NAME = "นายพงศกร ริยะมงคล";
+    private static final String TPL_SIGNER1_POS = "นักวิชาการคอมพิวเตอร์ชำนาญการ";
+    private static final String TPL_SIGNER2_NAME = "นางศิริพร  ชำนาญชาติ";
+    private static final String TPL_SIGNER2_POS = "ผู้อำนวยการศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร";
+
+    private static final Pattern W_T = Pattern.compile("(<w:t[^>]*>)([^<]*)(</w:t>)");
+
+    public byte[] render(MonthlySummaryDto d) {
+        byte[] docx = renderWithPoi(d);
+        // ชื่อ/ตำแหน่งผู้ลงนามอยู่ใน "text box" ซึ่ง POI เข้าไม่ถึง → แทนที่ระดับ XML ของ document.xml
+        Map<String, String> repl = new LinkedHashMap<>();
+        repl.put(TPL_SIGNER1_NAME, d.getSigner1Name());
+        repl.put(TPL_SIGNER1_POS, d.getSigner1Position());
+        repl.put(TPL_SIGNER2_NAME, d.getSigner2Name());
+        repl.put(TPL_SIGNER2_POS, d.getSigner2Position());
+        try {
+            return replaceInDocumentXml(docx, repl);
+        } catch (Exception e) {
+            throw new IllegalStateException("แทนที่ข้อมูลผู้ลงนามไม่สำเร็จ: " + e.getMessage(), e);
+        }
+    }
+
+    // ---------- ส่วนที่ 1: เติมหัวเรื่อง + ตาราง (ผ่าน POI) ----------
+
+    private byte[] renderWithPoi(MonthlySummaryDto d) {
+        try (InputStream in = new ClassPathResource(TEMPLATE).getInputStream();
+             XWPFDocument doc = new XWPFDocument(in);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+            setTitle(doc, d.getTitle());
+
+            List<XWPFTable> tables = doc.getTables();   // 0 = ภายในขอบเขต, 1 = ภายนอกขอบเขต, 2 = สรุปสะสม
+            if (tables.size() >= 3) {
+                CTRow dataTpl = findRowWithCells(tables.get(0), 6);
+                CTRow emptyTpl = findRowWithCells(tables.get(0), 1);
+                if (emptyTpl == null) {
+                    emptyTpl = findRowWithCells(tables.get(1), 1);
+                }
+                fillDetailTable(tables.get(0), d.getInScope(), dataTpl, emptyTpl);
+                fillDetailTable(tables.get(1), d.getOutScope(), dataTpl, emptyTpl);
+                fillSummaryTable(tables.get(2), d.getInScopeYtd(), d.getOutScopeYtd());
+            }
+
+            doc.write(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException("สร้างเอกสารรายงานรายเดือนไม่สำเร็จ: " + e.getMessage(), e);
+        }
+    }
+
+    private void setTitle(XWPFDocument doc, String title) {
+        for (XWPFParagraph p : doc.getParagraphs()) {
+            String t = p.getText();
+            if (t != null && t.contains("ตารางสรุปเหตุการณ์การเปลี่ยนแปลง")) {
+                setParagraphText(p, title);
+                return;
+            }
+        }
+    }
+
+    /** คัดลอกแถวต้นแบบ (แถวแรกที่มีจำนวนช่องตามที่กำหนด และไม่ใช่แถวหัวตาราง) */
+    private CTRow findRowWithCells(XWPFTable table, int cells) {
+        for (XWPFTableRow r : table.getRows()) {
+            if (r.getTableCells().size() != cells) {
+                continue;
+            }
+            String first = r.getTableCells().get(0).getText();
+            if (cells == 6 && first != null && (first.contains("รับเรื่อง") || first.contains("วัน/เดือน/ปี"))) {
+                continue;
+            }
+            return (CTRow) r.getCtRow().copy();
+        }
+        return null;
+    }
+
+    private void fillDetailTable(XWPFTable table, List<MonthlySummaryRowDto> rows, CTRow dataTpl, CTRow emptyTpl) {
+        for (int i = table.getNumberOfRows() - 1; i >= 2; i--) {
+            table.removeRow(i);
+        }
+        if (rows == null || rows.isEmpty()) {
+            if (emptyTpl != null) {
+                XWPFTableRow row = appendRow(table, emptyTpl);
+                setCellText(row.getTableCells().get(0), "-ไม่มี-");
+            }
+            return;
+        }
+        if (dataTpl == null) {
+            return;
+        }
+        for (MonthlySummaryRowDto x : rows) {
+            XWPFTableRow row = appendRow(table, dataTpl);
+            List<XWPFTableCell> c = row.getTableCells();
+            if (c.size() >= 6) {
+                setCellText(c.get(0), x.getReceivedDate());
+                setCellText(c.get(1), x.getChangeId());
+                setCellText(c.get(2), x.getApprovedDate());
+                setCellText(c.get(3), x.getCompletedDate());
+                setCellText(c.get(4), x.getAssignee());
+                setCellText(c.get(5), x.getDetail());
+            }
+        }
+    }
+
+    private XWPFTableRow appendRow(XWPFTable table, CTRow template) {
+        CTRow tr = table.getCTTbl().addNewTr();
+        tr.set(template);
+        return new XWPFTableRow(tr, table);
+    }
+
+    private void fillSummaryTable(XWPFTable table, int inYtd, int outYtd) {
+        if (table.getNumberOfRows() >= 3) {
+            setCellText(table.getRow(1).getTableCells().get(1), String.valueOf(inYtd));
+            setCellText(table.getRow(2).getTableCells().get(1), String.valueOf(outYtd));
+        }
+    }
+
+    private void setParagraphText(XWPFParagraph p, String text) {
+        List<XWPFRun> runs = p.getRuns();
+        CTRPr keepRPr = null;
+        if (!runs.isEmpty() && runs.get(0).getCTR().isSetRPr()) {
+            keepRPr = (CTRPr) runs.get(0).getCTR().getRPr().copy();
+        }
+        for (int i = runs.size() - 1; i >= 0; i--) {
+            p.removeRun(i);
+        }
+        XWPFRun run = p.createRun();
+        if (keepRPr != null) {
+            run.getCTR().setRPr(keepRPr);
+        }
+        run.setText(text == null ? "" : text);
+    }
+
+    private void setCellText(XWPFTableCell cell, String text) {
+        List<XWPFParagraph> ps = cell.getParagraphs();
+        CTPPr keepPPr = null;
+        CTRPr keepRPr = null;
+        if (!ps.isEmpty()) {
+            XWPFParagraph first = ps.get(0);
+            if (first.getCTP().isSetPPr()) {
+                keepPPr = (CTPPr) first.getCTP().getPPr().copy();
+            }
+            if (!first.getRuns().isEmpty() && first.getRuns().get(0).getCTR().isSetRPr()) {
+                keepRPr = (CTRPr) first.getRuns().get(0).getCTR().getRPr().copy();
+            }
+        }
+        for (int i = cell.getParagraphs().size() - 1; i >= 0; i--) {
+            cell.removeParagraph(i);
+        }
+        XWPFParagraph p = cell.addParagraph();
+        if (keepPPr != null) {
+            p.getCTP().setPPr(keepPPr);
+        }
+        XWPFRun run = p.createRun();
+        if (keepRPr != null) {
+            run.getCTR().setRPr(keepRPr);
+        }
+        run.setText(text == null ? "" : text);
+    }
+
+    // ---------- ส่วนที่ 2: แทนที่ข้อความระดับ XML (ครอบคลุม text box) ----------
+
+    private byte[] replaceInDocumentXml(byte[] docx, Map<String, String> replacements) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(docx));
+             ZipOutputStream zout = new ZipOutputStream(out)) {
+            byte[] buf = new byte[8192];
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                zout.putNextEntry(new ZipEntry(e.getName()));
+                if ("word/document.xml".equals(e.getName())) {
+                    String xml = new String(zin.readAllBytes(), StandardCharsets.UTF_8);
+                    for (Map.Entry<String, String> en : replacements.entrySet()) {
+                        xml = replaceAcrossRuns(xml, en.getKey(), en.getValue());
+                    }
+                    zout.write(xml.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    int n;
+                    while ((n = zin.read(buf)) > 0) {
+                        zout.write(buf, 0, n);
+                    }
+                }
+                zout.closeEntry();
+            }
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * แทนที่ข้อความที่อาจถูกตัดขวางหลาย <w:t>/run: วางข้อความใหม่ใน <w:t> แรกที่ทับซ้อน
+     * และล้าง <w:t> ที่เหลือ (คงรูปแบบของ run แรกไว้)
+     */
+    private String replaceAcrossRuns(String xml, String from, String to) {
+        if (from == null || from.isEmpty() || to == null || to.isEmpty() || from.equals(to)) {
+            return xml;
+        }
+        while (true) {
+            Matcher m = W_T.matcher(xml);
+            StringBuilder full = new StringBuilder();
+            List<int[]> spans = new ArrayList<>();   // [textStart, textEnd, xmlContentStart, xmlContentEnd]
+            while (m.find()) {
+                int ts = full.length();
+                full.append(m.group(2));
+                spans.add(new int[]{ts, full.length(), m.start(2), m.end(2)});
+            }
+            int idx = full.indexOf(from);
+            if (idx < 0) {
+                return xml;
+            }
+            int end = idx + from.length();
+            int[] first = null;
+            int[] last = null;
+            for (int[] sp : spans) {
+                if (sp[1] <= idx || sp[0] >= end) {
+                    continue;
+                }
+                if (first == null) {
+                    first = sp;
+                }
+                last = sp;
+            }
+            if (first == null) {
+                return xml;
+            }
+            // คงข้อความที่อยู่ก่อน/หลังช่วงที่แทนที่ ภายใน run แรก/สุดท้าย (เช่นวงเล็บรอบชื่อ)
+            String prefix = full.substring(first[0], idx);
+            String suffix = full.substring(end, last[1]);
+            xml = xml.substring(0, first[2]) + prefix + escapeXml(to) + suffix + xml.substring(last[3]);
+        }
+    }
+
+    private String escapeXml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}
