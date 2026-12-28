@@ -1898,6 +1898,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             return true;
         }
 
+        // "ผู้อนุมัติคำร้อง" ของระบบนั้น ดูได้ (เป็นผู้พิจารณารับคำร้องของคำร้องนี้)
+        if (isRequestApprover(user, cr)) {
+            return true;
+        }
+
         // Major (ISMS-3FM-011): CAB เป็นบทบาทระดับองค์กร ต้องเข้าถึงคำร้อง Major ได้ (ไม่กระทบ Minor/Standard)
         if (cr.getChangeType() == ChangeType.MAJOR && hasRole(user, Role.CAB)) {
             return true;
@@ -1914,6 +1919,14 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             }
             // System Owner: เห็นได้เฉพาะระบบ+สายที่ตนถูกมอบหมาย (หรือ CR เก่าที่ fallback เจ้าของระบบเดิม)
             if (hasRole(user, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(user, cr)) {
+                // ช่วง "รอพิจารณารับคำร้อง" (SUBMITTED/PENDING): ถ้าระบบมี "ผู้อนุมัติคำร้อง" แล้ว
+                // → System Owner ยังไม่เห็น/ดูไม่ได้ (เป็นงานของผู้อนุมัติคำร้อง)
+                // ถ้ายังไม่ตั้งผู้อนุมัติ → เห็นได้เพื่ออนุมัติแทน (fallback)
+                boolean pendingInitial = cr.getStatus() == ChangeStatus.SUBMITTED
+                        && cr.getInitialDecision() == InitialDecision.PENDING;
+                if (pendingInitial && systemHasRequestApprovers(cr)) {
+                    return false;
+                }
                 return true;
             }
         }

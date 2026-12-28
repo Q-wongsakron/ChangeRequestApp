@@ -499,6 +499,76 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
+    void submittedVisibleToRequestApproverButNotSystemOwner_thenOwnerAfterApproval() {
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        User approver = user("ผู้อนุมัติคำร้อง", Role.REQUESTER);
+
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setChangeCode("CR-FLOW-1");
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+
+        when(changeRequestRepository.findByStatus(any())).thenAnswer(inv ->
+                inv.getArgument(0) == cr.getStatus() ? List.of(cr) : List.<ChangeRequest>of());
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenAnswer(inv -> {
+            ChangeRequest c = inv.getArgument(0);
+            ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
+            dto.setChangeId(c.getChangeId());
+            dto.setStatus(c.getStatus());
+            return dto;
+        });
+        when(systemRequestApproverService.hasApprover(sys.getSystemId())).thenReturn(true);
+        when(systemRequestApproverService.isApprover(approver.getId(), sys.getSystemId())).thenReturn(true);
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+
+        // 1) หลังผู้ร้องขอยื่น: ผู้อนุมัติคำร้องเห็น / System Owner (ผู้รับผิดชอบขั้นถัดไป) ยังไม่เห็น
+        assertThat(changeRequestService.getMyTasks(approver))
+                .extracting(ChangeRequestResponseDto::getChangeId).containsExactly(cr.getChangeId());
+        assertThat(changeRequestService.getMyTasks(so)).isEmpty();
+
+        // 2) ผู้อนุมัติคำร้องอนุมัติรับคำร้อง → เข้าสู่ SCREENING
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+        changeRequestService.initialDecision(cr.getChangeId(), dto, approver);
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+
+        // 3) หลังอนุมัติ: System Owner เห็น (ขั้นถัดไป) / ผู้อนุมัติคำร้องไม่เห็นแล้ว
+        assertThat(changeRequestService.getMyTasks(so))
+                .extracting(ChangeRequestResponseDto::getChangeId).containsExactly(cr.getChangeId());
+        assertThat(changeRequestService.getMyTasks(approver)).isEmpty();
+    }
+
+    @Test
+    void canView_submitted_approverCanOpenDetail_butAssignedSystemOwnerCannot() {
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        User approver = user("ผู้อนุมัติคำร้อง", Role.REQUESTER);
+
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        cr.setSystem(sys);
+
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(statusHistoryRepository.findByChangeRequestOrderByChangedAtAsc(cr)).thenReturn(List.of());
+        when(systemRequestApproverService.isApprover(approver.getId(), sys.getSystemId())).thenReturn(true);
+        when(systemRequestApproverService.hasApprover(sys.getSystemId())).thenReturn(true);
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+
+        // ผู้อนุมัติคำร้องเปิดรายละเอียดได้ (ไม่ throw)
+        assertThat(changeRequestService.getStatusHistory(cr.getChangeId(), approver)).isEmpty();
+        // System Owner ที่รับผิดชอบขั้นถัดไป ยังเปิด/ดูไม่ได้ในสถานะนี้
+        assertThatThrownBy(() -> changeRequestService.getStatusHistory(cr.getChangeId(), so))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
     void impactAnalysis_whenNotScreening_isRejected() {
         User so = user("System Owner", Role.SYSTEM_OWNER);
         ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
