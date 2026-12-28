@@ -1032,41 +1032,27 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             applyAssignees(cr, requested, currentUser);
         }
 
-        // บันทึกผล "จัดระดับ/จัดประเภท" ที่ System Owner เลือกในขั้นนี้ (ยุบรวมมาจากขั้น classify เดิม)
+        // บันทึกผล "จัดระดับความเร่งด่วน/ผลกระทบ" ที่ System Owner เลือกในขั้นนี้ (ยุบรวมมาจากขั้น classify เดิม)
         if (dto.getImpactLevel() != null) {
             cr.setImpactLevel(dto.getImpactLevel());
         }
         if (dto.getUrgency() != null) {
             cr.setSystemOwnerUrgency(dto.getUrgency());
         }
-        if (dto.getChangeType() != null) {
-            cr.setChangeType(dto.getChangeType());
-        }
-        boolean major = cr.getChangeType() == ChangeType.MAJOR;
-        boolean emergency = cr.getChangeType() == ChangeType.EMERGENCY;
-        cr.setRequiresCabApproval(major);
+        // หมายเหตุ: ประเภทการเปลี่ยนแปลง (Major/Minor/Emergency) ให้ Change Manager เลือกตอนลงนามทบทวน (ข้อ 5)
 
-        // บันทึกผลกระทบ + มอบหมายเสร็จ → แยกเส้นทางตามประเภทการเปลี่ยนแปลง (จุดแยกเส้นทางเดียว)
+        // บันทึกผลกระทบ + มอบหมายเสร็จ → ส่งให้ Change Manager ลงนามทบทวน (PENDING_REVIEW)
         // แต่ถ้าเป็น ADMIN ที่กด "แก้ไขข้อมูล" (keepStatus) → บันทึกโดยไม่เปลี่ยนสถานะ
         boolean impactKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus()) && hasRole(currentUser, Role.ADMIN);
         if (!impactKeepStatus) {
             ChangeStatus oldStatus = cr.getStatus();
-            ChangeStatus next = major ? majorChangeWorkflow.initialStatus()
-                    : emergency ? emergencyChangeWorkflow.initialStatus()
-                    : ChangeStatus.PENDING_REVIEW;
-            cr.setStatus(next);
+            cr.setStatus(ChangeStatus.PENDING_REVIEW);
             ChangeRequest savedCr = changeRequestRepository.save(cr);
-            if (oldStatus != next) {
-                String note;
-                if (major) {
-                    note = "จัดประเภท Major (ISMS-3FM-011) — เริ่มขั้นตอน CAB";
-                } else if (emergency) {
-                    note = "จัดประเภท Emergency (ISMS 2569-V1.0) — เริ่มขั้นตอน Emergency";
-                } else {
-                    note = requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
-                            : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size() + " คน — ส่งให้ Change Manager ลงนามทบทวน";
-                }
-                statusHistoryService.record(savedCr, oldStatus, next, currentUser, note);
+            if (oldStatus != ChangeStatus.PENDING_REVIEW) {
+                statusHistoryService.record(savedCr, oldStatus, ChangeStatus.PENDING_REVIEW, currentUser,
+                        requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
+                                : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size()
+                                        + " คน — ส่งให้ Change Manager ลงนามทบทวน");
             }
         } else {
             changeRequestRepository.save(cr);
@@ -1115,20 +1101,41 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalStateException("ต้องแนบเอกสารแผนกู้คืนระบบ (Roll Back Plan) ก่อนให้ Change Manager ลงนาม");
         }
 
+        // Change Manager ต้องเลือก "ประเภทการเปลี่ยนแปลง" พร้อมลงนาม (บังคับ) — จุดแยกเส้นทางเดียวของระบบ
+        ChangeType changeType = dto == null ? null : dto.getChangeType();
+        if (changeType == null) {
+            throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Major/Minor/Emergency) ก่อนลงนามทบทวน");
+        }
+
         // ล็อกการลงนามทบทวนของ Change Manager: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลัง (รวม admin) ไม่เปลี่ยนผู้ลงนาม/วันที่/หมายเหตุ
         if (impact.getReviewedBy() == null) {
             impact.setReviewedBy(currentUser);
             impact.setReviewedAt(LocalDateTime.now());
-            impact.setReviewNote(dto == null ? null : dto.getReviewNote());
+            impact.setReviewNote(dto.getReviewNote());
         }
         ImpactAnalyses saved = impactAnalysisRepository.save(impact);
 
-        // Change Manager ลงนามทบทวน → ส่งเข้าสู่การอนุมัติของ Service Owner (PENDING_APPROVAL)
+        // บันทึกประเภทการเปลี่ยนแปลง + แยกเส้นทางตามประเภท (จุดแยกเส้นทางเดียวของระบบ)
+        cr.setChangeType(changeType);
+        boolean major = changeType == ChangeType.MAJOR;
+        boolean emergency = changeType == ChangeType.EMERGENCY;
+        cr.setRequiresCabApproval(major);
+
         ChangeStatus from = cr.getStatus();
-        cr.setStatus(ChangeStatus.PENDING_APPROVAL);
+        ChangeStatus next = major ? majorChangeWorkflow.initialStatus()
+                : emergency ? emergencyChangeWorkflow.initialStatus()
+                : ChangeStatus.PENDING_APPROVAL;
+        cr.setStatus(next);
         ChangeRequest savedCr = changeRequestRepository.save(cr);
-        statusHistoryService.record(savedCr, from, ChangeStatus.PENDING_APPROVAL, currentUser,
-                "Change Manager ลงนามทบทวนผลการวิเคราะห์ — ส่งเข้าสู่การอนุมัติ (Service Owner)");
+        String note;
+        if (major) {
+            note = "Change Manager ลงนามทบทวน + จัดประเภท Major (ISMS-3FM-011) — เริ่มขั้นตอน CAB";
+        } else if (emergency) {
+            note = "Change Manager ลงนามทบทวน + จัดประเภท Emergency (ISMS 2569-V1.0) — เริ่มขั้นตอน Emergency";
+        } else {
+            note = "Change Manager ลงนามทบทวนผลการวิเคราะห์ — ส่งเข้าสู่การอนุมัติ (Service Owner)";
+        }
+        statusHistoryService.record(savedCr, from, next, currentUser, note);
 
         return impactAnalysisMapper.toDto(saved);
     }

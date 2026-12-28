@@ -353,7 +353,7 @@
                     DCR.urgencyPill(req.urgency) +
                     (!req.systemOwnerUrgency && req.requesterUrgency
                         ? ' <span class="ml-1 text-[11px] font-normal text-slate-400">(เสนอโดยผู้ยื่นคำขอ)</span>' : "")) +
-                infoRow("ประเภทการเปลี่ยนแปลง", req.changeType ? DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[req.changeType] || req.changeType) : "—") +
+                infoRow("ประเภทการเปลี่ยนแปลง", req.changeType ? DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[req.changeType] || req.changeType) : "รอจัดระดับโดย Change Manager") +
                 infoRow("หมวดการเปลี่ยนแปลง", req.changeCategory ? (req.changeCategory === "HARDWARE" ? "Hardware" : "Application") : "—") +
                 infoRow("ระดับผลกระทบ", req.impactLevel ? DCR.escapeHtml(DCR.IMPACT_LABELS[req.impactLevel] || req.impactLevel) : "—") +
                 infoRow("แนวทางอนุมัติ", req.requiresCabApproval ? "CAB (Major/Emergency)" : "Service Owner (Minor)") +
@@ -2258,7 +2258,6 @@
                     body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
                         fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true, REQ.impactLevel), true) +
                         fld("ความเร่งด่วนที่พิจารณา (System Owner)", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], true, REQ.requesterUrgency), true) +
-                        fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true, REQ.changeType), true) +
                         fld("ระบบ/บริการที่ได้รับผลกระทบ", textarea("affectSystems", "", d.affectedSystems), true) +
                         fld("ความเสี่ยง/จุดอ่อน", textarea("risks", "", d.risks), true) +
                         fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures", "", d.mitigationMeasures), true) +
@@ -2291,7 +2290,6 @@
                                 systemCategory: deriveSystemCategory(),
                                 impactLevel: form.impactLevel.value,
                                 urgency: form.urgency.value,
-                                changeType: form.changeType.value,
                                 affectSystems: form.affectSystems.value, risks: form.risks.value,
                                 mitigationMeasures: form.mitigationMeasures.value,
                                 hasChangePlan: form.hasChangePlan.value === "true",
@@ -2350,12 +2348,13 @@
             modal({
                 title: "ลงนามทบทวนผลวิเคราะห์ (Change Manager)", submitLabel: "ลงนาม & ส่งเข้าอนุมัติ",
                 draftKey: "review",
-                body: fld("บันทึกการทบทวน / เงื่อนไข (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกตหรือเงื่อนไข…"), false),
+                body: fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true, REQ.changeType), true) +
+                    fld("บันทึกการทบทวน / เงื่อนไข (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกตหรือเงื่อนไข…"), false),
                 onSubmit: async function (form, close) {
                     await DCR.api("/change-requests/" + id + "/review", {
-                        method: "POST", body: { reviewNote: form.reviewNote.value }
+                        method: "POST", body: { reviewNote: form.reviewNote.value, changeType: form.changeType.value }
                     });
-                    close(); DCR.toast("ลงนามทบทวนแล้ว — ส่งให้ Service Owner อนุมัติ", "success"); reload(); loadImpact();
+                    close(); DCR.toast("ลงนามทบทวน + จัดประเภทแล้ว", "success"); reload(); loadImpact();
                 }
             });
         }

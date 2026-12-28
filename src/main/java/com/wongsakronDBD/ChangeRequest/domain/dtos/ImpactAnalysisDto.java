@@ -24,9 +24,6 @@ public class ImpactAnalysisDto {
     /** ความเร่งด่วนที่ System Owner พิจารณา (ค่าทางการ; ฟอร์ม ส่วน ข) */
     private UrgencyLevel urgency;
 
-    /** ประเภทการเปลี่ยนแปลง (SO เลือกในขั้นนี้ก่อนย้ายไปให้ CM ในงานข้อ 5) */
-    private ChangeType changeType;
-
     @NotBlank(message = "กรุณาระบุระบบ/บริการที่ได้รับผลกระทบ")
     private String affectSystems;
 
