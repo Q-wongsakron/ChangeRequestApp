@@ -30,6 +30,9 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
     @Query(value = "select coalesce(max(cast(substr(change_code, ?2) as integer)), 0) from change_requests where change_code like concat(?1, '%')", nativeQuery = true)
     Long maxChangeSeqForPrefix(String prefix, int startPos);
 
+    // คำร้องที่รับเรื่องในช่วงวันที่ (เรียงตามวันรับเรื่อง) — ใช้กับรายงานรายเดือน/YTD
+    List<ChangeRequest> findBySubmittedAtBetweenOrderBySubmittedAtAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
+
     // แบบแบ่งหน้า (paging) สำหรับหน้าลิสต์ของผู้ใช้
     Page<ChangeRequest> findByRequester(User requester, Pageable pageable);
     Page<ChangeRequest> findByRequesterAndStatus(User requester, ChangeStatus status, Pageable pageable);
