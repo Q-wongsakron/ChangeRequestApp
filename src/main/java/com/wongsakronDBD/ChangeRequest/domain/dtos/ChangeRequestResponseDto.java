@@ -19,6 +19,7 @@ public class ChangeRequestResponseDto {
 
     private UUID changeId;
     private String changeCode;
+    private String monthlyReportCode;
     private String incidentId;
     private String changeDetails;
     private String changeReason;

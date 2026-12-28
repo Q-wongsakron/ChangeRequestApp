@@ -42,6 +42,10 @@ public class ChangeRequest {
     @Column(name = "change_code", length = 30, unique = true)
     private String changeCode;
 
+    // รหัสสำหรับรายงานรายเดือน (CHS/CHN-YYMM-NNN) — เขียนครั้งเดียวตอนสร้างคำร้อง
+    @Column(name = "monthly_report_code", length = 30)
+    private String monthlyReportCode;
+
     // เลขอ้างอิงเหตุการณ์ (Incident ID) สำหรับกรอกในแบบฟอร์ม ISMS-3FM-011
     @Column(name = "incident_id", length = 50)
     private String incidentId;

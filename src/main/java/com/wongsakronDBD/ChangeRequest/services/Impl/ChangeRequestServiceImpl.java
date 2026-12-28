@@ -308,7 +308,14 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         cr.setStatus(standard ? ChangeStatus.IN_PROGRESS : ChangeStatus.SUBMITTED);
         cr.setSubmittedAt(LocalDateTime.now());
 
-        cr.setChangeCode(generateChangeCode());
+        // ออกรหัสคำร้องครั้งเดียว (change_code + monthly_report_code ใช้ค่าเดียวกัน) — ไม่เปลี่ยนเมื่อ submit/resubmit ซ้ำ
+        if (isBlank(cr.getChangeCode())) {
+            String code = generateChangeCode(cr);
+            cr.setChangeCode(code);
+            if (isBlank(cr.getMonthlyReportCode())) {
+                cr.setMonthlyReportCode(code);
+            }
+        }
 
         ChangeRequest saved = changeRequestRepository.save(cr);
         statusHistoryService.record(saved, oldStatus, saved.getStatus(), currentUser,
@@ -1690,11 +1697,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         return changeRequestMapper.toDto(saved);
     }
 
-    private String generateChangeCode() {
-        java.time.LocalDate now = java.time.LocalDate.now();
-        int beYear = now.getYear() + 543;   // พ.ศ.
-        // รูปแบบ: CHN-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือน}
-        String prefix = String.format("CHN-%02d%02d-", beYear % 100, now.getMonthValue());
+    private String generateChangeCode(ChangeRequest cr) {
+        java.time.LocalDate base = cr.getSubmittedAt() != null
+                ? cr.getSubmittedAt().toLocalDate()
+                : java.time.LocalDate.now();
+        int beYear = base.getYear() + 543;   // พ.ศ.
+        // นำหน้าด้วยหมวด: HARDWARE -> CHN, อื่น ๆ (APPLICATION/SOFTWARE) -> CHS
+        String domainPrefix = (cr.getChangeCategory() == ChangeCategory.HARDWARE) ? "CHN" : "CHS";
+        // รูปแบบ: {CHS|CHN}-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือนต่อหมวด}
+        String prefix = String.format("%s-%02d%02d-", domainPrefix, beYear % 100, base.getMonthValue());
         // ล็อกรายเดือน กันรหัสชนกันเมื่อสร้างพร้อมกัน แล้วออกเลขถัดไปจากค่าสูงสุดของเดือนนั้น
         changeRequestRepository.lockChangeCodePrefix(prefix);
         Long maxSeq = changeRequestRepository.maxChangeSeqForPrefix(prefix, prefix.length() + 1);

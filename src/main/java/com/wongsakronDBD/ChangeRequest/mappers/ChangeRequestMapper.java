@@ -16,6 +16,7 @@ public class ChangeRequestMapper {
         ChangeRequestResponseDto dto = new ChangeRequestResponseDto();
         dto.setChangeId(entity.getChangeId());
         dto.setChangeCode(entity.getChangeCode());
+      dto.setMonthlyReportCode(entity.getMonthlyReportCode());
         dto.setIncidentId(entity.getIncidentId());
         dto.setChangeDetails(entity.getChangeDetails());
         dto.setChangeReason(entity.getChangeReason());

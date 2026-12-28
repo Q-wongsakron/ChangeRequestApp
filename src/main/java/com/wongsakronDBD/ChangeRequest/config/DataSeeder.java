@@ -244,6 +244,7 @@ public class DataSeeder implements CommandLineRunner {
         ChangeRequest cr = new ChangeRequest();
         LocalDate base = LocalDate.now().minusDays(daysAgo);
         cr.setChangeCode("CHN-" + String.format("%02d%02d-", (base.getYear() + 543) % 100, base.getMonthValue()) + String.format("%03d", seq));
+        cr.setMonthlyReportCode(cr.getChangeCode());
         cr.setRequester(requester);
         cr.setSystem(system);
         cr.setChangeCategory(cat);
