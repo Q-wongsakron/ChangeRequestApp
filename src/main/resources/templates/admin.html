@@ -90,10 +90,17 @@
                     </span>
                     <h2 class="text-lg font-bold text-slate-800 dark:text-white">รายการระบบ</h2>
                 </div>
-                <button id="add-system-btn" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-                    เพิ่มระบบ
-                </button>
+                <div class="flex items-center gap-2">
+                    <select id="system-scope-filter" class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+                        <option value="all">ทุก scope</option>
+                        <option value="in">ใน scope</option>
+                        <option value="out">นอก scope</option>
+                    </select>
+                    <button id="add-system-btn" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                        เพิ่มระบบ
+                    </button>
+                </div>
             </div>
             <div id="system-list" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
         </section>
@@ -327,6 +334,7 @@
 
         /* ---------- systems ---------- */
         let ASSIGN_BY_SYSTEM = {};
+        let SYSTEM_SCOPE_FILTER = "all";
         function loadSystems() {
             Promise.all([
                 DCR.api("/systems"),
@@ -338,13 +346,24 @@
                 assigns.forEach(function (a) {
                     (ASSIGN_BY_SYSTEM[a.systemId] = ASSIGN_BY_SYSTEM[a.systemId] || []).push(a);
                 });
+                const flt = E("system-scope-filter");
+                if (flt && !flt.dataset.wired) {
+                    flt.dataset.wired = "1";
+                    flt.addEventListener("change", function () { SYSTEM_SCOPE_FILTER = this.value; renderSystems(); });
+                }
                 renderStats(); renderSystems();
             }).catch(function (err) { DCR.toast(err.message, "error"); });
         }
         function renderSystems() {
             const host = E("system-list");
+            const list = SYSTEMS.filter(function (s) {
+                if (SYSTEM_SCOPE_FILTER === "in") return s.inScope !== false;
+                if (SYSTEM_SCOPE_FILTER === "out") return s.inScope === false;
+                return true;
+            });
             if (!SYSTEMS.length) { host.innerHTML = '<div class="col-span-full">' + DCR.emptyState("ยังไม่มีระบบในระบบ", { icon: "🗄️", hint: "เพิ่มระบบแรกได้เลย", actionLabel: "เพิ่มระบบ", actionHref: "#add-system" }) + '</div>'; return; }
-            host.innerHTML = SYSTEMS.map(function (s) {
+            if (!list.length) { host.innerHTML = '<div class="col-span-full">' + DCR.emptyState("ไม่พบระบบตามตัวกรองที่เลือก", { icon: "🗄️" }) + '</div>'; return; }
+            host.innerHTML = list.map(function (s) {
                 const rows = ASSIGN_BY_SYSTEM[s.systemId] || [];
                 const hw = rows.filter(function (r) { return r.ownershipType === "HARDWARE"; }).map(function (r) { return r.userName; }).filter(Boolean);
                 const app = rows.filter(function (r) { return r.ownershipType === "APPLICATION"; }).map(function (r) { return r.userName; }).filter(Boolean);
