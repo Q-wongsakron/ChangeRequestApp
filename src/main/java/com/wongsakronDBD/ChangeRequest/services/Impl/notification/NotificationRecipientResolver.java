@@ -3,9 +3,11 @@ package com.wongsakronDBD.ChangeRequest.services.Impl.notification;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequest;
 import com.wongsakronDBD.ChangeRequest.domain.entities.ChangeRequestAssignee;
 import com.wongsakronDBD.ChangeRequest.domain.entities.SystemOwnerAssignment;
+import com.wongsakronDBD.ChangeRequest.domain.entities.SystemRequestApprover;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.repositories.SystemOwnerAssignmentRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.SystemRequestApproverRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -25,11 +27,14 @@ public class NotificationRecipientResolver {
 
     private final UserRepository userRepository;
     private final SystemOwnerAssignmentRepository systemOwnerAssignmentRepository;
+    private final SystemRequestApproverRepository systemRequestApproverRepository;
 
     public NotificationRecipientResolver(UserRepository userRepository,
-                                         SystemOwnerAssignmentRepository systemOwnerAssignmentRepository) {
+                                         SystemOwnerAssignmentRepository systemOwnerAssignmentRepository,
+                                         SystemRequestApproverRepository systemRequestApproverRepository) {
         this.userRepository = userRepository;
         this.systemOwnerAssignmentRepository = systemOwnerAssignmentRepository;
+        this.systemRequestApproverRepository = systemRequestApproverRepository;
     }
 
     /** คืนผู้รับ (ตัดคนที่ลงมือเอง + ตัดซ้ำ) */
@@ -58,6 +63,7 @@ public class NotificationRecipientResolver {
             }
             case CAB -> out.addAll(resolveCab(cr));
             case CHANGE_MANAGER -> out.addAll(changeManagers());
+            case REQUEST_APPROVER -> out.addAll(resolveRequestApprovers(cr));
         }
 
         // ตัดคนที่ลงมือเอง + ตัดซ้ำ
@@ -72,6 +78,26 @@ public class NotificationRecipientResolver {
             }
         }
         return result;
+    }
+
+    /** "ผู้อนุมัติคำร้อง" ของระบบที่ผูกกับคำร้อง; ถ้ายังไม่ตั้งไว้ fallback = System Owner เดิม */
+    private List<User> resolveRequestApprovers(ChangeRequest cr) {
+        List<User> out = new ArrayList<>();
+        if (cr.getSystem() == null) {
+            return out;
+        }
+        try {
+            for (SystemRequestApprover a : systemRequestApproverRepository
+                    .findBySystemSystemId(cr.getSystem().getSystemId())) {
+                add(out, a.getUser());
+            }
+        } catch (Exception ignored) {
+            // fallback ด้านล่าง
+        }
+        if (out.isEmpty()) {
+            out.addAll(resolveSystemOwners(cr));
+        }
+        return out;
     }
 
     /** System Owner ทั้งหมดของ (ระบบ + สาย) ที่ผูกกับคำร้อง; fallback = เจ้าของระบบเดิม */

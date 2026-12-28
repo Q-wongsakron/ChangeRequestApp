@@ -49,7 +49,7 @@
         DCR.initNav();
 
         const QUEUES = [
-            { title: "รอพิจารณารับคำร้อง", by: "System Owner (สายตรง) / Change Manager", icon: "🕵️",
+            { title: "รอพิจารณารับคำร้อง", by: "ผู้อนุมัติคำร้อง (ของระบบ)", icon: "🕵️",
               match: function (r) { return r.status === "SUBMITTED" && r.initialDecision === "PENDING"; } },
             { title: "รอจัดประเภท & จัดระดับ", by: "System Owner / Change Manager", icon: "🔎",
               match: function (r) { return r.status === "SUBMITTED" && r.initialDecision !== "PENDING"; } },

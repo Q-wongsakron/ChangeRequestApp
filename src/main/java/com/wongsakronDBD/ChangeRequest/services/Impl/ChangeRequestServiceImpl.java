@@ -69,8 +69,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     private final com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow;
     private final com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService;
     private final com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver;
+    private final com.wongsakronDBD.ChangeRequest.services.SystemRequestApproverService systemRequestApproverService;
 
-    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService, com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService, com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver) {
+    public ChangeRequestServiceImpl(ChangeRequestRepository changeRequestRepository, StatusHistoryService statusHistoryService, ChangeRequestMapper changeRequestMapper, SystemsOwnRepository systemsOwnRepository, ImpactAnalysisRepository impactAnalysisRepository, ImpactAnalysisMapper impactAnalysisMapper, UserRepository userRepository, ApprovalRepository approvalRepository, ApprovalMapper approvalMapper, ChangeRequestAssigneeRepository changeRequestAssigneeRepository, ExecutionResultRepository executionResultRepository, ExecutionResultMapper executionResultMapper, StatusHistoryRepository statusHistoryRepository, AttachmentRepository attachmentRepository, com.wongsakronDBD.ChangeRequest.services.SystemOwnerAssignmentService systemOwnerAssignmentService, com.wongsakronDBD.ChangeRequest.repositories.StandardChangeRecordRepository standardChangeRecordRepository, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.MajorChangeWorkflow majorChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.Impl.workflow.EmergencyChangeWorkflow emergencyChangeWorkflow, com.wongsakronDBD.ChangeRequest.services.NotificationService notificationService, com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver, com.wongsakronDBD.ChangeRequest.services.SystemRequestApproverService systemRequestApproverService) {
         this.changeRequestRepository = changeRequestRepository;
         this.statusHistoryService = statusHistoryService;
         this.changeRequestMapper = changeRequestMapper;
@@ -91,6 +92,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         this.emergencyChangeWorkflow = emergencyChangeWorkflow;
         this.notificationService = notificationService;
         this.notificationRecipientResolver = notificationRecipientResolver;
+        this.systemRequestApproverService = systemRequestApproverService;
     }
 
     @Override
@@ -143,8 +145,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanCancel((s == ChangeStatus.DRAFT || s == ChangeStatus.SUBMITTED) && (owner || admin));
         dto.setCanResubmit(s == ChangeStatus.REJECTED && (owner || admin));
         boolean initialPending = cr.getInitialDecision() == InitialDecision.PENDING;
-        // พิจารณารับคำร้องเบื้องต้น (CM / System Owner ที่มอบหมาย / ADMIN)
-        dto.setCanInitialDecide(s == ChangeStatus.SUBMITTED && initialPending && (cm || sysOwner || admin));
+        // พิจารณารับคำร้องเบื้องต้น: "ผู้อนุมัติคำร้อง" ของระบบนั้น (+ ADMIN)
+        // ถ้าระบบยังไม่ตั้งผู้อนุมัติ → ให้ System Owner ที่มอบหมาย / Change Manager ทำแทนได้
+        boolean requestApprover = isRequestApprover(user, cr);
+        boolean initialFallback = !systemHasRequestApprovers(cr) && (cm || sysOwner);
+        dto.setCanInitialDecide(s == ChangeStatus.SUBMITTED && initialPending && (requestApprover || admin || initialFallback));
         dto.setInitialDecision(cr.getInitialDecision());
         dto.setRejectedStage(cr.getRejectedStage());
         dto.setInitialDecisionNote(cr.getInitialDecisionNote());
@@ -347,11 +352,14 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new IllegalStateException("คำร้องนี้ถูกไม่อนุมัติไปแล้ว");
         }
 
-        // สิทธิ์: Change Manager หรือ System Owner ที่ถูกมอบหมาย (ระบบ+สาย) เท่านั้น (ไม่รวม ADMIN)
+        // สิทธิ์: "ผู้อนุมัติคำร้อง" ของระบบนั้น หรือ ADMIN
+        // ถ้าระบบยังไม่ตั้งผู้อนุมัติ → ให้ System Owner ที่มอบหมาย / Change Manager ทำแทนได้
         boolean cm = hasRole(currentUser, Role.CHANGE_MANAGER);
         boolean assignedSysOwner = hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr);
-        if (!cm && !assignedSysOwner) {
-            throw new AccessDeniedException("เฉพาะ Change Manager หรือ System Owner ที่ถูกมอบหมายของระบบและสายนี้เท่านั้น");
+        boolean requestApprover = isRequestApprover(currentUser, cr);
+        boolean fallback = !systemHasRequestApprovers(cr) && (cm || assignedSysOwner);
+        if (!requestApprover && !hasRole(currentUser, Role.ADMIN) && !fallback) {
+            throw new AccessDeniedException("เฉพาะ 'ผู้อนุมัติคำร้อง' ของระบบนี้ หรือผู้ดูแลระบบ เท่านั้น");
         }
 
         if (dto.getDecision() == ApprovalDecision.REJECTED && (dto.getNote() == null || dto.getNote().isBlank())) {
@@ -409,9 +417,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         boolean isCM = hasRole(currentUser, Role.CHANGE_MANAGER);
         boolean isAdmin = hasRole(currentUser, Role.ADMIN);
 
-        // SUBMITTED: รอพิจารณารับคำร้อง (PENDING) หรือ รอจัดประเภท (approved/legacy) — CM หรือ System Owner ที่ถูกมอบหมาย
+        // SUBMITTED: รอ "ผู้อนุมัติคำร้อง" ของระบบนั้นพิจารณา (+ADMIN)
+        // ถ้าระบบยังไม่ตั้งผู้อนุมัติ → ให้ System Owner ที่มอบหมาย / Change Manager / Admin
         addByStatus(result, seen, ChangeStatus.SUBMITTED,
-                cr -> isCM || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr)));
+                cr -> isAdmin || isRequestApprover(currentUser, cr)
+                        || (!systemHasRequestApprovers(cr)
+                            && (isCM || (hasRole(currentUser, Role.SYSTEM_OWNER) && isAssignedToChangeRequest(currentUser, cr)))));
 
         // SCREENING: รอวิเคราะห์ผลกระทบ & มอบหมาย — System Owner ที่ถูกมอบหมาย / Change Manager / Admin
         addByStatus(result, seen, ChangeStatus.SCREENING,
@@ -1842,6 +1853,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
         // legacy: CR เก่าที่ยังไม่มี category → เจ้าของระบบเดิม
         return sys.getSystemOwn() != null && sys.getSystemOwn().getId().equals(user.getId());
+    }
+
+    /** เป็น "ผู้อนุมัติคำร้อง" ของระบบที่คำร้องสังกัดอยู่หรือไม่ */
+    private boolean isRequestApprover(User user, ChangeRequest cr) {
+        return user != null && cr != null && cr.getSystem() != null
+                && systemRequestApproverService.isApprover(user.getId(), cr.getSystem().getSystemId());
+    }
+
+    /** ระบบของคำร้องนี้ถูกกำหนด "ผู้อนุมัติคำร้อง" ไว้แล้วหรือยัง */
+    private boolean systemHasRequestApprovers(ChangeRequest cr) {
+        return cr != null && cr.getSystem() != null
+                && systemRequestApproverService.hasApprover(cr.getSystem().getSystemId());
     }
 
     private void requireSystemOwner(ChangeRequest cr, User user) {

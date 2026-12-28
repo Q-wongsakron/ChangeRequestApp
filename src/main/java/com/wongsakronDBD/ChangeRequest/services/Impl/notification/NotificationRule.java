@@ -28,7 +28,8 @@ public final class NotificationRule {
         SYSTEM_OWNER,     // System Owner ของ (ระบบ + สาย) ที่ผูกกับคำร้อง
         SERVICE_OWNER,    // Service Owner ของระบบที่ผูกกับคำร้อง
         CHANGE_MANAGER,   // Change Manager (role ส่วนกลาง)
-        APPROVER          // ผู้อนุมัติตามระดับ: CAB ถ้า requiresCabApproval ไม่งั้น Service Owner
+        APPROVER,         // ผู้อนุมัติตามระดับ: CAB ถ้า requiresCabApproval ไม่งั้น Service Owner
+        REQUEST_APPROVER  // "ผู้อนุมัติคำร้อง" ของระบบที่ผูกกับคำร้อง (fallback = System Owner เดิม)
     }
 
     public record Rule(RecipientRole role, boolean requiresAction, String messageTemplate) {
@@ -48,9 +49,10 @@ public final class NotificationRule {
 
     static {
         // ---- Minor / กลาง ----
-        // ผู้พิจารณารับคำร้อง + จัดประเภทคือ System Owner (เจ้าของระบบ) — ไม่แจ้ง Change Manager ในขั้นนี้
+        // ผู้พิจารณารับคำร้อง = "ผู้อนุมัติคำร้อง" ของระบบ (ที่ admin กำหนด) — ไม่ใช่ System Owner แล้ว
+        // (ถ้าระบบยังไม่ตั้งผู้อนุมัติ ตัว resolver จะ fallback ไปที่ System Owner เดิม)
         MAP.put(ChangeStatus.SUBMITTED, List.of(
-                a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} ส่งเข้ามาใหม่ในระบบที่คุณดูแล — โปรดพิจารณารับคำร้องและจัดประเภท")));
+                a(RecipientRole.REQUEST_APPROVER, "คำร้อง {code} ส่งเข้ามาใหม่ — โปรดพิจารณารับคำร้อง")));
         MAP.put(ChangeStatus.SCREENING, List.of(
                 a(RecipientRole.SYSTEM_OWNER, "คำร้อง {code} รอคุณวิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ")));
         MAP.put(ChangeStatus.PENDING_REVIEW, List.of(

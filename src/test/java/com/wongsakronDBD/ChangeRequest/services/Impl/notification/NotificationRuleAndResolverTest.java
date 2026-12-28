@@ -5,6 +5,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.repositories.SystemOwnerAssignmentRepository;
+import com.wongsakronDBD.ChangeRequest.repositories.SystemRequestApproverRepository;
 import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,12 +33,13 @@ class NotificationRuleAndResolverTest {
 
     @Mock private UserRepository userRepository;
     @Mock private SystemOwnerAssignmentRepository systemOwnerAssignmentRepository;
+    @Mock private SystemRequestApproverRepository systemRequestApproverRepository;
 
     private NotificationRecipientResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new NotificationRecipientResolver(userRepository, systemOwnerAssignmentRepository);
+        resolver = new NotificationRecipientResolver(userRepository, systemOwnerAssignmentRepository, systemRequestApproverRepository);
     }
 
     private User user(String name) {
@@ -51,8 +53,8 @@ class NotificationRuleAndResolverTest {
     /* ------- NotificationRule mapping ------- */
     @Test
     void rulesMapToOwningRole() {
-        // SUBMITTED แจ้งเฉพาะ System Owner (ผู้พิจารณารับ+จัดประเภท) — ไม่แจ้ง Change Manager ในขั้นนี้
-        assertThat(roleOf(ChangeStatus.SUBMITTED)).containsExactly(NotificationRule.RecipientRole.SYSTEM_OWNER);
+        // SUBMITTED แจ้ง "ผู้อนุมัติคำร้อง" ของระบบ (ไม่ใช่ System Owner แล้ว)
+        assertThat(roleOf(ChangeStatus.SUBMITTED)).containsExactly(NotificationRule.RecipientRole.REQUEST_APPROVER);
         assertThat(roleOf(ChangeStatus.SCREENING)).contains(NotificationRule.RecipientRole.SYSTEM_OWNER);
         assertThat(roleOf(ChangeStatus.PENDING_APPROVAL)).contains(NotificationRule.RecipientRole.APPROVER);
         assertThat(roleOf(ChangeStatus.APPROVED)).contains(NotificationRule.RecipientRole.ASSIGNEE);
@@ -177,6 +179,24 @@ class NotificationRuleAndResolverTest {
         assertThat(resolver.resolve(NotificationRule.RecipientRole.REQUESTER, cr, req)).isEmpty();
         // dedupe: assignee เดียวกันกับ requester → ได้ 1 คน
         assertThat(resolver.resolve(NotificationRule.RecipientRole.ASSIGNEE, cr, null)).hasSize(1);
+    }
+
+    @Test
+    void resolvesRequestApproversWithFallbackToSystemOwner() {
+        ChangeRequest cr = crWithOwner();
+        // มีการตั้งผู้อนุมัติคำร้อง → ส่งหาผู้อนุมัติ
+        User appr = user("approver");
+        SystemRequestApprover a = new SystemRequestApprover();
+        a.setSystem(cr.getSystem());
+        a.setUser(appr);
+        when(systemRequestApproverRepository.findBySystemSystemId(cr.getSystem().getSystemId())).thenReturn(List.of(a));
+        assertThat(resolver.resolve(NotificationRule.RecipientRole.REQUEST_APPROVER, cr, null))
+                .extracting(User::getUsername).containsExactly("approver");
+
+        // ยังไม่ตั้งผู้อนุมัติ → fallback System Owner เดิม
+        when(systemRequestApproverRepository.findBySystemSystemId(cr.getSystem().getSystemId())).thenReturn(List.of());
+        assertThat(resolver.resolve(NotificationRule.RecipientRole.REQUEST_APPROVER, cr, null))
+                .extracting(User::getUsername).containsExactly("so");
     }
 
     private <T> Page<T> page(List<T> list) {

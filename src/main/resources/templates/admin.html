@@ -466,7 +466,8 @@
                     fld("System Owner — Hardware (ถ้ามี)", userSelect("systemOwnerHwId", so, null, false), false) +
                     fld("System Owner — Application (ถ้ามี)", userSelect("systemOwnerAppId", so, null, false), false) +
                     '<p class="-mt-1 mb-3 text-xs text-slate-400">1 ระบบมี System Owner ได้ทั้ง Hardware และ Application หรือมีเพียงอย่างใดอย่างหนึ่ง</p>' +
-                    fld("Service Owner", userSelect("serviceOwnerId", vo), true),
+                    fld("Service Owner", userSelect("serviceOwnerId", vo), true) +
+                    fld("ผู้อนุมัติคำร้อง (เลือกได้หลายคน)", userMultiSelect("approverUsers", allUsers), false),
                 onSubmit: async function (form, close) {
                     const created = await DCR.api("/systems", {
                         method: "POST", body: {
@@ -488,6 +489,13 @@
                             method: "POST", body: { userId: app, systemId: sysId, ownershipType: "APPLICATION" }
                         });
                     }
+                    const approverSel = form.querySelector('select[name=approverUsers]');
+                    if (sysId && approverSel) {
+                        const ids = Array.prototype.slice.call(approverSel.selectedOptions).map(o => o.value).filter(Boolean);
+                        for (const uid of ids) {
+                            await DCR.api("/system-request-approvers", { method: "POST", body: { userId: uid, systemId: sysId } });
+                        }
+                    }
                     close(); DCR.toast("สร้างระบบสำเร็จ", "success"); loadSystems();
                 }
             });
@@ -508,6 +516,13 @@
                 '<option value="true"' + (v === "true" ? " selected" : "") + '>ภายใน</option>' +
                 '<option value="false"' + (v === "false" ? " selected" : "") + '>ภายนอก</option>' +
                 '</select>';
+        }
+
+        function userMultiSelect(name, users) {
+            if (!users.length) return '<select name="' + name + '" multiple size="5" class="' + inputCls + '"><option value="">ไม่พบผู้ใช้</option></select>';
+            return '<select name="' + name + '" multiple size="5" class="' + inputCls + '">' +
+                users.map(u => '<option value="' + u.id + '">' + DCR.escapeHtml(u.fullName) + ' (' + DCR.escapeHtml(u.username) + ')</option>').join("") +
+                '</select><p class="mt-1 text-xs text-slate-400">กด Ctrl/Shift เพื่อเลือกหลายคน</p>';
         }
 
         function roleCheckboxes(selected) {
@@ -581,6 +596,18 @@
                     '<button type="button" data-soa-add class="' + B.primary + ' whitespace-nowrap">เพิ่ม</button>' +
                     '</div>' +
                     '<p class="mt-1 text-xs text-slate-400">เฉพาะผู้ใช้ที่มีบทบาท SYSTEM_OWNER · 1 ระบบต่อ 1 สาย มีได้หลายคน</p>' +
+                    '</div>' +
+                    '<div class="mt-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
+                    '<p class="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">ผู้อนุมัติคำร้อง (พิจารณารับคำร้อง)</p>' +
+                    '<div id="sra-list" class="mb-3 space-y-1 text-sm text-slate-500 dark:text-slate-400">กำลังโหลด…</div>' +
+                    '<div class="flex flex-col gap-2 sm:flex-row">' +
+                    '<select name="sraUser" class="' + inputCls + '">' +
+                    (allUsers.length ? '<option value="">— เลือกผู้ใช้ —</option>' + allUsers.map(u => '<option value="' + u.id + '">' + DCR.escapeHtml(u.fullName) + ' (' + DCR.escapeHtml(u.username) + ')</option>').join("")
+                        : '<option value="">ไม่พบผู้ใช้</option>') +
+                    '</select>' +
+                    '<button type="button" data-sra-add class="' + B.primary + ' whitespace-nowrap">เพิ่ม</button>' +
+                    '</div>' +
+                    '<p class="mt-1 text-xs text-slate-400">เลือกได้หลายคน · ไม่จำกัดบทบาท · ใช้พิจารณารับคำร้องแทน System Owner</p>' +
                     '</div>',
                 onSubmit: async function (form, close) {
                     await DCR.api("/systems/" + s.systemId, {
@@ -594,6 +621,7 @@
                 }
             });
             wireSoa(s.systemId);
+            wireApprovers(s.systemId);
         }
 
         function wireSoa(systemId) {
@@ -628,6 +656,41 @@
                     try {
                         await DCR.api("/system-owner-assignments", { method: "POST", body: { userId: userId, systemId: systemId, ownershipType: ownershipType } });
                         DCR.toast("เพิ่มการมอบหมายแล้ว", "success"); load();
+                    } catch (err) { DCR.toast(err.message, "error"); }
+                });
+            }
+            load();
+        }
+
+        function wireApprovers(systemId) {
+            const list = document.getElementById("sra-list");
+            if (!list) return;
+            function load() {
+                list.innerHTML = "กำลังโหลด…";
+                DCR.api("/system-request-approvers?systemId=" + systemId).then(function (rows) {
+                    if (!rows || !rows.length) { list.innerHTML = '<span class="text-slate-400">ยังไม่ได้กำหนดผู้อนุมัติคำร้อง</span>'; return; }
+                    list.innerHTML = rows.map(function (a) {
+                        return '<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 dark:border-slate-800">' +
+                            '<span class="truncate text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(a.userName || "—") + '</span>' +
+                            '<button type="button" data-sra-del="' + a.approverId + '" class="rounded-md border border-red-200 px-2 py-0.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300">ลบ</button></div>';
+                    }).join("");
+                    list.querySelectorAll("[data-sra-del]").forEach(function (b) {
+                        b.addEventListener("click", async function () {
+                            try { await DCR.api("/system-request-approvers/" + b.getAttribute("data-sra-del"), { method: "DELETE" }); DCR.toast("ลบผู้อนุมัติแล้ว", "success"); load(); }
+                            catch (err) { DCR.toast(err.message, "error"); }
+                        });
+                    });
+                }).catch(function () { list.innerHTML = '<span class="text-rose-500">โหลดไม่สำเร็จ</span>'; });
+            }
+            const addBtn = document.querySelector("#modal-root [data-sra-add]");
+            if (addBtn) {
+                addBtn.addEventListener("click", async function () {
+                    const form = addBtn.closest("form");
+                    const userId = form.sraUser.value;
+                    if (!userId) { DCR.toast("กรุณาเลือกผู้ใช้", "error"); return; }
+                    try {
+                        await DCR.api("/system-request-approvers", { method: "POST", body: { userId: userId, systemId: systemId } });
+                        DCR.toast("เพิ่มผู้อนุมัติคำร้องแล้ว", "success"); load();
                     } catch (err) { DCR.toast(err.message, "error"); }
                 });
             }

@@ -109,6 +109,8 @@ class ChangeRequestServiceImplTest {
 
     @Mock
     private com.wongsakronDBD.ChangeRequest.services.Impl.notification.NotificationRecipientResolver notificationRecipientResolver;
+    @Mock
+    private com.wongsakronDBD.ChangeRequest.services.SystemRequestApproverService systemRequestApproverService;
 
     @InjectMocks
     private ChangeRequestServiceImpl changeRequestService;
@@ -451,6 +453,49 @@ class ChangeRequestServiceImplTest {
 
         assertThatThrownBy(() -> changeRequestService.initialDecision(cr.getChangeId(), dto, svc))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void initialDecision_byRequestApprover_isAllowed() {
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        User approver = user("ผู้อนุมัติคำร้อง", Role.REQUESTER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setSystem(sys);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemRequestApproverService.isApprover(approver.getId(), sys.getSystemId())).thenReturn(true);
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        changeRequestService.initialDecision(cr.getChangeId(), dto, approver);
+
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+        assertThat(cr.getInitialDecision()).isEqualTo(InitialDecision.APPROVED);
+    }
+
+    @Test
+    void initialDecision_whenApproversConfigured_assignedSystemOwnerIsDenied() {
+        SystemsOwn sys = new SystemsOwn();
+        sys.setSystemId(UUID.randomUUID());
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        cr.setInitialDecision(InitialDecision.PENDING);
+        cr.setSystem(sys);
+        cr.setChangeCategory(ChangeCategory.HARDWARE);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(systemRequestApproverService.hasApprover(sys.getSystemId())).thenReturn(true);
+        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+
+        InitialDecisionDto dto = new InitialDecisionDto();
+        dto.setDecision(ApprovalDecision.APPROVED);
+
+        assertThatThrownBy(() -> changeRequestService.initialDecision(cr.getChangeId(), dto, so))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("ผู้อนุมัติคำร้อง");
     }
 
     @Test
