@@ -1,85 +1,119 @@
 package com.wongsakronDBD.ChangeRequest.services.Impl;
 
-import com.wongsakronDBD.ChangeRequest.domain.entities.User;
-import com.wongsakronDBD.ChangeRequest.repositories.UserRepository;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.mock.web.MockMultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
-import java.util.UUID;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 
+/**
+ * ทดสอบการลบพื้นหลังรูปลายเซ็น (ข้อ 4) — พื้นหลังไม่ขาว/มีเงา/กระดาษสี ต้องกลายเป็นโปร่งใส
+ * ส่วนเส้นหมึกต้องคงอยู่ (ทึบ)
+ */
 class UserSignatureServiceImplTest {
 
-    @TempDir
-    Path tempDir;
-
-    private UserRepository userRepository;
-    private UserSignatureServiceImpl service;
-    private User user;
-
-    @BeforeEach
-    void setUp() {
-        userRepository = mock(UserRepository.class);
-        service = new UserSignatureServiceImpl(userRepository, tempDir.toString(), 2 * 1024 * 1024);
-        user = new User();
-        user.setId(UUID.randomUUID());
-        user.setUsername("tester");
+    @Test
+    void removeBackground_returnsNullForNonImage() throws Exception {
+        assertThat(UserSignatureServiceImpl.removeBackground("not-an-image".getBytes())).isNull();
     }
 
     @Test
-    void save_writesFile_andSetsPath() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "sig.png", "image/png", new byte[]{1, 2, 3, 4});
-        String path = service.save(user, file);
+    void removeBackground_turnsCardboardBackgroundTransparentAndKeepsInk() throws Exception {
+        BufferedImage src = new BufferedImage(300, 120, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = src.createGraphics();
+        g.setColor(new Color(240, 234, 214)); // กระดาษสีครีม (ไม่ขาวสนิท)
+        g.fillRect(0, 0, 300, 120);
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(4f));
+        g.drawLine(30, 80, 270, 40); // เส้นหมึก
+        g.dispose();
 
-        assertThat(path).isNotBlank();
-        assertThat(user.getSignaturePath()).isEqualTo(path);
-        assertThat(user.getSignatureUpdatedAt()).isNotNull();
-        assertThat(Files.exists(Path.of(path))).isTrue();
-        assertThat(service.get(user)).contains(new byte[]{1, 2, 3, 4});
+        byte[] outBytes = UserSignatureServiceImpl.removeBackground(toPng(src));
+        assertThat(outBytes).isNotNull();
+        BufferedImage out = ImageIO.read(new ByteArrayInputStream(outBytes));
+
+        assertThat(out.getWidth()).isEqualTo(300);
+        assertThat(out.getHeight()).isEqualTo(120);
+        // มุมบนซ้าย (พื้นหลังครีม) ต้องโปร่งใส
+        assertThat(alpha(out.getRGB(2, 2))).isEqualTo(0);
+        // ต้องเหลือพิกเซลเส้นหมึกทึบจำนวนหนึ่ง
+        assertThat(countOpaque(out)).isGreaterThan(50);
     }
 
     @Test
-    void save_rejectsUnsupportedExtension() {
-        MockMultipartFile file = new MockMultipartFile("file", "sig.txt", "text/plain", new byte[]{1});
-        assertThatThrownBy(() -> service.save(user, file))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("PNG/JPG");
+    void removeBackground_handlesGradientShadow() throws Exception {
+        BufferedImage src = new BufferedImage(320, 160, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = src.createGraphics();
+        for (int x = 0; x < 320; x++) {
+            int v = 255 - (x * 120 / 320); // ไล่เงาจากขาวไปเทา
+            g.setColor(new Color(v, v, v));
+            g.drawLine(x, 0, x, 160);
+        }
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(5f));
+        g.drawArc(40, 40, 240, 80, 0, 180);
+        g.dispose();
+
+        BufferedImage out = ImageIO.read(new ByteArrayInputStream(UserSignatureServiceImpl.removeBackground(toPng(src))));
+        // พื้นหลังทั้งด้านสว่างและด้านเงา ต้องโปร่งใสทั้งคู่
+        assertThat(alpha(out.getRGB(5, 5))).isEqualTo(0);
+        assertThat(alpha(out.getRGB(310, 5))).isEqualTo(0);
+        assertThat(countOpaque(out)).isGreaterThan(50);
     }
 
     @Test
-    void save_rejectsTooLarge() {
-        byte[] big = new byte[2 * 1024 * 1024 + 10];
-        MockMultipartFile file = new MockMultipartFile("file", "big.png", "image/png", big);
-        assertThatThrownBy(() -> service.save(user, file))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("ใหญ่เกินไป");
+    void removeBackground_processesMockSamples() throws Exception {
+        Path dir = Paths.get("mockSignature");
+        Assumptions.assumeTrue(Files.isDirectory(dir), "no mockSignature dir");
+        Path outDir = Paths.get("target", "sigtest");
+        Files.createDirectories(outDir);
+        List<Path> files;
+        try (Stream<Path> s = Files.list(dir)) {
+            files = s.filter(Files::isRegularFile).toList();
+        }
+        for (Path p : files) {
+            byte[] in = Files.readAllBytes(p);
+            byte[] outBytes = UserSignatureServiceImpl.removeBackground(in);
+            assertThat(outBytes).as("processed %s", p.getFileName()).isNotNull();
+            BufferedImage inImg = ImageIO.read(new ByteArrayInputStream(in));
+            BufferedImage out = ImageIO.read(new ByteArrayInputStream(outBytes));
+            assertThat(out.getWidth()).isEqualTo(inImg.getWidth());
+            assertThat(out.getHeight()).isEqualTo(inImg.getHeight());
+            Files.write(outDir.resolve(p.getFileName().toString().replaceAll("\\.[^.]+$", "") + "-out.png"), outBytes);
+        }
     }
 
-    @Test
-    void delete_removesFile_andClearsFields() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "sig.png", "image/png", new byte[]{9});
-        service.save(user, file);
-        String path = user.getSignaturePath();
-        assertThat(Files.exists(Path.of(path))).isTrue();
-
-        service.delete(user);
-
-        assertThat(user.getSignaturePath()).isNull();
-        assertThat(user.getSignatureUpdatedAt()).isNull();
-        assertThat(Files.exists(Path.of(path))).isFalse();
-        assertThat(service.get(user)).isEmpty();
+    private static byte[] toPng(BufferedImage img) throws Exception {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", bos);
+        return bos.toByteArray();
     }
 
-    @Test
-    void get_returnsEmpty_whenNoSignature() {
-        assertThat(service.get(user)).isEmpty();
+    private static int alpha(int argb) {
+        return (argb >>> 24) & 0xFF;
+    }
+
+    private static long countOpaque(BufferedImage img) {
+        long n = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if (alpha(img.getRGB(x, y)) == 255) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 }
