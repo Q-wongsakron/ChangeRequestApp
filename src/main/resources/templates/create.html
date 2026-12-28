@@ -273,11 +273,9 @@
         const stdEl = el("standardPreApproved");
         stdEl.addEventListener("change", function () { state.standardPreApproved = stdEl.checked; });
 
-        /* systems (แสดงเฉพาะระบบที่อยู่ใน scope) */
-        DCR.api("/systems").then(function (systems) {
+        /* systems */        DCR.api("/systems").then(function (systems) {
             const sel = el("systemId");
-            const inScope = (systems || []).filter(function (s) { return s.inScope !== false; });
-            sel.innerHTML = '<option value="">— เลือกระบบที่เกี่ยวข้อง —</option>' + inScope.map(function (s) {
+            sel.innerHTML = '<option value="">— เลือกระบบที่เกี่ยวข้อง —</option>' + (systems || []).map(function (s) {
                 return '<option value="' + s.systemId + '">' + DCR.escapeHtml(s.name) + '</option>';
             }).join("");
         }).catch(function () {
