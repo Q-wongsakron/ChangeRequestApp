@@ -1064,7 +1064,7 @@ public class AuditReportPdfRenderer {
 
         // 770 = A4 แนวนอน (842) − ขอบซ้ายขวา 36
         final float[] cols = {84, 150, 70, 46, 58, 86, 56, 56, 84, 76};
-        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "Scope", "ประเภท", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
+        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "ขอบเขต", "ประเภท", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
         float margin = 36;
 
         Cur c = new Cur();
@@ -1663,7 +1663,7 @@ public class AuditReportPdfRenderer {
     private String[] rowValsFor(String tLabel, AuditItemDto it) {
         return new String[]{
                 safe(it.getChangeCode()), safe(it.getTitle()), safe(it.getSystemName()),
-                (it.getSystemInScope() == null ? "—" : (it.getSystemInScope() ? "ใน scope" : "นอก scope")),
+                (it.getSystemInScope() == null ? "—" : (it.getSystemInScope() ? "ภายใน" : "ภายนอก")),
                 tLabel,
                 statusLabel(it.getStatus()), it.getCreatedAt() != null ? D.format(it.getCreatedAt().toLocalDate()) : "—",
                 it.getClosedAt() != null ? D.format(it.getClosedAt().toLocalDate()) : "—",

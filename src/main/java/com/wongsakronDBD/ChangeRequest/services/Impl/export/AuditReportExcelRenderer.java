@@ -70,7 +70,7 @@ public class AuditReportExcelRenderer {
     private static final int BORDER = 0xE2E8F0;
 
     private static final String[] DETAIL_HEADERS = {
-            "เลขที่คำขอ", "Incident ID", "หัวข้อ", "เหตุผล", "ระบบ", "Scope", "ประเภท", "หมวด (HW/App)", "สถานะ", "ความเร่งด่วน", "ระดับผลกระทบ",
+            "เลขที่คำขอ", "Incident ID", "หัวข้อ", "เหตุผล", "ระบบ", "ขอบเขต", "ประเภท", "หมวด (HW/App)", "สถานะ", "ความเร่งด่วน", "ระดับผลกระทบ",
             "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ", "วันที่สร้าง", "วันที่ส่ง", "วันที่คาดว่าจะเสร็จ", "วันที่ปิด", "ระยะเวลาดำเนินการ (วัน)",
             "ผู้วิเคราะห์", "วันที่วิเคราะห์", "ผู้ลงนามทบทวน", "วันที่ลงนามทบทวน", "บันทึกทบทวน",
             "การอนุมัติ", "ผู้ดำเนินการ", "วันที่ดำเนินการ", "ผู้ลงนามรับทราบ", "วันที่รับทราบ", "อยู่ใน SLA หรือไม่"
@@ -368,7 +368,7 @@ public class AuditReportExcelRenderer {
             cell(row, c++, safe(x.getTitle()), st.body(alt, true));
             cell(row, c++, safe(x.getChangeReason()), st.body(alt, true));
             cell(row, c++, safe(x.getSystemName()), st.body(alt, false));
-            cell(row, c++, x.getSystemInScope() == null ? "" : (x.getSystemInScope() ? "ใน scope" : "นอก scope"), st.body(alt, false));
+            cell(row, c++, x.getSystemInScope() == null ? "" : (x.getSystemInScope() ? "ภายใน" : "ภายนอก"), st.body(alt, false));
             cell(row, c++, AuditTypeStats.label(typeKey), st.type(typeKey));
             cell(row, c++, x.getChangeCategory() == null ? "" : x.getChangeCategory().name(), st.body(alt, false));
             cell(row, c++, statusLabel(x.getStatus()), st.status(x.getStatus()));

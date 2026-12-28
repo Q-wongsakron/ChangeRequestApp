@@ -41,6 +41,7 @@
             <button data-tab="users" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ผู้ใช้งาน</button>
             <button data-tab="systems" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ระบบ</button>
             <button data-tab="notifications" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">การแจ้งเตือน</button>
+            <button data-tab="report-settings" class="admin-tab dcr-press rounded-full px-5 py-2 text-sm font-semibold transition">ตั้งค่ารายงาน</button>
         </div>
 
         <!-- Users panel -->
@@ -92,9 +93,9 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <select id="system-scope-filter" class="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
-                        <option value="all">ทุก scope</option>
-                        <option value="in">ใน scope</option>
-                        <option value="out">นอก scope</option>
+                        <option value="all">ทุกขอบเขต</option>
+                        <option value="in">ภายใน</option>
+                        <option value="out">ภายนอก</option>
                     </select>
                     <button id="add-system-btn" class="focus-ring dcr-press inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -117,6 +118,36 @@
                 </div>
             </div>
             <div id="notif-settings" class="space-y-4"></div>
+        </section>
+
+        <!-- Report settings panel -->
+        <section data-panel="report-settings" class="dcr-card mt-4 hidden bg-white p-6 dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+            <div class="mb-5 flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                </span>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white">ตั้งค่ารายงานรายเดือน</h2>
+                    <p class="text-xs text-slate-400">ชื่อ/ตำแหน่งผู้ลงนามท้ายรายงาน ตารางสรุปเหตุการณ์การเปลี่ยนแปลง ประจำเดือน</p>
+                </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ผู้จัดทำ — ชื่อ
+                    <input id="rs-signer1Name" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/>
+                </label>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ผู้จัดทำ — ตำแหน่ง
+                    <input id="rs-signer1Position" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/>
+                </label>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ผู้รับรอง — ชื่อ
+                    <input id="rs-signer2Name" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/>
+                </label>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">ผู้รับรอง — ตำแหน่ง
+                    <input id="rs-signer2Position" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"/>
+                </label>
+            </div>
+            <div class="mt-5">
+                <button id="rs-save" class="focus-ring dcr-press rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-hover">บันทึก</button>
+            </div>
         </section>
     </div>
 </main>
@@ -149,10 +180,39 @@
             E("admin-body").classList.remove("hidden");
             renderRoleFilter();
             loadUsers();
-            loadSystems();
-            loadNotifications();
-            wireTabs();
+        loadSystems();
+        loadNotifications();
+        wireTabs();
+        wireReportSettings();
         });
+
+        /* ---------- report settings (ชื่อผู้ลงนามรายงานรายเดือน) ---------- */
+        function wireReportSettings() {
+            const btn = E("rs-save");
+            if (!btn) return;
+            btn.addEventListener("click", async function () {
+                try {
+                    await DCR.api("/admin/report-settings", {
+                        method: "PUT", body: {
+                            signer1Name: E("rs-signer1Name").value.trim(),
+                            signer1Position: E("rs-signer1Position").value.trim(),
+                            signer2Name: E("rs-signer2Name").value.trim(),
+                            signer2Position: E("rs-signer2Position").value.trim()
+                        }
+                    });
+                    DCR.toast("บันทึกตั้งค่ารายงานสำเร็จ", "success");
+                } catch (e) { DCR.toast(e.message || "บันทึกไม่สำเร็จ", "error"); }
+            });
+        }
+        async function loadReportSettings() {
+            try {
+                const m = await DCR.api("/admin/report-settings");
+                E("rs-signer1Name").value = m.signer1Name || "";
+                E("rs-signer1Position").value = m.signer1Position || "";
+                E("rs-signer2Name").value = m.signer2Name || "";
+                E("rs-signer2Position").value = m.signer2Position || "";
+            } catch (e) { DCR.toast(e.message || "โหลดตั้งค่ารายงานไม่สำเร็จ", "error"); }
+        }
 
         /* ---------- tabs ---------- */
         function wireTabs() {
@@ -167,6 +227,7 @@
                     if (p.id === "admin-body") return;
                     p.classList.toggle("hidden", p.getAttribute("data-panel") !== name);
                 });
+                if (name === "report-settings" && typeof loadReportSettings === "function") { loadReportSettings(); }
             }
             tabs.forEach(function (t) { t.addEventListener("click", function () { activate(t.getAttribute("data-tab")); }); });
             activate("users");
@@ -374,7 +435,7 @@
                     '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">' +
                     '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>' +
                     '<p class="text-base font-extrabold text-slate-800 dark:text-white">' + DCR.escapeHtml(s.name) + '</p>' +
-                    ((s.inScope === false) ? '<span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">นอก scope</span>' : '<span class="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">ใน scope</span>') + '</div>' +
+                    ((s.inScope === false) ? '<span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">ภายนอก</span>' : '<span class="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-200">ภายใน</span>') + '</div>' +
                     '<p class="mt-3 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">' + DCR.escapeHtml(s.description || "—") + '</p>' +
                     '<div class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">' +
                     '<p class="text-slate-500 dark:text-slate-400">System Owner (Hardware): <span class="font-semibold text-slate-700 dark:text-slate-200">' + DCR.escapeHtml(hwTxt) + '</span></p>' +
@@ -400,7 +461,7 @@
                 title: "เพิ่มระบบใหม่", submitLabel: "สร้างระบบ",
                 body: fld("ชื่อระบบ", '<input name="name" class="' + inputCls + '" required/>', true) +
                     fld("คำอธิบาย", '<textarea name="description" rows="3" class="' + inputCls + '"></textarea>', false) +
-                    fld("ขอบเขต (Scope)", scopeSelect("inScope", true), false) +
+                    fld("ขอบเขต", scopeSelect("inScope", true), false) +
                     fld("System Owner (เดิม — ถ้ามี)", userSelect("systemOwnerId", so, null, false), false) +
                     fld("System Owner — Hardware (ถ้ามี)", userSelect("systemOwnerHwId", so, null, false), false) +
                     fld("System Owner — Application (ถ้ามี)", userSelect("systemOwnerAppId", so, null, false), false) +
@@ -444,8 +505,8 @@
         function scopeSelect(name, value) {
             const v = (value === false) ? "false" : "true";
             return '<select name="' + name + '" class="' + inputCls + '">' +
-                '<option value="true"' + (v === "true" ? " selected" : "") + '>อยู่ใน scope</option>' +
-                '<option value="false"' + (v === "false" ? " selected" : "") + '>อยู่นอก scope</option>' +
+                '<option value="true"' + (v === "true" ? " selected" : "") + '>ภายใน</option>' +
+                '<option value="false"' + (v === "false" ? " selected" : "") + '>ภายนอก</option>' +
                 '</select>';
         }
 
@@ -505,7 +566,7 @@
                 title: "แก้ไขระบบ: " + s.name, submitLabel: "บันทึก",
                 body: fld("ชื่อระบบ", '<input name="name" class="' + inputCls + '" value="' + DCR.escapeHtml(s.name || "") + '"/>', true) +
                     fld("คำอธิบาย", '<textarea name="description" rows="3" class="' + inputCls + '">' + DCR.escapeHtml(s.description || "") + '</textarea>', false) +
-                    fld("ขอบเขต (Scope)", scopeSelect("inScope", s.inScope), false) +
+                    fld("ขอบเขต", scopeSelect("inScope", s.inScope), false) +
                     fld("System Owner (เดิม — ถ้ามี)", userSelect("systemOwnerId", so, s.systemOwnerName, false), false) +
                     fld("Service Owner", userSelect("serviceOwnerId", vo, s.serviceOwnerName), true) +
                     '<div class="rounded-xl border border-slate-100 p-3 dark:border-slate-800">' +
