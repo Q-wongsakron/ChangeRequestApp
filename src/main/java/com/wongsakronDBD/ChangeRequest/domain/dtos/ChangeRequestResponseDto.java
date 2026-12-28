@@ -23,7 +23,12 @@ public class ChangeRequestResponseDto {
     private String incidentId;
     private String changeDetails;
     private String changeReason;
+    /** ค่าความเร่งด่วนที่มีผลใช้จริง = systemOwnerUrgency ?? requesterUrgency (ใช้แสดง/กรอง) */
     private UrgencyLevel urgency;
+    /** ความเร่งด่วนที่ผู้ยื่นคำขอระบุตอนยื่น (ฟอร์ม ส่วน ก) */
+    private UrgencyLevel requesterUrgency;
+    /** ความเร่งด่วนที่ System Owner พิจารณา (ค่าทางการ; ฟอร์ม ส่วน ข) */
+    private UrgencyLevel systemOwnerUrgency;
     private ImpactLevel impactLevel;
     private ChangeType changeType;
     private ChangeCategory changeCategory;
@@ -63,7 +68,6 @@ public class ChangeRequestResponseDto {
     private Boolean canEditAny;
     private Boolean canCancel;
     private Boolean canResubmit;
-    private Boolean canClassify;
     private Boolean canAnalyze;
     private Boolean canReview;
     private Boolean canApprove;

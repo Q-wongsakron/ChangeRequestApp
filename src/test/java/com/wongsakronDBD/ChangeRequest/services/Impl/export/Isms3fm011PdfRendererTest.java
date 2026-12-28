@@ -133,7 +133,8 @@ class Isms3fm011PdfRendererTest {
         cr.setChangeCode("CR-2026-0001");
         cr.setIncidentId("INC-2569-0042");
         cr.setRequester(user("สมชาย ผู้ขอ", "นักวิเคราะห์ระบบ"));
-        cr.setUrgencyLevel(UrgencyLevel.URGENT);
+        cr.setRequesterUrgency(UrgencyLevel.URGENT);
+        cr.setSystemOwnerUrgency(UrgencyLevel.URGENT);
         cr.setExpectedCompletionData(LocalDate.of(2026, 12, 1));
         cr.setStatus(status);
         cr.setSubmittedAt(LocalDateTime.of(2026, 11, 17, 9, 15));

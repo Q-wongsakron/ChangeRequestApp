@@ -20,7 +20,10 @@ public class ChangeRequestMapper {
         dto.setIncidentId(entity.getIncidentId());
         dto.setChangeDetails(entity.getChangeDetails());
         dto.setChangeReason(entity.getChangeReason());
-        dto.setUrgency(entity.getUrgencyLevel());
+        dto.setRequesterUrgency(entity.getRequesterUrgency());
+        dto.setSystemOwnerUrgency(entity.getSystemOwnerUrgency());
+        // ค่าที่มีผลใช้จริง: ความเร่งด่วนทางการของ System Owner ถ้ามี ไม่งั้นใช้ของผู้ยื่น
+        dto.setUrgency(entity.getSystemOwnerUrgency() != null ? entity.getSystemOwnerUrgency() : entity.getRequesterUrgency());
         dto.setImpactLevel(entity.getImpactLevel());
         dto.setChangeType(entity.getChangeType());
         dto.setChangeCategory(entity.getChangeCategory());
@@ -82,7 +85,7 @@ public class ChangeRequestMapper {
         entity.setChangeDetails(dto.getChangeDetails());
         entity.setChangeReason(dto.getChangeReason());
         entity.setIncidentId(dto.getIncidentId());
-        entity.setUrgencyLevel(dto.getUrgency());
+        entity.setRequesterUrgency(dto.getUrgency());
         entity.setChangeCategory(dto.getChangeCategory());
         entity.setExternalRequester(Boolean.TRUE.equals(dto.getExternalRequester()));
         entity.setExternalRequesterName(dto.getExternalRequesterName());

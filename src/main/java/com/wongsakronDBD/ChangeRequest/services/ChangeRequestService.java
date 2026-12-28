@@ -17,7 +17,7 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto getById(UUID id, User currentUser);
     ChangeRequestResponseDto update(UUID id, ChangeRequestUpdateDto dto, User currentUser);
     ChangeRequestResponseDto submit(UUID id, ChangeRequestSubmitDto dto,User currentUser);
-    ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser);
+    // หมายเหตุ: ขั้น "classify" ถูกยุบรวมเข้ากับ submitImpactAnalysis (System Owner จัดระดับ + วิเคราะห์ผลกระทบในขั้นเดียว)
 
     // พิจารณารับคำร้องเบื้องต้น (Initial Approval): SUBMITTED → (APPROVE) คงสถานะ / (REJECT) → REJECTED
     ChangeRequestResponseDto initialDecision(UUID id, InitialDecisionDto dto, User currentUser);

@@ -349,7 +349,10 @@
                 infoRow("เลขที่คำขอ", DCR.escapeHtml(req.changeCode || "—")) +
                 infoRow("เลขอ้างอิงเหตุการณ์ (Incident ID)", DCR.escapeHtml(req.incidentId || "—")) +
                 infoRow("สถานะ", DCR.statusPill(req.status)) +
-                infoRow("ความเร่งด่วน", DCR.urgencyPill(req.urgency)) +
+                infoRow("ความเร่งด่วน",
+                    DCR.urgencyPill(req.urgency) +
+                    (!req.systemOwnerUrgency && req.requesterUrgency
+                        ? ' <span class="ml-1 text-[11px] font-normal text-slate-400">(เสนอโดยผู้ยื่นคำขอ)</span>' : "")) +
                 infoRow("ประเภทการเปลี่ยนแปลง", req.changeType ? DCR.escapeHtml(DCR.CHANGE_TYPE_LABELS[req.changeType] || req.changeType) : "—") +
                 infoRow("หมวดการเปลี่ยนแปลง", req.changeCategory ? (req.changeCategory === "HARDWARE" ? "Hardware" : "Application") : "—") +
                 infoRow("ระดับผลกระทบ", req.impactLevel ? DCR.escapeHtml(DCR.IMPACT_LABELS[req.impactLevel] || req.impactLevel) : "—") +
@@ -384,8 +387,8 @@
         const STEP_DEFS = [
             ["SUBMITTED", "ส่งคำขอ"],
             ["INITIAL_APPROVAL", "พิจารณารับคำร้อง"],
-            ["SCREENING", "จัดประเภท & จัดระดับ"],
-            ["PENDING_REVIEW", "วิเคราะห์ผลกระทบ + มอบหมาย"],
+            ["SCREENING", "จัดประเภท & วิเคราะห์ผลกระทบ"],
+            ["PENDING_REVIEW", "รอ CM ลงนามทบทวน"],
             ["PENDING_APPROVAL", "รอการอนุมัติ"],
             ["APPROVED", "อนุมัติแล้ว"],
             ["IN_PROGRESS", "ดำเนินการ + ทดสอบ"],
@@ -1752,11 +1755,10 @@
             const add = function (bucket, action, label, hint) { bucket.push({ action: action, label: label, hint: hint }); };
 
             // ใช้สิทธิ์ที่ backend คำนวณมาให้ (source of truth) แทนการเดาจาก role ฝั่ง client
-            // ขั้นพิจารณารับคำร้องเบื้องต้น (คนละ action กับ classify)
-            if (req.canInitialDecide) add(primary, "initial-approve", "อนุมัติรับคำร้อง", "พิจารณารับคำร้องเบื้องต้น — อนุมัติเพื่อเข้าสู่ขั้นจัดประเภท");
-            // ขั้นตอนถัดไป (primary)
-            if (req.canClassify) add(primary, "classify", "จัดประเภท & วิเคราะห์", "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง");
-            if (req.canAnalyze && s === "SCREENING") add(primary, "impact", "บันทึกผลวิเคราะห์ + มอบหมาย", "กรอกผลกระทบ/แผน และเลือกผู้รับผิดชอบ (Assignee)");
+            // ขั้นพิจารณารับคำร้องเบื้องต้น
+            if (req.canInitialDecide) add(primary, "initial-approve", "อนุมัติรับคำร้อง", "พิจารณารับคำร้องเบื้องต้น — อนุมัติเพื่อเข้าสู่ขั้นวิเคราะห์ผลกระทบ");
+            // ขั้นตอนถัดไป (primary) — ขั้น "จัดประเภท" ถูกยุบรวมเข้ากับการวิเคราะห์ผลกระทบ+มอบหมายแล้ว
+            if (req.canAnalyze && s === "SCREENING") add(primary, "impact", "จัดประเภท & วิเคราะห์ผลกระทบ + มอบหมาย", "กำหนดระดับ/ความเร่งด่วน/ประเภท แล้วเลือกผู้รับผิดชอบ (Assignee)");
             if (req.canReview) add(primary, "review", "ลงนามทบทวน (Change Manager)", "ลงนามทบทวนผลวิเคราะห์ แล้วส่งให้ Service Owner อนุมัติ");
             if (req.canApprove) add(primary, "decide", req.requiresCabApproval ? "พิจารณาอนุมัติ (CAB)" : "พิจารณาอนุมัติ", "อนุมัติหรือไม่อนุมัติคำร้อง");
             if (req.canExecute) add(primary, "execution", "บันทึกผลการดำเนินงาน", "บันทึกผล + แนบหลักฐานผลทดสอบ");
@@ -1967,7 +1969,6 @@
             });
             if (action === "initial-approve") return modalInitialDecision(true);
             if (action === "initial-reject") return modalInitialDecision(false);
-            if (action === "classify") return modalClassify();
             if (action === "impact") return modalImpact();
             if (action === "review") return modalReview();
             if (action === "decide") return modalDecide();
@@ -2029,7 +2030,7 @@
                     }
                 });
                 const u = document.querySelector('#modal-root select[name="urgency"]');
-                if (u && REQ.urgency) u.value = REQ.urgency;
+                if (u && REQ.requesterUrgency) u.value = REQ.requesterUrgency;
             }).catch(function (err) { DCR.toast(err.message, "error"); });
         }
 
@@ -2212,7 +2213,7 @@
                 draftKey: "initial-decision",
                 submitLabel: approve ? "ยืนยันอนุมัติ" : "ยืนยันไม่อนุมัติ",
                 body: '<p class="text-sm text-slate-600">' +
-                    (approve ? "ยืนยันรับคำร้องนี้เข้าสู่ขั้น “จัดประเภท & จัดระดับ”"
+                    (approve ? "ยืนยันรับคำร้องนี้เข้าสู่ขั้น “วิเคราะห์ผลกระทบ & จัดประเภท”"
                              : "ยืนยันไม่อนุมัติคำร้องนี้ — คำร้องจะจบการดำเนินการทันที") + '</p>' +
                     fld(approve ? "หมายเหตุ (ถ้ามี)" : "เหตุผลในการไม่อนุมัติ", textarea("note", approve ? "เช่น รับเข้าพิจารณา" : "ระบุเหตุผล"), !approve),
                 onSubmit: async function (form, close) {
@@ -2225,20 +2226,6 @@
                     close();
                     DCR.toast(approve ? "อนุมัติรับคำร้องแล้ว" : "ไม่อนุมัติรับคำร้องแล้ว", approve ? "success" : "error");
                     reload();
-                }
-            });
-        }
-
-        function modalClassify() {
-            modal({
-                title: "จัดประเภทการเปลี่ยนแปลง", submitLabel: "บันทึกการจัดประเภท",
-                draftKey: "classify",
-                body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
-                    fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true), true) +
-                        fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true), true),
-                onSubmit: async function (form, close) {
-                    await DCR.api("/change-requests/" + id + "/classify", { method: "POST", body: { impactLevel: form.impactLevel.value, changeType: form.changeType.value } });
-                    close(); DCR.toast("จัดประเภทสำเร็จ", "success"); reload();
                 }
             });
         }
@@ -2269,6 +2256,9 @@
                     title: editMode ? "แก้ไขผลวิเคราะห์ผลกระทบ" : "วิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบ", submitLabel: "บันทึกผลวิเคราะห์",
                     draftKey: "impact",
                     body: roField("ประเภทงาน (Hardware/Application) - จากผู้ร้องขอ", domainLabel()) +
+                        fld("ระดับผลกระทบ (Impact Level)", select("impactLevel", [["MEDIUM", "ปานกลาง"], ["HIGH", "สูง"]], true, REQ.impactLevel), true) +
+                        fld("ความเร่งด่วนที่พิจารณา (System Owner)", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], true, REQ.requesterUrgency), true) +
+                        fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true, REQ.changeType), true) +
                         fld("ระบบ/บริการที่ได้รับผลกระทบ", textarea("affectSystems", "", d.affectedSystems), true) +
                         fld("ความเสี่ยง/จุดอ่อน", textarea("risks", "", d.risks), true) +
                         fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures", "", d.mitigationMeasures), true) +
@@ -2299,6 +2289,9 @@
                         await DCR.api("/change-requests/" + id + "/system-analysis", {
                             method: "POST", body: {
                                 systemCategory: deriveSystemCategory(),
+                                impactLevel: form.impactLevel.value,
+                                urgency: form.urgency.value,
+                                changeType: form.changeType.value,
                                 affectSystems: form.affectSystems.value, risks: form.risks.value,
                                 mitigationMeasures: form.mitigationMeasures.value,
                                 hasChangePlan: form.hasChangePlan.value === "true",

@@ -59,9 +59,11 @@ public class ChangeRequest {
     @JoinColumn(name = "system_id")
     private SystemsOwn system;
 
+    // ระดับความเร่งด่วนที่ "System Owner" พิจารณา (ค่าทางการ ใช้ขับเคลื่อน workflow/แสดงผล)
+    // NOTE: คงชื่อคอลัมน์เดิม urgency_level เพื่อไม่ให้ข้อมูลเก่าหาย (ค่าเดิม = ความเร่งด่วนทางการ)
     @Enumerated(EnumType.STRING)
     @Column(name = "urgency_level")
-    private UrgencyLevel urgencyLevel;
+    private UrgencyLevel systemOwnerUrgency;
 
     @Column(name = "expected_completion_date")
     private LocalDate expectedCompletionData;
@@ -174,8 +176,7 @@ public class ChangeRequest {
     @Column(name = "requester_notified_at")
     private LocalDateTime requesterNotifiedAt;
 
-    // ระดับความเร่งด่วนที่ผู้ร้องขอระบุไว้ตั้งแต่หน้า 1 (เก็บค่าเดิมไว้)
-    // ส่วน urgencyLevel อาจถูกปรับได้โดยผู้ดูแลระบบ/Change Manager ในขั้น classify (หน้า 2)
+    // ระดับความเร่งด่วนที่ "ผู้ร้องขอ" ระบุไว้ตั้งแต่หน้า 1 (แสดงในฟอร์ม ส่วน ก) — ไม่ถูกแก้ทับ
     @Enumerated(EnumType.STRING)
     @Column(name = "requester_urgency")
     private UrgencyLevel requesterUrgency;

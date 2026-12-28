@@ -248,7 +248,7 @@ public class DataSeeder implements CommandLineRunner {
         cr.setRequester(requester);
         cr.setSystem(system);
         cr.setChangeCategory(cat);
-        cr.setUrgencyLevel(urg);
+        cr.setSystemOwnerUrgency(urg);
         cr.setRequesterUrgency(urg);
         cr.setImpactLevel(imp);
         cr.setChangeType(type);

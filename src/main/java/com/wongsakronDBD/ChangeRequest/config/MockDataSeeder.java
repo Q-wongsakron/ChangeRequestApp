@@ -352,9 +352,9 @@ public class MockDataSeeder implements CommandLineRunner {
         cr.setSystem(system);
         cr.setChangeCategory(cat);
         cr.setChangeType(type);
-        cr.setUrgencyLevel(type == ChangeType.EMERGENCY ? UrgencyLevel.URGENT
+        cr.setRequesterUrgency(type == ChangeType.EMERGENCY ? UrgencyLevel.URGENT
                 : (rnd.nextInt(100) < 30 ? UrgencyLevel.URGENT : UrgencyLevel.NON_URGENT));
-        cr.setRequesterUrgency(cr.getUrgencyLevel());
+        cr.setSystemOwnerUrgency(cr.getRequesterUrgency());
         cr.setImpactLevel(impactFor(type));
         cr.setRequiresCabApproval(type == ChangeType.MAJOR);
         cr.setStandardPreApproved(type == ChangeType.STANDARD);

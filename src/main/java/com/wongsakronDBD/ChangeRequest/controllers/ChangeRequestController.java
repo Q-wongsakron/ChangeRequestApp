@@ -119,17 +119,6 @@ public class ChangeRequestController {
         return ResponseEntity.ok(changeRequestService.initialDecision(id, dto, currentUser));
     }
 
-    @PostMapping("/{id}/classify")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
-    public ResponseEntity<ChangeRequestResponseDto> classify(
-            @PathVariable UUID id,
-            @Valid @RequestBody ChangeRequestClassifyDto dto,
-            @AuthenticationPrincipal UserDetails userDetails
-    ){
-        User currentUser = getCurrentUser(userDetails);
-        return ResponseEntity.ok(changeRequestService.classify(id, dto, currentUser));
-    }
-
     private User getCurrentUser(UserDetails userDetails) {
         return userRepository.findByUsername(userDetails.getUsername()).orElseThrow(() -> new RuntimeException("ไม่พบผู้ใช้งาน"));
     }

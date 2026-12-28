@@ -4,7 +4,6 @@ import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalDecisionDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditFilterDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditSummaryDto;
-import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestClassifyDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCloseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultDto;
@@ -31,6 +30,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.Role;
 import com.wongsakronDBD.ChangeRequest.mappers.ApprovalMapper;
 import com.wongsakronDBD.ChangeRequest.mappers.ChangeRequestMapper;
@@ -339,50 +339,58 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void classify_whenNotAssigned_isRejected() {
+    void impactAnalysis_whenNotAssigned_isRejected() {
         User so = user("System Owner", Role.SYSTEM_OWNER);
         SystemsOwn sys = new SystemsOwn();
         sys.setSystemId(UUID.randomUUID());
-        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
         cr.setChangeCategory(ChangeCategory.HARDWARE);
         cr.setSystem(sys);
 
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
         when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(false);
 
-        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setImpactLevel(ImpactLevel.MEDIUM);
         dto.setChangeType(ChangeType.MINOR);
 
-        assertThatThrownBy(() -> changeRequestService.classify(cr.getChangeId(), dto, so))
+        assertThatThrownBy(() -> changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, so))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    void classify_whenAssigned_isAllowed() {
+    void impactAnalysis_minor_setsUrgencyAndMovesToPendingReview() {
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
         User so = user("System Owner", Role.SYSTEM_OWNER);
-        SystemsOwn sys = new SystemsOwn();
-        sys.setSystemId(UUID.randomUUID());
-        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
-        cr.setChangeCategory(ChangeCategory.HARDWARE);
-        cr.setSystem(sys);
+        withSystem(cr, so, so);
 
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
-        when(systemOwnerAssignmentService.isAssigned(so.getId(), sys.getSystemId(), ChangeCategory.HARDWARE)).thenReturn(true);
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.empty());
+        when(impactAnalysisRepository.save(any(ImpactAnalyses.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(impactAnalysisMapper.toDto(any(ImpactAnalyses.class))).thenReturn(new ImpactAnalysisResponseDto());
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(so);
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
         when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
 
-        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setImpactLevel(ImpactLevel.MEDIUM);
+        dto.setUrgency(UrgencyLevel.URGENT);
         dto.setChangeType(ChangeType.MINOR);
+        dto.setHasChangePlan(false);
+        dto.setHasBackupPlan(false);
+        dto.setHasRollBackPlan(false);
 
-        changeRequestService.classify(cr.getChangeId(), dto, so);
+        changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, so);
 
-        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.PENDING_REVIEW);
+        assertThat(cr.getImpactLevel()).isEqualTo(ImpactLevel.MEDIUM);
+        assertThat(cr.getSystemOwnerUrgency()).isEqualTo(UrgencyLevel.URGENT);
     }
 
     @Test
-    void initialDecision_approve_keepsSubmitted_andSetsApproved() {
+    void initialDecision_approve_movesToScreening_andSetsApproved() {
         User cm = user("Change Manager", Role.CHANGE_MANAGER);
         ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
         cr.setInitialDecision(InitialDecision.PENDING);
@@ -396,7 +404,8 @@ class ChangeRequestServiceImplTest {
         changeRequestService.initialDecision(cr.getChangeId(), dto, cm);
 
         assertThat(cr.getInitialDecision()).isEqualTo(InitialDecision.APPROVED);
-        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SUBMITTED);
+        // ยุบรวมขั้น classify: อนุมัติรับคำร้อง → เข้าสู่ขั้นวิเคราะห์ผลกระทบ (SCREENING) ทันที
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SCREENING);
     }
 
     @Test
@@ -446,19 +455,18 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void classify_beforeInitialApproval_isRejected() {
-        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+    void impactAnalysis_whenNotScreening_isRejected() {
+        User so = user("System Owner", Role.SYSTEM_OWNER);
         ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
-        cr.setInitialDecision(InitialDecision.PENDING);
+        withSystem(cr, so, so);
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
 
-        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
-        dto.setImpactLevel(ImpactLevel.MEDIUM);
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setChangeType(ChangeType.MINOR);
 
-        assertThatThrownBy(() -> changeRequestService.classify(cr.getChangeId(), dto, cm))
+        assertThatThrownBy(() -> changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, so))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("พิจารณารับคำร้อง");
+                .hasMessageContaining("จัดประเภท");
     }
 
     @Test
@@ -517,43 +525,62 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
-    void classify_major_setsCabApprovalFlagAndEntersMajorWorkflow() {
-        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
-        User actor = user("Change Manager", Role.CHANGE_MANAGER);
+    void impactAnalysis_major_setsCabApprovalFlagAndEntersMajorWorkflow() {
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
+        User actor = user("System Owner", Role.SYSTEM_OWNER);
         withSystem(cr, actor, actor);
 
-        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setImpactLevel(ImpactLevel.HIGH);
         dto.setChangeType(ChangeType.MAJOR);
+        dto.setHasChangePlan(false);
+        dto.setHasBackupPlan(false);
+        dto.setHasRollBackPlan(false);
 
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
-        when(changeRequestRepository.save(cr)).thenReturn(cr);
-        when(changeRequestMapper.toDto(cr)).thenReturn(new ChangeRequestResponseDto());
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.empty());
+        when(impactAnalysisRepository.save(any(ImpactAnalyses.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(impactAnalysisMapper.toDto(any(ImpactAnalyses.class))).thenReturn(new ImpactAnalysisResponseDto());
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(actor);
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
         when(majorChangeWorkflow.initialStatus()).thenReturn(ChangeStatus.CAB_MEETING_SCHEDULED);
 
-        changeRequestService.classify(cr.getChangeId(), dto, actor);
+        changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, actor);
 
         assertThat(cr.getRequiresCabApproval()).isTrue();
         assertThat(cr.getStatus()).isEqualTo(ChangeStatus.CAB_MEETING_SCHEDULED);
     }
 
     @Test
-    void classify_minor_doesNotRequireCab() {
-        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+    void impactAnalysis_minor_doesNotRequireCab() {
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
         User actor = user("System Owner", Role.SYSTEM_OWNER);
         withSystem(cr, actor, actor);
 
-        ChangeRequestClassifyDto dto = new ChangeRequestClassifyDto();
+        ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setImpactLevel(ImpactLevel.MEDIUM);
         dto.setChangeType(ChangeType.MINOR);
+        dto.setHasChangePlan(false);
+        dto.setHasBackupPlan(false);
+        dto.setHasRollBackPlan(false);
 
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
-        when(changeRequestRepository.save(cr)).thenReturn(cr);
-        when(changeRequestMapper.toDto(cr)).thenReturn(new ChangeRequestResponseDto());
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.empty());
+        when(impactAnalysisRepository.save(any(ImpactAnalyses.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(impactAnalysisMapper.toDto(any(ImpactAnalyses.class))).thenReturn(new ImpactAnalysisResponseDto());
+        ChangeRequestAssignee link = new ChangeRequestAssignee();
+        link.setChangeRequest(cr);
+        link.setUser(actor);
+        when(changeRequestAssigneeRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(List.of(link));
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        changeRequestService.classify(cr.getChangeId(), dto, actor);
+        changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, actor);
 
         assertThat(cr.getRequiresCabApproval()).isFalse();
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.PENDING_REVIEW);
     }
 
     @Test
@@ -712,6 +739,7 @@ class ChangeRequestServiceImplTest {
 
         ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setHasChangePlan(false);
+        dto.setHasBackupPlan(false);
         dto.setHasRollBackPlan(false);
 
         assertThatThrownBy(() -> changeRequestService.submitImpactAnalysis(cr.getChangeId(), dto, actor))
@@ -1021,6 +1049,7 @@ class ChangeRequestServiceImplTest {
         ImpactAnalysisDto dto = new ImpactAnalysisDto();
         dto.setHasBackupPlan(false);
         dto.setHasChangePlan(false);
+        dto.setHasBackupPlan(false);
         dto.setHasRollBackPlan(false);
         dto.setKeepStatus(true); // โหมดแก้ไขของ ADMIN
 

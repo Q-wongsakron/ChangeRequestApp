@@ -142,11 +142,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanEditAny(admin);
         dto.setCanCancel((s == ChangeStatus.DRAFT || s == ChangeStatus.SUBMITTED) && (owner || admin));
         dto.setCanResubmit(s == ChangeStatus.REJECTED && (owner || admin));
-        boolean initialApprovedOrLegacy = cr.getInitialDecision() == null || cr.getInitialDecision() == InitialDecision.APPROVED;
         boolean initialPending = cr.getInitialDecision() == InitialDecision.PENDING;
         // พิจารณารับคำร้องเบื้องต้น (CM / System Owner ที่มอบหมาย / ADMIN)
         dto.setCanInitialDecide(s == ChangeStatus.SUBMITTED && initialPending && (cm || sysOwner || admin));
-        dto.setCanClassify(s == ChangeStatus.SUBMITTED && initialApprovedOrLegacy && (sysOwner || cm || admin));
         dto.setInitialDecision(cr.getInitialDecision());
         dto.setRejectedStage(cr.getRejectedStage());
         dto.setInitialDecisionNote(cr.getInitialDecisionNote());
@@ -216,7 +214,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if(dto.getChangeDetails() != null) cr.setChangeDetails(dto.getChangeDetails());
         if(dto.getChangeReason() != null) cr.setChangeReason(dto.getChangeReason());
         if(dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
-        if(dto.getUrgency() != null) cr.setUrgencyLevel(dto.getUrgency());
+        if(dto.getUrgency() != null) cr.setRequesterUrgency(dto.getUrgency());
         if(dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
         if(dto.getStandardPreApproved() != null) cr.setStandardPreApproved(dto.getStandardPreApproved());
         if(dto.getSystemId() != null){
@@ -263,7 +261,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         }
 
         cr.setChangeDetails(dto.getChangeDetails());
-        cr.setUrgencyLevel(dto.getUrgency());
         cr.setRequesterUrgency(dto.getUrgency());
         cr.setSystem(system);
         // อย่าเซ็ตทับเป็น null ถ้าไม่ส่งค่ามา (ค่าที่บันทึกไว้ตอนขั้นก่อนหน้าต้องคงอยู่)
@@ -371,9 +368,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeStatus oldStatus = cr.getStatus();
         if (dto.getDecision() == ApprovalDecision.APPROVED) {
             cr.setInitialDecision(InitialDecision.APPROVED);
+            // อนุมัติรับคำร้อง → เข้าสู่ขั้นที่ System Owner วิเคราะห์ผลกระทบ + จัดระดับ + มอบหมาย
+            // (เดิมมีขั้น "classify" แยก ถูกยุบรวมเข้ากับขั้นวิเคราะห์ผลกระทบแล้ว)
+            cr.setStatus(ChangeStatus.SCREENING);
             ChangeRequest saved = changeRequestRepository.save(cr);
-            statusHistoryService.record(saved, oldStatus, ChangeStatus.SUBMITTED, currentUser,
-                    "พิจารณารับคำร้องเบื้องต้น: อนุมัติ");
+            statusHistoryService.record(saved, oldStatus, ChangeStatus.SCREENING, currentUser,
+                    "พิจารณารับคำร้องเบื้องต้น: อนุมัติ — เข้าสู่การวิเคราะห์ผลกระทบและจัดระดับ");
             return changeRequestMapper.toDto(saved);
         }
         cr.setInitialDecision(InitialDecision.REJECTED);
@@ -382,74 +382,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest saved = changeRequestRepository.save(cr);
         statusHistoryService.record(saved, oldStatus, ChangeStatus.REJECTED, currentUser,
                 "พิจารณารับคำร้องเบื้องต้น: ไม่อนุมัติ เหตุผล: " + dto.getNote());
-        return changeRequestMapper.toDto(saved);
-    }
-
-    @Override
-    public ChangeRequestResponseDto classify(UUID id, ChangeRequestClassifyDto dto, User currentUser) {
-        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
-
-        if(!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.SUBMITTED){
-            throw new IllegalStateException("คำร้องนี้ต้องถูกส่งก่อนจึงจะจัดประเภทได้");
-        }
-        // ต้องผ่านการพิจารณารับคำร้องเบื้องต้น (อนุมัติ) ก่อน (NULL = คำร้องเก่า ถือว่าผ่านแล้ว)
-        if (cr.getInitialDecision() != null && cr.getInitialDecision() != InitialDecision.APPROVED) {
-            throw new IllegalStateException("ต้องพิจารณารับคำร้องเบื้องต้น (อนุมัติ) ก่อนจึงจะจัดประเภทได้");
-        }
-        // ===== จุดแยกเส้นทางเดียว =====
-        // MAJOR: Change Manager; EMERGENCY: Change Manager หรือ System Owner; อื่น ๆ: System Owner ของระบบ+สาย
-        if (dto.getChangeType() == ChangeType.MAJOR) {
-            if (!hasRole(currentUser, Role.CHANGE_MANAGER) && !hasRole(currentUser, Role.ADMIN)) {
-                throw new AccessDeniedException("จัดประเภทเป็น Major ได้เฉพาะ Change Manager เท่านั้น");
-            }
-        } else if (dto.getChangeType() == ChangeType.EMERGENCY) {
-            if (!hasRole(currentUser, Role.CHANGE_MANAGER) && !hasRole(currentUser, Role.SYSTEM_OWNER)
-                    && !hasRole(currentUser, Role.ADMIN)) {
-                throw new AccessDeniedException("จัดประเภทเป็น Emergency ได้เฉพาะ Change Manager หรือ System Owner เท่านั้น");
-            }
-        } else {
-            requireSystemOwner(cr, currentUser);
-        }
-
-        cr.setImpactLevel(dto.getImpactLevel());
-        cr.setChangeType(dto.getChangeType());
-
-        // เก็บความเร่งด่วนเดิมที่ผู้ร้องขอระบุไว้ (หน้า 1) ก่อนพิจารณาครั้งแรก
-        if (cr.getRequesterUrgency() == null) {
-            cr.setRequesterUrgency(cr.getUrgencyLevel());
-        }
-        // ผู้ดูแลระบบ/Change Manager สามารถปรับระดับความเร่งด่วนได้ในขั้นนี้ (หน้า 2)
-        if (dto.getUrgency() != null) {
-            cr.setUrgencyLevel(dto.getUrgency());
-        }
-
-        // เฉพาะ MAJOR ที่อนุมัติโดย CAB; EMERGENCY ใช้ Service Owner (ไม่ใช่ CAB)
-        boolean major = dto.getChangeType() == ChangeType.MAJOR;
-        boolean emergency = dto.getChangeType() == ChangeType.EMERGENCY;
-        cr.setRequiresCabApproval(major);
-
-        ChangeStatus oldStatus = cr.getStatus();
-        // ===== จุดแยกเส้นทางเดียวของระบบ =====
-        ChangeStatus next;
-        if (major) {
-            next = majorChangeWorkflow.initialStatus();
-        } else if (emergency) {
-            next = emergencyChangeWorkflow.initialStatus();
-        } else {
-            next = ChangeStatus.SCREENING;
-        }
-        cr.setStatus(next);
-
-        ChangeRequest saved = changeRequestRepository.save(cr);
-        String note;
-        if (major) {
-            note = "จัดประเภท Major (ISMS-3FM-011) — เริ่มขั้นตอน CAB";
-        } else if (emergency) {
-            note = "จัดประเภท Emergency (ISMS 2569-V1.0) — เริ่มขั้นตอน Emergency";
-        } else {
-            note = "กำหนดระดับผลกระทบและประเภทการเปลี่ยนแปลง";
-        }
-        statusHistoryService.record(saved, oldStatus, next, currentUser, note);
         return changeRequestMapper.toDto(saved);
     }
 
@@ -682,7 +614,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setChangeType(cr.getChangeType());
         dto.setChangeCategory(cr.getChangeCategory());
         dto.setImpactLevel(cr.getImpactLevel());
-        dto.setUrgency(cr.getUrgencyLevel());
+        dto.setUrgency(cr.getSystemOwnerUrgency() != null ? cr.getSystemOwnerUrgency() : cr.getRequesterUrgency());
         dto.setSystemName(cr.getSystem() != null ? cr.getSystem().getName() : null);
         dto.setRequesterName(cr.getRequester() != null ? cr.getRequester().getFullName() : null);
         dto.setChangeDetails(cr.getChangeDetails());
@@ -751,7 +683,11 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 ps.add(root.get("changeCategory").in(filter.getChangeCategories()));
             }
             if (filter.getUrgencies() != null && !filter.getUrgencies().isEmpty()) {
-                ps.add(root.get("urgencyLevel").in(filter.getUrgencies()));
+                // ความเร่งด่วนที่มีผลจริง: ใช้ค่าทางการของ System Owner ถ้ามี ไม่งั้น fallback ของผู้ยื่น
+                ps.add(cb.or(
+                        root.get("systemOwnerUrgency").in(filter.getUrgencies()),
+                        cb.and(cb.isNull(root.get("systemOwnerUrgency")),
+                               root.get("requesterUrgency").in(filter.getUrgencies()))));
             }
             if (filter.getImpactLevels() != null && !filter.getImpactLevels().isEmpty()) {
                 ps.add(root.get("impactLevel").in(filter.getImpactLevels()));
@@ -807,7 +743,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setSystemName(cr.getSystem() != null ? cr.getSystem().getName() : null);
         dto.setSystemInScope(cr.getSystem() != null ? cr.getSystem().getInScope() : null);
         dto.setStatus(cr.getStatus());
-        dto.setUrgency(cr.getUrgencyLevel());
+        dto.setUrgency(cr.getSystemOwnerUrgency() != null ? cr.getSystemOwnerUrgency() : cr.getRequesterUrgency());
         dto.setImpactLevel(cr.getImpactLevel());
         dto.setChangeType(cr.getChangeType());
         dto.setChangeCategory(cr.getChangeCategory());
@@ -907,7 +843,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setChangeReason(cr.getChangeReason());
         dto.setSystemName(cr.getSystem() != null ? cr.getSystem().getName() : null);
         dto.setStatus(cr.getStatus());
-        dto.setUrgency(cr.getUrgencyLevel());
+        dto.setUrgency(cr.getSystemOwnerUrgency() != null ? cr.getSystemOwnerUrgency() : cr.getRequesterUrgency());
         dto.setImpactLevel(cr.getImpactLevel());
         dto.setChangeType(cr.getChangeType());
         dto.setRequesterName(cr.getRequester() != null ? cr.getRequester().getFullName() : null);
@@ -973,7 +909,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         r.setStatus(cr.getStatus());
         r.setChangeType(cr.getChangeType());
         r.setChangeCategory(cr.getChangeCategory());
-        r.setUrgency(cr.getUrgencyLevel());
+        r.setUrgency(cr.getSystemOwnerUrgency() != null ? cr.getSystemOwnerUrgency() : cr.getRequesterUrgency());
         r.setImpactLevel(cr.getImpactLevel());
         r.setRequesterName(cr.getRequester() != null ? cr.getRequester().getFullName() : null);
         r.setCreatedAt(cr.getCreatedAt());
@@ -1096,19 +1032,44 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             applyAssignees(cr, requested, currentUser);
         }
 
-        // System Owner กรอกผลกระทบ + มอบหมายเสร็จ → ส่งต่อให้ Change Manager ลงนามทบทวน (PENDING_REVIEW)
+        // บันทึกผล "จัดระดับ/จัดประเภท" ที่ System Owner เลือกในขั้นนี้ (ยุบรวมมาจากขั้น classify เดิม)
+        if (dto.getImpactLevel() != null) {
+            cr.setImpactLevel(dto.getImpactLevel());
+        }
+        if (dto.getUrgency() != null) {
+            cr.setSystemOwnerUrgency(dto.getUrgency());
+        }
+        if (dto.getChangeType() != null) {
+            cr.setChangeType(dto.getChangeType());
+        }
+        boolean major = cr.getChangeType() == ChangeType.MAJOR;
+        boolean emergency = cr.getChangeType() == ChangeType.EMERGENCY;
+        cr.setRequiresCabApproval(major);
+
+        // บันทึกผลกระทบ + มอบหมายเสร็จ → แยกเส้นทางตามประเภทการเปลี่ยนแปลง (จุดแยกเส้นทางเดียว)
         // แต่ถ้าเป็น ADMIN ที่กด "แก้ไขข้อมูล" (keepStatus) → บันทึกโดยไม่เปลี่ยนสถานะ
         boolean impactKeepStatus = Boolean.TRUE.equals(dto.getKeepStatus()) && hasRole(currentUser, Role.ADMIN);
         if (!impactKeepStatus) {
             ChangeStatus oldStatus = cr.getStatus();
-            cr.setStatus(ChangeStatus.PENDING_REVIEW);
+            ChangeStatus next = major ? majorChangeWorkflow.initialStatus()
+                    : emergency ? emergencyChangeWorkflow.initialStatus()
+                    : ChangeStatus.PENDING_REVIEW;
+            cr.setStatus(next);
             ChangeRequest savedCr = changeRequestRepository.save(cr);
-            if (oldStatus != ChangeStatus.PENDING_REVIEW) {
-                statusHistoryService.record(savedCr, oldStatus, ChangeStatus.PENDING_REVIEW, currentUser,
-                        requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
-                                : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size()
-                                        + " คน — ส่งให้ Change Manager ลงนามทบทวน");
+            if (oldStatus != next) {
+                String note;
+                if (major) {
+                    note = "จัดประเภท Major (ISMS-3FM-011) — เริ่มขั้นตอน CAB";
+                } else if (emergency) {
+                    note = "จัดประเภท Emergency (ISMS 2569-V1.0) — เริ่มขั้นตอน Emergency";
+                } else {
+                    note = requested.isEmpty() ? "ส่งผลวิเคราะห์ผลกระทบให้ Change Manager ลงนามทบทวน"
+                            : "วิเคราะห์ผลกระทบและมอบหมายผู้รับผิดชอบ " + requested.size() + " คน — ส่งให้ Change Manager ลงนามทบทวน";
+                }
+                statusHistoryService.record(savedCr, oldStatus, next, currentUser, note);
             }
+        } else {
+            changeRequestRepository.save(cr);
         }
 
         return impactAnalysisMapper.toDto(saved);
@@ -1629,7 +1590,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 .orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
 
         cr.setChangeDetails(dto.getChangeDetails());
-        cr.setUrgencyLevel(dto.getUrgency());
         cr.setRequesterUrgency(dto.getUrgency());
         cr.setSystem(system);
         if (dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
@@ -1676,7 +1636,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         copy.setChangeDetails(src.getChangeDetails());
         copy.setChangeReason(src.getChangeReason());
         copy.setIncidentId(src.getIncidentId());
-        copy.setUrgencyLevel(src.getUrgencyLevel());
+        copy.setRequesterUrgency(src.getRequesterUrgency());
         copy.setSystem(src.getSystem());
         copy.setChangeCategory(src.getChangeCategory());
         copy.setExpectedCompletionData(src.getExpectedCompletionData());

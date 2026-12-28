@@ -1,6 +1,9 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.SystemCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -14,6 +17,15 @@ public class ImpactAnalysisDto {
 
     // ประเภทระบบงาน — optional เพื่อไม่ให้ frontend เดิมพัง (ฟอร์มแนะนำให้ระบุ)
     private SystemCategory systemCategory;
+
+    /** ระดับผลกระทบ (System Owner จัดระดับในขั้นนี้ — ยุบรวมมาจากขั้น classify เดิม) */
+    private ImpactLevel impactLevel;
+
+    /** ความเร่งด่วนที่ System Owner พิจารณา (ค่าทางการ; ฟอร์ม ส่วน ข) */
+    private UrgencyLevel urgency;
+
+    /** ประเภทการเปลี่ยนแปลง (SO เลือกในขั้นนี้ก่อนย้ายไปให้ CM ในงานข้อ 5) */
+    private ChangeType changeType;
 
     @NotBlank(message = "กรุณาระบุระบบ/บริการที่ได้รับผลกระทบ")
     private String affectSystems;

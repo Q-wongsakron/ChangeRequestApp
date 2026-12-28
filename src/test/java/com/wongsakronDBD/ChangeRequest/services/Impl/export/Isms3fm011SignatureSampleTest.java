@@ -53,7 +53,7 @@ class Isms3fm011SignatureSampleTest {
         cr.setInitialDecision(InitialDecision.APPROVED);
         cr.setInitialDecidedBy(so);
         cr.setInitialDecidedAt(LocalDateTime.now().minusDays(7));
-        cr.setUrgencyLevel(UrgencyLevel.NON_URGENT);
+        cr.setSystemOwnerUrgency(UrgencyLevel.NON_URGENT);
         cr.setRequesterUrgency(UrgencyLevel.NON_URGENT);
         cr.setImpactLevel(ImpactLevel.MEDIUM);
         cr.setChangeType(ChangeType.MINOR);

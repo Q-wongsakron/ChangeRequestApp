@@ -344,8 +344,10 @@ public class Isms3fm011PdfRenderer {
             flow(cs, font, detailsText, P1.DETAILS, "รายละเอียดการเปลี่ยนแปลง (พร้อมเหตุผล):", appendix);
 
             // ความเร่งด่วน
-            if (cr.getUrgencyLevel() == UrgencyLevel.URGENT) tick(cs, P1.URGENT);
-            else if (cr.getUrgencyLevel() == UrgencyLevel.NON_URGENT) tick(cs, P1.NON_URGENT);
+            // ส่วน ก (หน้า 1): ความเร่งด่วนที่ "ผู้ร้องขอ" ระบุ
+            UrgencyLevel reqUrg = cr.getRequesterUrgency();
+            if (reqUrg == UrgencyLevel.URGENT) tick(cs, P1.URGENT);
+            else if (reqUrg == UrgencyLevel.NON_URGENT) tick(cs, P1.NON_URGENT);
 
             // ลงชื่อผู้ร้องขอ + วันที่/เวลา (ไม่พิมพ์ชื่อบนเส้น — คงไว้เฉพาะบรรทัดในวงเล็บของฟอร์ม)
             if (reqName != null && !reqName.isBlank()) {
@@ -423,8 +425,10 @@ public class Isms3fm011PdfRenderer {
             // ระดับผลกระทบ / ความเร่งด่วน / ประเภท
             if (cr.getImpactLevel() == ImpactLevel.HIGH) tick(cs, P2.IMPACT_HIGH);
             else if (cr.getImpactLevel() == ImpactLevel.MEDIUM) tick(cs, P2.IMPACT_MEDIUM);
-            if (cr.getUrgencyLevel() == UrgencyLevel.URGENT) tick(cs, P2.URGENT);
-            else if (cr.getUrgencyLevel() == UrgencyLevel.NON_URGENT) tick(cs, P2.NON_URGENT);
+            // ส่วน ข (หน้า 2): ความเร่งด่วนที่ "System Owner" พิจารณา
+            UrgencyLevel soUrg = cr.getSystemOwnerUrgency();
+            if (soUrg == UrgencyLevel.URGENT) tick(cs, P2.URGENT);
+            else if (soUrg == UrgencyLevel.NON_URGENT) tick(cs, P2.NON_URGENT);
             if (cr.getChangeType() == ChangeType.EMERGENCY) tick(cs, P2.TYPE_EMERGENCY);
             else if (cr.getChangeType() == ChangeType.MAJOR) tick(cs, P2.TYPE_MAJOR);
             else if (cr.getChangeType() == ChangeType.MINOR) tick(cs, P2.TYPE_MINOR);
