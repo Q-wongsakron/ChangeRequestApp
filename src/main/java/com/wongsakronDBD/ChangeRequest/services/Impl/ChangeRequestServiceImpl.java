@@ -731,6 +731,12 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             if (filter.getSystemIds() != null && !filter.getSystemIds().isEmpty()) {
                 ps.add(root.get("system").get("systemId").in(filter.getSystemIds()));
             }
+            if (Boolean.TRUE.equals(filter.getInScope())) {
+                ps.add(cb.or(cb.equal(root.get("system").get("inScope"), true),
+                             cb.isNull(root.get("system").get("inScope"))));
+            } else if (Boolean.FALSE.equals(filter.getInScope())) {
+                ps.add(cb.equal(root.get("system").get("inScope"), false));
+            }
             if (filter.getStatuses() != null && !filter.getStatuses().isEmpty()) {
                 ps.add(root.get("status").in(filter.getStatuses()));
             }
@@ -792,6 +798,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setChangeCode(cr.getChangeCode());
         dto.setTitle(cr.getChangeDetails());
         dto.setSystemName(cr.getSystem() != null ? cr.getSystem().getName() : null);
+        dto.setSystemInScope(cr.getSystem() != null ? cr.getSystem().getInScope() : null);
         dto.setStatus(cr.getStatus());
         dto.setUrgency(cr.getUrgencyLevel());
         dto.setImpactLevel(cr.getImpactLevel());
@@ -955,6 +962,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         r.setTitle(cr.getChangeDetails());
         r.setChangeReason(cr.getChangeReason());
         r.setSystemName(cr.getSystem() != null ? cr.getSystem().getName() : null);
+        r.setSystemInScope(cr.getSystem() != null ? cr.getSystem().getInScope() : null);
         r.setStatus(cr.getStatus());
         r.setChangeType(cr.getChangeType());
         r.setChangeCategory(cr.getChangeCategory());

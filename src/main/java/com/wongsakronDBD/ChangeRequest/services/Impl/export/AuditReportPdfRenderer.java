@@ -1063,8 +1063,8 @@ public class AuditReportPdfRenderer {
         }
 
         // 770 = A4 แนวนอน (842) − ขอบซ้ายขวา 36
-        final float[] cols = {84, 170, 100, 58, 86, 56, 56, 84, 76};
-        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "ประเภท", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
+        final float[] cols = {84, 150, 70, 46, 58, 86, 56, 56, 84, 76};
+        String[] heads = {"เลขที่คำขอ", "หัวข้อ", "ระบบ", "Scope", "ประเภท", "สถานะ", "วันที่สร้าง", "วันที่ปิด", "ผู้ยื่นคำขอ", "ผู้รับผิดชอบ"};
         float margin = 36;
 
         Cur c = new Cur();
@@ -1648,7 +1648,7 @@ public class AuditReportPdfRenderer {
     }
 
     /** คอลัมน์ในตารางรายละเอียดที่ต้องขึ้นบรรทัดใหม่แทนการตัดท้ายด้วย "…" เมื่อข้อความยาวเกินความกว้างคอลัมน์ */
-    private static final int[] WRAP_COLS = {1, 2, 4, 7, 8};
+    private static final int[] WRAP_COLS = {1, 2, 5, 8, 9};
 
     private boolean isWrapCol(int i) {
         for (int idx : WRAP_COLS) {
@@ -1663,6 +1663,7 @@ public class AuditReportPdfRenderer {
     private String[] rowValsFor(String tLabel, AuditItemDto it) {
         return new String[]{
                 safe(it.getChangeCode()), safe(it.getTitle()), safe(it.getSystemName()),
+                (it.getSystemInScope() == null ? "—" : (it.getSystemInScope() ? "ใน scope" : "นอก scope")),
                 tLabel,
                 statusLabel(it.getStatus()), it.getCreatedAt() != null ? D.format(it.getCreatedAt().toLocalDate()) : "—",
                 it.getClosedAt() != null ? D.format(it.getClosedAt().toLocalDate()) : "—",

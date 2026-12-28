@@ -25,6 +25,7 @@ public class AuditFilterDto {
     private List<UrgencyLevel> urgencies;
     private List<ImpactLevel> impactLevels;
     private String q;
+    private Boolean inScope;
 
     public boolean isEmpty() {
         return from == null && to == null

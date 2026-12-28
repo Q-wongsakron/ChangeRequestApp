@@ -22,6 +22,7 @@ public class AuditItemDto {
     private String changeCode;
     private String title;
     private String systemName;
+    private Boolean systemInScope;
     private ChangeStatus status;
     private UrgencyLevel urgency;
     private ImpactLevel impactLevel;

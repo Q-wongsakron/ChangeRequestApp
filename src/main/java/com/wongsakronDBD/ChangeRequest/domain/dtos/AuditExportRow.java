@@ -23,6 +23,7 @@ public class AuditExportRow {
     private String title;
     private String changeReason;
     private String systemName;
+  private Boolean systemInScope;
     private ChangeStatus status;
     private ChangeType changeType;
     private ChangeCategory changeCategory;
