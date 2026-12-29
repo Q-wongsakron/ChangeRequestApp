@@ -30,6 +30,11 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
     @Query(value = "select coalesce(max(cast(substr(change_code, ?2) as integer)), 0) from change_requests where change_code like concat(?1, '%')", nativeQuery = true)
     Long maxChangeSeqForPrefix(String prefix, int startPos);
 
+    // เลขรันสูงสุด "รายเดือน" — นับรวมทุกคำนำหน้า (รูปแบบ XXX-YYMM-NNN; YYMM อยู่ตำแหน่งที่ 5, เลขรัน 3 หลักตำแหน่งที่ 10)
+    @Query(value = "select coalesce(max(cast(substr(change_code, 10, 3) as integer)), 0) "
+            + "from change_requests where substr(change_code, 5, 4) = ?1 and length(change_code) >= 12", nativeQuery = true)
+    Long maxChangeSeqForMonth(String yymm);
+
     // คำร้องที่รับเรื่องในช่วงวันที่ (เรียงตามวันรับเรื่อง) — ใช้กับรายงานรายเดือน/YTD
     List<ChangeRequest> findBySubmittedAtBetweenOrderBySubmittedAtAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
 

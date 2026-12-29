@@ -1686,14 +1686,16 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 ? cr.getSubmittedAt().toLocalDate()
                 : java.time.LocalDate.now();
         int beYear = base.getYear() + 543;   // พ.ศ.
+        String yymm = String.format("%02d%02d", beYear % 100, base.getMonthValue());
         String domainPrefix = cr.getCodePrefix() != null
                 ? cr.getCodePrefix().name()                                   // ผู้ร้องขอเลือกเอง (CHI/CHS/CHN/CHM)
                 : ((cr.getChangeCategory() == ChangeCategory.HARDWARE) ? "CHN" : "CHS"); // legacy: derive จากหมวด
-        // รูปแบบ: {CHI|CHS|CHN|CHM}-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือนต่อคำนำหน้า}
-        String prefix = String.format("%s-%02d%02d-", domainPrefix, beYear % 100, base.getMonthValue());
-        // ล็อกรายเดือน กันรหัสชนกันเมื่อสร้างพร้อมกัน แล้วออกเลขถัดไปจากค่าสูงสุดของเดือนนั้น
-        changeRequestRepository.lockChangeCodePrefix(prefix);
-        Long maxSeq = changeRequestRepository.maxChangeSeqForPrefix(prefix, prefix.length() + 1);
+        // รูปแบบ: {CHI|CHS|CHN|CHM}-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก}
+        String prefix = domainPrefix + "-" + yymm + "-";
+        // ล็อกต่อ "เดือน" (ทุกคำนำหน้าใช้ตัวนับร่วมกัน) กันรหัสชนกันเมื่อสร้างพร้อมกัน
+        changeRequestRepository.lockChangeCodePrefix("CRCODE-" + yymm);
+        // เลขรันนับรวมทุกคำนำหน้าภายในเดือนเดียวกัน (ขึ้นเดือนใหม่เริ่ม 001 ใหม่)
+        Long maxSeq = changeRequestRepository.maxChangeSeqForMonth(yymm);
         long next = (maxSeq == null ? 0L : maxSeq) + 1;
         return prefix + String.format("%03d", next);
     }
