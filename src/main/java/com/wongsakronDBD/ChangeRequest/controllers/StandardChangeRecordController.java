@@ -52,7 +52,7 @@ public class StandardChangeRecordController {
     }
 
     @PostMapping("/acknowledge")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<StandardChangeRecordDto> acknowledge(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails userDetails) {

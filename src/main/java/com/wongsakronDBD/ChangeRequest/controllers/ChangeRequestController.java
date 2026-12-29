@@ -126,7 +126,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/system-analysis")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER', 'CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER', 'CHANGE_MANAGER', 'ADMIN')")
     public ResponseEntity<ImpactAnalysisResponseDto> submitImpactAnalysis(
             @PathVariable UUID id,
             @Valid @RequestBody ImpactAnalysisDto dto,
@@ -204,7 +204,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/decide")
-    @PreAuthorize("hasAnyRole('SERVICE_OWNER','CAB','SYSTEM_OWNER','CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('SERVICE_OWNER','CAB','SYSTEM_OWNER','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<ApprovalResponseDto> decide(
             @PathVariable UUID id,
             @Valid @RequestBody ApprovalDecisionDto dto,
@@ -222,7 +222,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/execution-result")
-    @PreAuthorize("hasAnyRole('ASSIGNEE', 'CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE', 'CHANGE_MANAGER', 'ADMIN')")
     public ResponseEntity<ExecutionResultResponseDto> submitExecutionResult(
             @PathVariable UUID id,
             @Valid @RequestBody ExecutionResultDto dto,
@@ -261,7 +261,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/monitoring-log")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','ASSIGNEE','CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','ASSIGNEE','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<ChangeRequestResponseDto> logMonitoring(
             @PathVariable UUID id,
             @RequestBody MonitoringLogDto dto,
@@ -272,7 +272,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/monitoring-issue")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<ChangeRequestResponseDto> reportMonitoringIssue(
             @PathVariable UUID id,
             @RequestBody MonitoringLogDto dto,
@@ -312,7 +312,7 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/retry")
-    @PreAuthorize("hasAnyRole('ASSIGNEE', 'SYSTEM_OWNER', 'CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE', 'SYSTEM_OWNER', 'CHANGE_MANAGER', 'ADMIN')")
     public ResponseEntity<ChangeRequestResponseDto> retry(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails userDetails) {

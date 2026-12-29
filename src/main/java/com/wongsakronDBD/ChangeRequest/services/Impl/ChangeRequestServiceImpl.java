@@ -159,8 +159,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         dto.setCanReview(s == ChangeStatus.PENDING_REVIEW && (cm || admin));
         dto.setCanApprove(s == ChangeStatus.PENDING_APPROVAL && isApproverFor(cr, user));
         dto.setCanExecute((s == ChangeStatus.APPROVED || s == ChangeStatus.IN_PROGRESS) && (assigned || admin));
-        // แก้ไขผลการดำเนินงานได้ตราบใดที่ "ยังไม่ปิดคำร้อง" (Assignee ที่มอบหมาย หรือ ADMIN)
-        dto.setCanEditExecution(!closed && (assigned || admin));
+        // แก้ไขผลการดำเนินงานได้ตราบใดที่ "ยังไม่ปิดคำร้อง" และอยู่ในช่วงหลังอนุมัติ (Assignee ที่มอบหมาย หรือ ADMIN)
+        boolean execStage = s == ChangeStatus.APPROVED || s == ChangeStatus.IN_PROGRESS
+                || s == ChangeStatus.MONITORING || s == ChangeStatus.EXECUTION_FAILED;
+        dto.setCanEditExecution(!closed && execStage && (assigned || admin));
         // D5: ปิดได้เฉพาะ Assignee ที่ถูกมอบหมาย (หรือ ADMIN)
         dto.setCanClose((s == ChangeStatus.MONITORING || s == ChangeStatus.EXECUTION_FAILED) && (assigned || admin));
         dto.setCanMonitorLog(s == ChangeStatus.MONITORING && (sysOwner || assigned || cm || admin));
@@ -1121,6 +1123,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (changeType == null) {
             throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Major/Minor/Emergency) ก่อนลงนามทบทวน");
         }
+        if (changeType == ChangeType.STANDARD) {
+            throw new IllegalStateException("ขั้นลงนามทบทวนเลือกได้เฉพาะ Minor / Major / Emergency เท่านั้น (Standard ไม่เข้าขั้นนี้)");
+        }
 
         // ล็อกการลงนามทบทวนของ Change Manager: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลัง (รวม admin) ไม่เปลี่ยนผู้ลงนาม/วันที่/หมายเหตุ
         if (impact.getReviewedBy() == null) {
@@ -1204,11 +1209,15 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         applyAssignees(cr, requested, currentUser);
 
         ChangeStatus oldStatus = cr.getStatus();
-        cr.setStatus(ChangeStatus.PENDING_APPROVAL);
+        // มอบหมายตอน SCREENING → ส่งให้ CM ลงนามทบทวน (PENDING_REVIEW); ตอน PENDING_APPROVAL (แก้มอบหมาย) → คงสถานะเดิม
+        // (เดิมตั้ง PENDING_APPROVAL เสมอ ทำให้ข้ามขั้นลงนามทบทวนไปเลย)
+        ChangeStatus next = (oldStatus == ChangeStatus.SCREENING)
+                ? ChangeStatus.PENDING_REVIEW : ChangeStatus.PENDING_APPROVAL;
+        cr.setStatus(next);
         ChangeRequest saved = changeRequestRepository.save(cr);
-        if (oldStatus != ChangeStatus.PENDING_APPROVAL) {
-            statusHistoryService.record(saved, oldStatus, ChangeStatus.PENDING_APPROVAL, currentUser,
-                    "มอบหมายงานให้ " + requested.size() + " คน");
+        if (oldStatus != next) {
+            statusHistoryService.record(saved, oldStatus, next, currentUser,
+                    "มอบหมายงานให้ " + requested.size() + " คน — ส่งให้ Change Manager ลงนามทบทวน");
         }
         return changeRequestMapper.toDto(saved);
     }
@@ -1333,6 +1342,14 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 || cr.getStatus() == ChangeStatus.CANCELLED;
         if (!hasRole(currentUser, Role.ADMIN) && closedStatus) {
             throw new IllegalStateException("คำร้องถูกปิดแล้ว ไม่สามารถแก้ไขผลการดำเนินงานได้");
+        }
+
+        // อนุญาตบันทึกผลเฉพาะช่วง "หลังอนุมัติ" เท่านั้น — กันบันทึกผลข้ามขั้น CM ลงนามทบทวน/อนุมัติ (ยกเว้น ADMIN)
+        ChangeStatus stExec = cr.getStatus();
+        boolean executionAllowed = stExec == ChangeStatus.APPROVED || stExec == ChangeStatus.IN_PROGRESS
+                || stExec == ChangeStatus.MONITORING || stExec == ChangeStatus.EXECUTION_FAILED;
+        if (!hasRole(currentUser, Role.ADMIN) && !executionAllowed) {
+            throw new IllegalStateException("ยังไม่ถึงขั้นบันทึกผลการดำเนินงาน (ต้องผ่าน CM ลงนามทบทวน + การอนุมัติก่อน)");
         }
 
         // เช็กว่าคนที่ส่งผลมา คือ Assignee ที่ถูกมอบหมายจริงไหม

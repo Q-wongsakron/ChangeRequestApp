@@ -1015,6 +1015,35 @@ class ChangeRequestServiceImplTest {
     }
 
     @Test
+    void submitExecutionResult_assignedButBeforeApproval_isRejected() {
+        // คำร้องยังไม่ผ่านการอนุมัติ (SCREENING) → ต้องถูกปฏิเสธก่อนถึงขั้นตรวจ Assignee
+        ChangeRequest cr = changeRequest(ChangeStatus.SCREENING);
+        User actor = user("สมปอง ผู้ดำเนินการ", Role.ASSIGNEE);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+
+        assertThatThrownBy(() -> changeRequestService.submitExecutionResult(cr.getChangeId(), successExecution(), actor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ยังไม่ถึงขั้น");
+    }
+
+    @Test
+    void review_standard_isRejected() {
+        ChangeRequest cr = changeRequest(ChangeStatus.PENDING_REVIEW);
+        User cm = user("Change Manager", Role.CHANGE_MANAGER);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        ImpactAnalyses impact = new ImpactAnalyses();
+        impact.setChangeRequest(cr);
+        when(impactAnalysisRepository.findByChangeRequestChangeId(cr.getChangeId())).thenReturn(Optional.of(impact));
+
+        ReviewImpactAnalysisDto dto = new ReviewImpactAnalysisDto();
+        dto.setChangeType(ChangeType.STANDARD);
+
+        assertThatThrownBy(() -> changeRequestService.reviewImpactAnalysis(cr.getChangeId(), dto, cm))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Minor");
+    }
+
+    @Test
     void submitExecutionResult_failedWithRollback_closesAsFailed() {
         // บันทึกผล "ไม่สำเร็จ" แม้กู้คืนระบบแล้ว → ต้องปิดเป็น CLOSED_FAILED (ไม่ค้างที่ IN_PROGRESS)
         ChangeRequest cr = changeRequest(ChangeStatus.IN_PROGRESS);

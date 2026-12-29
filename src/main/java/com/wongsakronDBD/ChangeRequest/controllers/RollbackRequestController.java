@@ -38,7 +38,7 @@ public class RollbackRequestController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER','CHANGE_MANAGER')")
+    @PreAuthorize("hasAnyRole('ASSIGNEE','SYSTEM_OWNER','CHANGE_MANAGER','ADMIN')")
     public ResponseEntity<RollbackRequestResponseDto> create(
             @Valid @RequestBody RollbackRequestDto dto,
             @AuthenticationPrincipal UserDetails userDetails) {

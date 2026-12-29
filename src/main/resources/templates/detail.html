@@ -2156,8 +2156,10 @@
                     try { data = JSON.parse(raw); } catch (e) { return; }
                     Object.keys(data).forEach(function (k) {
                         const el = form.elements[k];
-                        if (!el || el.length || !el.tagName) return;
-                        if (el.type === "checkbox") { el.checked = !!data[k]; }
+                        // ข้ามกรณีชื่อซ้ำกัน (RadioNodeList ไม่มี tagName)
+                        if (!el || !el.tagName) return;
+                        if (el.tagName === "SELECT") { el.value = data[k] == null ? "" : String(data[k]); }
+                        else if (el.type === "checkbox") { el.checked = !!data[k]; }
                         else if (el.type === "radio") { el.checked = (el.value === String(data[k])); }
                         else { el.value = data[k] == null ? "" : String(data[k]); }
                     });
