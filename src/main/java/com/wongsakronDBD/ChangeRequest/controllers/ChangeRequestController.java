@@ -109,7 +109,9 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/initial-decision")
-    @PreAuthorize("hasAnyRole('SYSTEM_OWNER','CHANGE_MANAGER')")
+    // พิจารณารับคำร้อง: ทำได้โดย "ผู้อนุมัติคำร้อง" ของระบบนั้น (ไม่จำกัด role) หรือ ADMIN
+    // → บังคับสิทธิ์ที่ชั้น service (initialDecision) ไม่ล็อกที่ role เพื่อไม่ให้ approver ที่ role อื่นโดน 403
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ChangeRequestResponseDto> initialDecision(
             @PathVariable UUID id,
             @Valid @RequestBody InitialDecisionDto dto,

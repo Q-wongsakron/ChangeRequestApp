@@ -49,10 +49,8 @@
         DCR.initNav();
 
         const QUEUES = [
-            { title: "รอพิจารณารับคำร้อง", by: "ผู้อนุมัติคำร้อง (ของระบบ)", icon: "🕵️",
-              match: function (r) { return r.status === "SUBMITTED" && r.initialDecision === "PENDING"; } },
-            { title: "รอจัดประเภท & จัดระดับ", by: "System Owner / Change Manager", icon: "🔎",
-              match: function (r) { return r.status === "SUBMITTED" && r.initialDecision !== "PENDING"; } },
+            { title: "พิจารณารับคำร้อง", by: "ผู้อนุมัติคำร้อง (ของระบบ)", icon: "🕵️",
+              match: function (r) { return r.status === "SUBMITTED"; } },
             { status: "SCREENING",        title: "รอวิเคราะห์ผลกระทบ & มอบหมายงาน", by: "System Owner", icon: "🗂️" },
             { status: "PENDING_REVIEW",   title: "รอทบทวนผลวิเคราะห์ (ลงนาม)",      by: "Change Manager", icon: "🖊️" },
             { status: "PENDING_APPROVAL", title: "รอการอนุมัติ (Decide)",     by: "Service Owner / CAB", icon: "✍️" },

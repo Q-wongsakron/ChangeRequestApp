@@ -159,8 +159,8 @@
 
     const STATUS_META = {
         DRAFT:            { label: "ร่าง",                  badge: "bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-200",   dot: "bg-slate-400" },
-        SUBMITTED:        { label: "ส่งคำขอแล้ว",           badge: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200",      dot: "bg-blue-500" },
-        SCREENING:        { label: "กำลังจัดประเภท",         badge: "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200",    dot: "bg-amber-500" },
+        SUBMITTED:        { label: "พิจารณารับคำร้อง",       badge: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200",      dot: "bg-blue-500" },
+        SCREENING:        { label: "วิเคราะห์ผลกระทบ & จัดระดับ", badge: "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200",    dot: "bg-amber-500" },
         PENDING_REVIEW:   { label: "รอทบทวนผลวิเคราะห์",     badge: "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-200",  dot: "bg-orange-500" },
         PENDING_APPROVAL: { label: "รอการอนุมัติ",            badge: "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200",   dot: "bg-brand-600" },
         APPROVED:         { label: "อนุมัติแล้ว",            badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200",dot: "bg-emerald-500" },
@@ -195,8 +195,8 @@
 
     const HAPPY_PATH = [
         { status: "DRAFT",            label: "ร่าง" },
-        { status: "SUBMITTED",        label: "ส่งคำขอแล้ว" },
-        { status: "SCREENING",        label: "กำลังจัดประเภท" },
+        { status: "SUBMITTED",        label: "พิจารณารับคำร้อง" },
+        { status: "SCREENING",        label: "วิเคราะห์ผลกระทบ & จัดระดับ" },
         { status: "PENDING_REVIEW",   label: "รอทบทวนผลวิเคราะห์" },
         { status: "PENDING_APPROVAL", label: "รอการอนุมัติ" },
         { status: "APPROVED",         label: "อนุมัติแล้ว" },
