@@ -2364,7 +2364,7 @@
 
         function modalDecide() {
             modal({
-                title: "พิจารณาอนุมัติ (Decide)", submitLabel: "ยืนยันผลการพิจารณ",
+                title: "พิจารณาอนุมัติ (Decide)", submitLabel: "ยืนยันอนุมัติ",
                 draftKey: "decide",
                 body: fld("ผลการพิจารณา", select("decision", [["APPROVED", "อนุมัติ"], ["REJECTED", "ไม่อนุมัติ"]], false), true) +
                     fld("เหตุผล (จำเป็นเมื่อไม่อนุมัติ)", textarea("reason", "ระบุเหตุผล…"), false),
