@@ -587,6 +587,49 @@
     }
 
     /* ---------------- expose ---------------- */
+    /* ---------------- Date inputs: บังคับรูปแบบ วว/ดด/ปปปป ---------------- */
+    // <input type="date"> แสดงตาม locale ของเบราว์เซอร์ (มักเป็น MM/DD/YYYY) — จึงสร้างช่องข้อความ วว/ดด/ปปปป แสดงแทน
+    // โดยเก็บค่า ISO (YYYY-MM-DD) ไว้ใน input เดิม (name/id คงเดิม) เพื่อให้โค้ดอ่านค่าเดิมทำงานได้เหมือนเดิม
+    function isoToDmy(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+        return m ? (m[3] + "/" + m[2] + "/" + m[1]) : "";
+    }
+    function dmyToIso(s) {
+        const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || "").trim());
+        if (!m) { return ""; }
+        const d = ("0" + m[1]).slice(-2), mo = ("0" + m[2]).slice(-2);
+        return m[3] + "-" + mo + "-" + d;
+    }
+    function maskDmy(v) {
+        const d = String(v || "").replace(/\D/g, "").slice(0, 8);
+        if (d.length > 4) { return d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4); }
+        if (d.length > 2) { return d.slice(0, 2) + "/" + d.slice(2); }
+        return d;
+    }
+    function upgradeDateInputs(scope) {
+        (scope || document).querySelectorAll('input[type="date"]').forEach(function (el) {
+            if (el.getAttribute("data-dmy") === "1") { return; }
+            el.setAttribute("data-dmy", "1");
+            const txt = document.createElement("input");
+            txt.type = "text"; txt.inputMode = "numeric"; txt.maxLength = 10;
+            txt.placeholder = "วว/ดด/ปปปป";
+            txt.className = el.className;
+            txt.value = isoToDmy(el.value);
+            el.style.display = "none";
+            el.parentNode.insertBefore(txt, el);
+            const sync = function () { el.value = dmyToIso(txt.value); };
+            txt.addEventListener("input", function () { txt.value = maskDmy(txt.value); });
+            txt.addEventListener("change", function () { sync(); txt.value = isoToDmy(el.value); });
+            txt.addEventListener("blur", function () { sync(); txt.value = isoToDmy(el.value); });
+            el.__dmyText = txt;
+        });
+    }
+    function syncDateTexts(scope) {
+        (scope || document).querySelectorAll('input[type="date"][data-dmy="1"]').forEach(function (el) {
+            if (el.__dmyText) { el.__dmyText.value = isoToDmy(el.value); }
+        });
+    }
+
     window.DCR = {
         api, getToken, setToken, clearToken, logout,
         getMe, hasRole, initNav,
@@ -595,7 +638,14 @@
         emptyState, skeleton, skeletonCards, metaChip, softPill,
         escapeHtml, fmtDate, fmtDateTime, avatarInitials,
         openFile, downloadFile, loadThumb, fetchBlobUrl,
+        isoToDmy, dmyToIso, upgradeDateInputs, syncDateTexts,
         ROLE_LABELS, STATUS_META, URGENCY_LABELS, CHANGE_TYPE_LABELS, IMPACT_LABELS,
         TEST_RESULT_LABELS, DECISION_LABELS, HAPPY_PATH, BRANCH_STATUSES
     };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () { upgradeDateInputs(document); });
+    } else {
+        upgradeDateInputs(document);
+    }
 })();

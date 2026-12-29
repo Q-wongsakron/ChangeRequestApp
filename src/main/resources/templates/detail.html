@@ -2135,6 +2135,7 @@
                 '<button type="submit" form="" data-submit class="' + (config.danger ? B.danger : B.primary) + '">' + DCR.escapeHtml(config.submitLabel || "ยืนยัน") + '</button>' +
                 '</div></div></div>';
 
+            DCR.upgradeDateInputs(root);
             const overlay = root.firstElementChild;
             const form = overlay.querySelector("[data-form]");
             const submitBtn = overlay.querySelector("[data-submit]");
@@ -2162,6 +2163,7 @@
                         else if (el.type === "radio") { el.checked = (el.value === String(data[k])); }
                         else { el.value = data[k] == null ? "" : String(data[k]); }
                     });
+                    DCR.syncDateTexts(form);
                 }).catch(function () { /* ยังไม่มีร่าง — ปล่อยว่าง */ });
             }
 
