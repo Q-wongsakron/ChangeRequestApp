@@ -80,15 +80,7 @@
                         </label>
                     </div>
 
-                    <label for="codePrefix" class="mb-1.5 mt-5 block text-sm font-semibold text-slate-700">คำนำหน้ารหัสคำร้อง (3 ตัวแรก) <span class="text-rose-500">*</span></label>
-                    <select id="codePrefix" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 transition focus:border-brand-500 focus:bg-white focus:outline-none dark:focus:bg-slate-800 focus:ring-4 focus:ring-brand-100">
-                        <option value="">— เลือกคำนำหน้ารหัส —</option>
-                        <option value="CHI">CHI — Change Incident</option>
-                        <option value="CHS">CHS — Change Application</option>
-                        <option value="CHN">CHN — Change Hardware</option>
-                        <option value="CHM">CHM — Major Change</option>
-                    </select>
-                    <p class="mt-1 text-xs text-slate-400">ใช้เป็น 3 ตัวแรกของเลขที่คำร้อง (เช่น CHN-6901-001) — ไม่มีผลต่อเส้นทางอนุมัติ</p>
+                    <p class="mt-5 text-xs text-slate-400">รหัสคำร้องจะออกให้อัตโนมัติ (REF-…) แล้ว Change Manager จะกำหนดคำนำหน้าจริงตอนลงนามทบทวน</p>
                 </div>
 
                 <!-- Step 2 -->
@@ -228,7 +220,7 @@
             { n: 4, title: "ส่งสำเร็จ", sub: "changeCode" }
         ];
 
-        const state = { step: 1, changeId: null, changeCode: null, details: "", reason: "", incidentId: "", urgency: "", changeCategory: "", codePrefix: "", standardPreApproved: false, systemId: "", systemName: "", attachments: [], maxStep: 1 };
+        const state = { step: 1, changeId: null, changeCode: null, details: "", reason: "", incidentId: "", urgency: "", changeCategory: "", standardPreApproved: false, systemId: "", systemName: "", attachments: [], maxStep: 1 };
 
         const el = function (id) { return document.getElementById(id); };
         const detailsEl = el("changeDetails");
@@ -259,10 +251,6 @@
                 });
             });
         });
-
-        /* code prefix (CHI/CHS/CHN/CHM) */
-        const codePrefixEl = el("codePrefix");
-        codePrefixEl.addEventListener("change", function () { state.codePrefix = this.value; });
 
         /* change category (Hardware/Application) */
         function syncCategoryUI() {
@@ -387,7 +375,6 @@
                 ["เหตุผลการเปลี่ยนแปลง", state.reason || "—"],
                 ["ความเร่งด่วน", DCR.URGENCY_LABELS[state.urgency] || "—"],
                 ["ประเภทการเปลี่ยนแปลง", state.changeCategory === "HARDWARE" ? "Hardware" : (state.changeCategory === "APPLICATION" ? "Application" : "—")],
-                ["คำนำหน้ารหัสคำร้อง", state.codePrefix || "—"],
                 ["ประเภทคำขอ", state.standardPreApproved ? "Standard (Pre-Approved) — ดำเนินการได้ทันที" : "ปกติ (ต้องผ่านการอนุมัติ)"],
                 ["ระบบที่เกี่ยวข้อง", state.systemName || "—"],
                 ["วันที่คาดว่าจะเสร็จ", state.expectedDate ? DCR.fmtDate(state.expectedDate) : "—"],
@@ -403,7 +390,7 @@
             state.details = detailsEl.value;
             state.reason = reasonEl.value;
             state.expectedDate = el("expectedDate").value || null;
-            const body = { changeDetails: state.details || null, changeReason: state.reason || null, incidentId: incidentEl.value || null, urgency: state.urgency || null, changeCategory: state.changeCategory || null, codePrefix: state.codePrefix || null, expectedCompletionDate: state.expectedDate, standardPreApproved: !!state.standardPreApproved };
+            const body = { changeDetails: state.details || null, changeReason: state.reason || null, incidentId: incidentEl.value || null, urgency: state.urgency || null, changeCategory: state.changeCategory || null, expectedCompletionDate: state.expectedDate, standardPreApproved: !!state.standardPreApproved };
             if (!state.changeId) {
                 const dto = await DCR.api("/change-requests", { method: "POST", body: body });
                 state.changeId = dto.changeId;
@@ -449,7 +436,6 @@
             if (!state.reason) { DCR.toast("กรุณาระบุเหตุผลการเปลี่ยนแปลง", "error"); return; }
             if (!state.urgency) { DCR.toast("กรุณาเลือกระดับความเร่งด่วน", "error"); return; }
             if (!state.changeCategory) { DCR.toast("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)", "error"); return; }
-            if (!state.codePrefix) { DCR.toast("กรุณาเลือกคำนำหน้ารหัสคำร้อง (3 ตัวแรก)", "error"); return; }
             if (!state.systemId) { DCR.toast("กรุณาเลือกระบบที่เกี่ยวข้อง", "error"); return; }
 
             const btn = el("btn-submit");
@@ -457,7 +443,7 @@
             try {
                 const saved = await DCR.api("/change-requests/" + state.changeId + "/submit", {
                     method: "POST",
-                    body: { changeDetails: state.details, changeReason: state.reason, incidentId: incidentEl.value || null, urgency: state.urgency, changeCategory: state.changeCategory, codePrefix: state.codePrefix || null, systemId: state.systemId, expectedCompletionDate: state.expectedDate || null, standardPreApproved: !!state.standardPreApproved }
+                    body: { changeDetails: state.details, changeReason: state.reason, incidentId: incidentEl.value || null, urgency: state.urgency, changeCategory: state.changeCategory, systemId: state.systemId, expectedCompletionDate: state.expectedDate || null, standardPreApproved: !!state.standardPreApproved }
                 });
                 el("success-code").textContent = saved.changeCode || "—";
                 el("success-status").innerHTML = DCR.statusPill(saved.status);

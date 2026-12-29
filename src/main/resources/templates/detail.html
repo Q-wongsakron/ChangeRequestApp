@@ -1833,7 +1833,7 @@
                 PENDING_REVIEW: "Change Manager", PENDING_APPROVAL: "Service Owner",
                 APPROVED: "ผู้รับผิดชอบ (Assignee)", IN_PROGRESS: "ผู้รับผิดชอบ (Assignee)",
                 MONITORING: "System Owner", EXECUTION_FAILED: "ผู้รับผิดชอบ (Assignee)",
-                CLOSED_SUCCESS: "Service Owner (ลงนามรับทราบ)", CLOSED_FAILED: "Service Owner (ลงนามรับทราบ)",
+                CLOSED_SUCCESS: "Service Owner หรือ System owner (ลงนามรับทราบ)", CLOSED_FAILED: "Service Owner หรือ System owner (ลงนามรับทราบ)",
                 REJECTED: "ผู้ยื่นคำขอ", CANCELLED: "—"
             };
             const nextOwner = (req.standardPreApproved && (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED"))
@@ -2011,7 +2011,6 @@
                 fld("เลขอ้างอิงเหตุการณ์ (Incident ID)", '<input type="text" name="incidentId" class="' + inputCls + '" value="' + DCR.escapeHtml(req.incidentId || "") + '"/>', false) +
                 fld("ความเร่งด่วน", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], false), true) +
                 fld("ประเภทการเปลี่ยนแปลง (Hardware/Application)", select("changeCategory", [["HARDWARE", "Hardware"], ["APPLICATION", "Application"]], true, req.changeCategory), true) +
-                fld("คำนำหน้ารหัสคำร้อง (3 ตัวแรก)", select("codePrefix", [["CHI", "CHI — Change Incident"], ["CHS", "CHS — Change Application"], ["CHN", "CHN — Change Hardware"], ["CHM", "CHM — Major Change"]], true, req.codePrefix), true) +
                 fld("ระบบที่เกี่ยวข้อง", '<select name="systemId" class="' + inputCls + '"><option value="">— เลือกระบบ —</option>' + systemOptions + '</select>', true) +
                 fld("วันที่คาดว่าจะเสร็จ (ถ้ามี)", '<input type="date" name="expectedCompletionDate" class="' + inputCls + '" value="' + DCR.escapeHtml(req.expectedCompletionDate || "") + '"/>', false) +
                 fld("ประเภทคำขอ", '<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="standardPreApproved" ' + (req.standardPreApproved ? "checked" : "") + '/> Standard Change (Pre-Approved) — ดำเนินการได้ทันที ไม่ต้องผ่านการอนุมัติ แล้วบันทึกผลด้วย ISMS-3FM-012</label>', false);
@@ -2033,7 +2032,6 @@
                             incidentId: form.incidentId ? (form.incidentId.value.trim() || null) : null,
                             urgency: form.urgency.value,
                             changeCategory: form.changeCategory.value || null,
-                            codePrefix: form.codePrefix ? (form.codePrefix.value || null) : null,
                             systemId: form.systemId.value || null,
                             expectedCompletionDate: form.expectedCompletionDate.value || null,
                             standardPreApproved: form.standardPreApproved ? !!form.standardPreApproved.checked : !!REQ.standardPreApproved
@@ -2042,7 +2040,6 @@
                         if (submit && !body.changeReason) throw new Error("กรุณาระบุเหตุผลการเปลี่ยนแปลง");
                         if (!body.urgency) throw new Error("กรุณาเลือกความเร่งด่วน");
                         if (submit && !body.changeCategory) throw new Error("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
-                        if (submit && !body.codePrefix) throw new Error("กรุณาเลือกคำนำหน้ารหัสคำร้อง (3 ตัวแรก)");
                         if (submit && !body.systemId) throw new Error("กรุณาเลือกระบบที่เกี่ยวข้องก่อนส่ง");
                         await DCR.api("/change-requests/" + id + (submit ? "/submit" : ""), { method: submit ? "POST" : "PUT", body: body });
                         close(); DCR.toast(submit ? "ส่งคำขอแล้ว" : "บันทึกร่างแล้ว", "success"); reload();
@@ -2372,10 +2369,12 @@
                 title: "ลงนามทบทวนผลวิเคราะห์ (Change Manager)", submitLabel: "ลงนาม & ส่งเข้าอนุมัติ",
                 draftKey: "review",
                 body: fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true, REQ.changeType), true) +
+                    fld("คำนำหน้ารหัสคำร้อง (3 ตัวแรก)", select("codePrefix", [["CHI", "CHI — Change Incident"], ["CHS", "CHS — Change Application"], ["CHN", "CHN — Change Hardware"], ["CHM", "CHM — Major Change"]], true), true) +
                     fld("บันทึกการทบทวน / เงื่อนไข / หมายเหตุ (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกต เงื่อนไข หรือหมายเหตุ…"), false),
                 onSubmit: async function (form, close) {
+                    if (!form.codePrefix.value) throw new Error("กรุณาเลือกคำนำหน้ารหัสคำร้อง (3 ตัวแรก)");
                     await DCR.api("/change-requests/" + id + "/review", {
-                        method: "POST", body: { reviewNote: form.reviewNote.value, changeType: form.changeType.value }
+                        method: "POST", body: { reviewNote: form.reviewNote.value, changeType: form.changeType.value, codePrefix: form.codePrefix.value }
                     });
                     close(); DCR.toast("ลงนามทบทวน + จัดประเภทแล้ว", "success"); reload(); loadImpact();
                 }
@@ -2533,7 +2532,6 @@
                 title: "ปิดคำร้อง", submitLabel: "ยืนยันปิดคำร้อง",
                 draftKey: "close",
                 body: fld("พบผลกระทบหลังดำเนินการหรือไม่", select("impactFound", [["false", "ไม่พบ"], ["true", "พบ"]], false), false) +
-                    fld("ตัดสินใจยุติการดำเนินการ (giveUp)", select("giveUp", [["false", "ไม่ยุติ"], ["true", "ยุติ (ปิดเป็นไม่สำเร็จ)"]], false), false) +
                     fld("หมายเหตุ", textarea("note"), false) +
                     '<label class="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700">' +
                     '<input type="checkbox" name="immediate" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-200"/>' +
@@ -2542,7 +2540,6 @@
                     await DCR.api("/change-requests/" + id + "/close", {
                         method: "POST", body: {
                             impactFound: form.impactFound.value === "true",
-                            giveUp: form.giveUp.value === "true",
                             immediate: !!(form.immediate && form.immediate.checked),
                             note: form.note.value
                         }

@@ -20,4 +20,8 @@ public class ReviewImpactAnalysisDto {
     /** ประเภทการเปลี่ยนแปลง (บังคับ) — Major/Minor/Emergency; Standard ไม่เข้าขั้นนี้ */
     @NotNull(message = "กรุณาเลือกประเภทการเปลี่ยนแปลง (Major/Minor/Emergency)")
     private ChangeType changeType;
+
+    /** คำนำหน้ารหัสคำร้อง (บังคับ) — CHI/CHS/CHN/CHM (กำหนดรหัสจริงตอนลงนามทบทวน) */
+    @NotNull(message = "กรุณาเลือกคำนำหน้ารหัสคำร้อง (CHI/CHS/CHN/CHM)")
+    private com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix codePrefix;
 }

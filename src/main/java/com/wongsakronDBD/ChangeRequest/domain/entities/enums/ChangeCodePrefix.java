@@ -8,6 +8,10 @@ package com.wongsakronDBD.ChangeRequest.domain.entities.enums;
  * CHI = Change Incident, CHS = Change Application, CHN = Change Hardware, CHM = Major Change
  */
 public enum ChangeCodePrefix {
+    /** รหัสชั่วคราวตอนสร้าง/ยื่นคำร้อง (ยังไม่ทราบประเภทจริง) — CM เลือกคำนำหน้าจริงตอนลงนามทบทวน */
+    REF,
+    /** Standard (Pre-Approved) — อัตโนมัติ ไม่ต้องเลือก */
+    STD,
     CHI,
     CHS,
     CHN,

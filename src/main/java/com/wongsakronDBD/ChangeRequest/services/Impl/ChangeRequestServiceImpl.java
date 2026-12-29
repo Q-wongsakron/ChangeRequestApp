@@ -5,6 +5,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.*;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.AttachmentCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.InitialDecision;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
@@ -223,7 +224,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if(dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if(dto.getUrgency() != null) cr.setRequesterUrgency(dto.getUrgency());
         if(dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
-        if(dto.getCodePrefix() != null) cr.setCodePrefix(dto.getCodePrefix());
         if(dto.getStandardPreApproved() != null) cr.setStandardPreApproved(dto.getStandardPreApproved());
         if(dto.getSystemId() != null){
             SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
@@ -317,7 +317,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         cr.setSubmittedAt(LocalDateTime.now());
 
         // ออกรหัสคำร้องครั้งเดียว (change_code + monthly_report_code ใช้ค่าเดียวกัน) — ไม่เปลี่ยนเมื่อ submit/resubmit ซ้ำ
+        // ยังไม่ทราบประเภทจริงตอนสร้าง → ใช้ REF (ผู้ร้องขอ) ; Standard (Pre-Approved) → STD อัตโนมัติ
+        // รหัสจริง (CHI/CHS/CHN/CHM) จะถูกกำหนดตอน Change Manager ลงนามทบทวน
         if (isBlank(cr.getChangeCode())) {
+            cr.setCodePrefix(standard ? ChangeCodePrefix.STD : ChangeCodePrefix.REF);
             String code = generateChangeCode(cr);
             cr.setChangeCode(code);
             if (isBlank(cr.getMonthlyReportCode())) {
@@ -1137,6 +1140,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
         // บันทึกประเภทการเปลี่ยนแปลง + แยกเส้นทางตามประเภท (จุดแยกเส้นทางเดียวของระบบ)
         cr.setChangeType(changeType);
+        // กำหนด "คำนำหน้ารหัส" ตามที่ CM เลือก (CHI/CHS/CHN/CHM) — ต่อกับรหัส REF เดิม (คงเลขรันรายเดือนเดิม)
+        ChangeCodePrefix codePrefix = dto.getCodePrefix();
+        if (codePrefix == null || codePrefix == ChangeCodePrefix.REF || codePrefix == ChangeCodePrefix.STD) {
+            throw new IllegalStateException("กรุณาเลือกคำนำหน้ารหัสคำร้อง (CHI/CHS/CHN/CHM)");
+        }
+        cr.setCodePrefix(codePrefix);
+        if (cr.getChangeCode() != null && cr.getChangeCode().length() >= 4) {
+            cr.setChangeCode(codePrefix.name() + cr.getChangeCode().substring(3));
+        }
+        if (cr.getMonthlyReportCode() != null && cr.getMonthlyReportCode().length() >= 4) {
+            cr.setMonthlyReportCode(codePrefix.name() + cr.getMonthlyReportCode().substring(3));
+        }
         boolean major = changeType == ChangeType.MAJOR;
         boolean emergency = changeType == ChangeType.EMERGENCY;
         cr.setRequiresCabApproval(major);
@@ -1661,7 +1676,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
         if (dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if (dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
-        if (dto.getCodePrefix() != null) cr.setCodePrefix(dto.getCodePrefix());
         if (cr.getChangeCategory() == null) {
             throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
         }
@@ -1706,7 +1720,6 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         copy.setRequesterUrgency(src.getRequesterUrgency());
         copy.setSystem(src.getSystem());
         copy.setChangeCategory(src.getChangeCategory());
-        copy.setCodePrefix(src.getCodePrefix());
         copy.setExpectedCompletionData(src.getExpectedCompletionData());
         copy.setExternalRequester(src.getExternalRequester());
         copy.setExternalRequesterName(src.getExternalRequesterName());

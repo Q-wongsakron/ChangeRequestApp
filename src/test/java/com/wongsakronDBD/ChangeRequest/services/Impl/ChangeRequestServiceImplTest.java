@@ -27,6 +27,7 @@ import com.wongsakronDBD.ChangeRequest.domain.entities.StatusHistory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.User;
 import com.wongsakronDBD.ChangeRequest.domain.entities.UserRole;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ApprovalDecision;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
@@ -655,6 +656,7 @@ class ChangeRequestServiceImplTest {
 
         ReviewImpactAnalysisDto dto = new ReviewImpactAnalysisDto();
         dto.setChangeType(ChangeType.MAJOR);
+        dto.setCodePrefix(ChangeCodePrefix.CHN);
 
         changeRequestService.reviewImpactAnalysis(cr.getChangeId(), dto, cm);
 
@@ -680,6 +682,7 @@ class ChangeRequestServiceImplTest {
 
         ReviewImpactAnalysisDto dto = new ReviewImpactAnalysisDto();
         dto.setChangeType(ChangeType.MINOR);
+        dto.setCodePrefix(ChangeCodePrefix.CHN);
 
         changeRequestService.reviewImpactAnalysis(cr.getChangeId(), dto, cm);
 
@@ -883,6 +886,7 @@ class ChangeRequestServiceImplTest {
 
         ReviewImpactAnalysisDto dto = new ReviewImpactAnalysisDto();
         dto.setChangeType(ChangeType.MINOR);
+        dto.setCodePrefix(ChangeCodePrefix.CHN);
 
         changeRequestService.reviewImpactAnalysis(cr.getChangeId(), dto, cm);
 
@@ -1175,6 +1179,7 @@ class ChangeRequestServiceImplTest {
         // ADMIN เรียกซ้ำ (ข้าม guard สถานะ) — ต้องไม่ทับผู้ลงนาม/วันที่/หมายเหตุเดิม
         ReviewImpactAnalysisDto dto = new ReviewImpactAnalysisDto();
         dto.setChangeType(ChangeType.MINOR);
+        dto.setCodePrefix(ChangeCodePrefix.CHN);
         changeRequestService.reviewImpactAnalysis(cr.getChangeId(), dto, admin);
 
         assertThat(impact.getReviewedBy()).isEqualTo(cm);
