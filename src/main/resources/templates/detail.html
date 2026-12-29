@@ -1865,7 +1865,6 @@
 
         const ACTION_ICONS = {
             "initial-approve": '<path d="M20 6 9 17l-5-5"/>',
-            "classify": '<path d="M4 6h16M4 12h10M4 18h7"/>',
             "impact": '<path d="M12 3v18M3 12h18"/>',
             "review": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
             "decide": '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
@@ -2271,8 +2270,8 @@
                 const yesNo = [["true", "มี"], ["false", "ไม่มี"]];
                 const tf = function (v) { return v === true ? "true" : "false"; }; // ค่าเริ่มต้น = ไม่มี
                 // staged files (client เท่านั้น) — key: change|backup|rollback
-                const staged = { change: null, backup: null, rollback: null };
-                const CAT_OF = { change: "CHANGE_PLAN", backup: "IMPACT_ANALYSIS", rollback: "ROLLBACK_PLAN" };
+                const staged = { change: null, rollback: null };
+                const CAT_OF = { change: "CHANGE_PLAN", rollback: "ROLLBACK_PLAN" };
 
                 modal({
                     title: editMode ? "แก้ไขผลวิเคราะห์ผลกระทบ" : "วิเคราะห์ผลกระทบ + มอบหมายผู้รับผิดชอบ", submitLabel: "บันทึกผลวิเคราะห์",
@@ -2325,7 +2324,7 @@
                         });
                         // อัปโหลดไฟล์ที่ staged ไว้ (หลังบันทึกฟอร์มสำเร็จแล้ว)
                         const failed = [];
-                        for (const fk of ["change", "backup", "rollback"]) {
+                        for (const fk of ["change", "rollback"]) {
                             if (!staged[fk]) continue;
                             const ok = await uploadAttachment(staged[fk], "CHANGE_REQUEST", id, CAT_OF[fk], null, true);
                             if (!ok) failed.push(fk);
@@ -2340,7 +2339,7 @@
                     }
                 });
                 // toggle "มี/ไม่มี" → แสดง/ซ่อนช่องแนบไฟล์ + staged
-                [["change", "hasChangePlan"], ["backup", "hasBackupPlan"], ["rollback", "hasRollBackPlan"]].forEach(function (pair) {
+                [["change", "hasChangePlan"], ["rollback", "hasRollBackPlan"]].forEach(function (pair) {
                     const fk = pair[0], sn = pair[1];
                     const sel = document.querySelector('#modal-root [name="' + sn + '"]');
                     const box = document.getElementById("impact-file-" + fk);

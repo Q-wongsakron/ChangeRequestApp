@@ -66,7 +66,7 @@ public class UserServiceImpl implements UserService {
             ur.setRole(role);
             return ur;
         }).toList();
-        user.setRoles(userRoles);
+        user.setRoles(new java.util.ArrayList<>(userRoles));
 
         return userMapper.toDto(userRepository.save(user));
     }

@@ -40,10 +40,13 @@ public class ChangeMeetingServiceImpl implements ChangeMeetingService {
 
         // จัดการประชุมได้โดย Service Owner ของ "ระบบที่คำร้องนี้สังกัด" เท่านั้น (หรือ Change Manager / Admin)
         // ต้องตรวจระดับ object ไม่ใช่แค่ role กัน SERVICE_OWNER ของระบบอื่นเข้ามาแก้ข้อมูลข้ามระบบ
+        if (currentUser == null) {
+            throw new AccessDeniedException("คุณไม่มีสิทธิ์บันทึกข้อมูลการจัดประชุมของคำร้องนี้");
+        }
         boolean isServiceOwner = cr.getSystem() != null && cr.getSystem().getServiceOwn() != null
                 && cr.getSystem().getServiceOwn().getId().equals(currentUser.getId());
         boolean privileged = hasAnyRole(currentUser, Role.CHANGE_MANAGER, Role.ADMIN);
-        if (currentUser == null || (!isServiceOwner && !privileged)) {
+        if (!isServiceOwner && !privileged) {
             throw new AccessDeniedException("คุณไม่มีสิทธิ์บันทึกข้อมูลการจัดประชุมของคำร้องนี้");
         }
 

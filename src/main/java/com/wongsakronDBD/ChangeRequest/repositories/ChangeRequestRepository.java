@@ -18,17 +18,9 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
     List<ChangeRequest> findByChangeRequestAssigneesUserId(UUID userId);
     List<ChangeRequest> findByStatus(ChangeStatus status);
 
-    // ออกเลขรันรหัสคำร้องแบบ atomic จาก sequence (กันรหัสชนกันเมื่อส่งพร้อมกัน)
-    @Query(value = "select nextval('change_request_code_seq')", nativeQuery = true)
-    Long nextChangeCodeSequence();
-
     // ล็อกรายเดือน (advisory lock — ปลดเมื่อจบ transaction) กันรหัสคำร้องชนกันเมื่อสร้างพร้อมกัน
     @Query(value = "select pg_advisory_xact_lock(hashtext(?1)) is null", nativeQuery = true)
     Boolean lockChangeCodePrefix(String prefix);
-
-    // เลขรันสูงสุดของเดือนนั้น (จากรหัส CHN-{yymm}-NNN)
-    @Query(value = "select coalesce(max(cast(substr(change_code, ?2) as integer)), 0) from change_requests where change_code like concat(?1, '%')", nativeQuery = true)
-    Long maxChangeSeqForPrefix(String prefix, int startPos);
 
     // เลขรันสูงสุด "รายเดือน" — นับรวมทุกคำนำหน้า (รูปแบบ XXX-YYMM-NNN; YYMM อยู่ตำแหน่งที่ 5, เลขรัน 3 หลักตำแหน่งที่ 10)
     @Query(value = "select coalesce(max(cast(substr(change_code, 10, 3) as integer)), 0) "

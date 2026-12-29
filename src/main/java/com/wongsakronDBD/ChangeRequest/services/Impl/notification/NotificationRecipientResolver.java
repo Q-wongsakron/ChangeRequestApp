@@ -95,7 +95,9 @@ public class NotificationRecipientResolver {
             // fallback ด้านล่าง
         }
         if (out.isEmpty()) {
+            // ยังไม่ตั้งผู้อนุมัติคำร้อง → แจ้ง System Owner ของระบบ + Change Manager (ซึ่งมีสิทธิ์อนุมัติแทนได้)
             out.addAll(resolveSystemOwners(cr));
+            out.addAll(changeManagers());
         }
         return out;
     }

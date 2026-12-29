@@ -140,8 +140,8 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
 
         dto.setAssignedToMe(assigned);
         dto.setCanSubmit(s == ChangeStatus.DRAFT && (owner || admin));
-        dto.setCanEditDraft(s == ChangeStatus.DRAFT && (owner || admin));
-        dto.setCanEditAny(admin);
+        dto.setCanEditDraft(s == ChangeStatus.DRAFT && (owner || admin || cm || sysOwner));
+        dto.setCanEditAny(cm || admin);
         dto.setCanCancel((s == ChangeStatus.DRAFT || s == ChangeStatus.SUBMITTED) && (owner || admin));
         dto.setCanResubmit(s == ChangeStatus.REJECTED && (owner || admin));
         boolean initialPending = cr.getInitialDecision() == InitialDecision.PENDING;
@@ -260,7 +260,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
         SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
 
-        if(!cr.getRequester().getId().equals(currentUser.getId())){
+        if(!cr.getRequester().getId().equals(currentUser.getId()) && !hasRole(currentUser, Role.ADMIN)){
             throw new IllegalStateException("คุณไม่มีสิทธิ์ในคำร้องนี้");
         }
         // ส่งคำร้องได้เฉพาะสถานะฉบับร่าง (DRAFT) — กันการส่งซ้ำคำร้องที่อนุมัติ/ปิดไปแล้ว
@@ -1536,7 +1536,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         ChangeRequest cr = changeRequestRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ไม่พบคำร้องนี้"));
 
-        if (!cr.getRequester().getId().equals(currentUser.getId())) {
+        if (!cr.getRequester().getId().equals(currentUser.getId()) && !hasRole(currentUser, Role.ADMIN)) {
             throw new AccessDeniedException("คุณไม่มีสิทธิ์ยกเลิกคำร้องนี้");
         }
 
@@ -1648,7 +1648,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (!hasRole(currentUser, Role.ADMIN) && cr.getStatus() != ChangeStatus.REJECTED) {
             throw new IllegalStateException("คำร้องนี้ไม่ได้อยู่ในสถานะที่ถูกปฏิเสธ");
         }
-        if (!cr.getRequester().getId().equals(currentUser.getId())) {
+        if (!cr.getRequester().getId().equals(currentUser.getId()) && !hasRole(currentUser, Role.ADMIN)) {
             throw new IllegalStateException("คุณไม่มีสิทธิ์ส่งคำร้องนี้ใหม่");
         }
 

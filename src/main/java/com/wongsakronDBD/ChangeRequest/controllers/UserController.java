@@ -119,7 +119,7 @@ public class UserController {
                                                       @AuthenticationPrincipal UserDetails userDetails) {
         User caller = current(userDetails.getUsername());
         boolean admin = isAdmin(caller);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 1000),
                 Sort.by(Sort.Direction.ASC, "fullName"));
         String query = (q == null) ? "" : q.trim();   // ส่ง "" แทน null เพื่อป้องกันปัญหา type ของพารามิเตอร์ใน SQL
 
