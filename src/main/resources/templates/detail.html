@@ -683,7 +683,7 @@
                     infoRow("ความเสี่ยง/จุดอ่อน", DCR.escapeHtml(d.risks || "—")) +
                     infoRow("มาตรการป้องกันผลกระทบ", DCR.escapeHtml(d.mitigationMeasures || "—")) +
                     infoRow("มีแผนดำเนินงาน", yesNo(d.hasChangePlan)) +
-                    infoRow("มีแผนสำรองข้อมูล", yesNo(d.hasBackupPlan)) +
+                    infoRow("มีการสำรองข้อมูล", yesNo(d.hasBackupPlan)) +
                     infoRow("มีแผนกู้คืนระบบ", yesNo(d.hasRollbackPlan)) +
                     infoRow("รายละเอียดแผนดำเนินงาน", DCR.escapeHtml(d.changePlanDetail || "—")) +
                     infoRow("รายละเอียดแผนกู้คืน", DCR.escapeHtml(d.rollbackPlanDetail || "—")) +
@@ -2283,7 +2283,7 @@
                         fld("มาตรการป้องกันผลกระทบ", textarea("mitigationMeasures", "", d.mitigationMeasures), true) +
                         '<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">' +
                         '<div>' + fld("มีแผนดำเนินงาน", select("hasChangePlan", yesNo, false, tf(d.hasChangePlan)), false) + impactFileBlock("change", "เอกสารแนบแผนการดำเนินการ") + '</div>' +
-                        '<div>' + fld("มีแผนสำรองข้อมูล", select("hasBackupPlan", yesNo, false, tf(d.hasBackupPlan)), false) + impactFileBlock("backup", "เอกสารประกอบการวิเคราะห์ผลกระทบ") + '</div>' +
+                        '<div>' + fld("มีการสำรองข้อมูล", select("hasBackupPlan", yesNo, false, tf(d.hasBackupPlan)), false) + '</div>' +
                         '<div>' + fld("มีแผนกู้คืนระบบ", select("hasRollBackPlan", yesNo, false, tf(d.hasRollbackPlan)), false) + impactFileBlock("rollback", "เอกสารแนบแผนการกู้คืน") + '</div>' +
                         '</div>' +
                         fld("รายละเอียดแผนดำเนินงาน", textarea("chanePlanDetail", "", d.changePlanDetail), false) +
