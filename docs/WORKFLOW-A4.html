@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<title>คู่มือพัฒนา & ดีพลอย — ChangeRequest (1 หน้า A4)</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Sarabun","TH Sarabun New","Segoe UI",Arial,sans-serif; color:#1e293b; margin:0; font-size: 11.5px; line-height:1.35; }
+  h1 { font-size: 17px; margin:0 0 2px; color:#0f172a; }
+  .sub { color:#64748b; font-size:10.5px; margin-bottom:8px; }
+  h2 { font-size: 12.5px; margin:9px 0 3px; color:#0369a1; }
+  code, pre { font-family: "Consolas","Cascadia Mono",monospace; }
+  pre { background:#f1f5f9; border:1px solid #e2e8f0; border-radius:5px; padding:5px 7px; margin:2px 0 4px; font-size:10.5px; white-space:pre-wrap; }
+  ul { margin:2px 0 4px 16px; padding:0; }
+  li { margin:0 0 1px; }
+  .note { font-size:10.5px; color:#b45309; }
+  hr { border:none; border-top:1px solid #e2e8f0; margin:7px 0; }
+  .cols { display:block; }
+</style>
+</head>
+<body>
+  <h1>คู่มือพัฒนา &amp; ดีพลอย — ระบบ Digital Change Request</h1>
+  <div class="sub">Stack: Spring Boot + Thymeleaf + PostgreSQL · Docker Compose บน VM · Git: github.com/Q-wongsakron/ChangeRequestApp (branch <b>main</b>)</div>
+
+  <h2>1) เครื่อง Dev ต้องติดตั้งอะไร</h2>
+  <ul>
+    <li><b>Git</b> — ดึง/ส่งโค้ด</li>
+    <li><b>JDK 25</b> (ตรงกับ <code>pom.xml</code>) — ตั้ง <code>JAVA_HOME</code> ชี้ไปที่ JDK 25</li>
+    <li><b>Node.js</b> (ไม่บังคับ) — ไว้ตรวจ JS ด้วย <code>node --check</code></li>
+    <li><b>Docker Desktop</b> (ไม่บังคับ) — รัน PostgreSQL/ทั้งระบบในเครื่อง</li>
+    <li>ไม่ต้องลง Maven — ใช้ <code>mvnw</code> ที่มากับโปรเจกต์</li>
+  </ul>
+  <pre>mvnw.cmd clean test        &nbsp;# Windows  |  ./mvnw clean test บน Linux/Mac</pre>
+
+  <h2>2) เริ่มแก้โค้ด (ทุกครั้ง) — ดึงของล่าสุดก่อนเสมอ</h2>
+  <pre>cd ChangeRequest
+git pull                   # ดึงล่าสุดก่อนแก้ กันชนกัน
+# ...แก้โค้ด...
+mvnw.cmd clean test        # รันเทสต์ ให้ผ่านก่อนส่งงาน</pre>
+
+  <h2>3) ส่งงานขึ้น Git</h2>
+  <pre>git add .
+git commit -m "feat: อธิบายสั้น ๆ ว่าแก้อะไร"
+git push origin main</pre>
+  <div class="note">ห้าม commit ไฟล์ <code>.env</code> / <code>.env.gcloud</code> (มีความลับ)</div>
+  <hr/>
+
+  <h2>4) เซิร์ฟเวอร์ที่ “ดีพลอยไว้แล้ว” — อัปเดตโค้ดใหม่</h2>
+  <pre>ssh user@&lt;VM-IP&gt;
+cd ~/change-request
+git pull --ff-only
+cd deploy &amp;&amp; bash deploy.sh      # build image ใหม่ + restart อัตโนมัติ</pre>
+  <ul>
+    <li>ตรวจสถานะ: <code>docker compose ps</code> (app ต้อง <b>healthy</b>)</li>
+    <li>เปิดใช้: <code>http://&lt;VM-IP&gt;/login</code> · ดู log: <code>docker compose logs -f app</code></li>
+    <li><code>deploy.sh</code> build จากโค้ดบน VM เอง → ต้อง <code>git pull</code> ให้เสร็จก่อนทุกครั้ง</li>
+  </ul>
+
+  <h2>5) ย้าย/ติดตั้ง “เซิร์ฟเวอร์เครื่องใหม่” (Ubuntu)</h2>
+  <pre>sudo apt-get update &amp;&amp; sudo apt-get install -y git curl
+# ติดตั้ง Docker + compose plugin (ทำตาม deploy/README.md ข้อ 1)
+
+git clone https://github.com/Q-wongsakron/ChangeRequestApp.git ~/change-request
+cd ~/change-request/deploy
+cp .env.example .env &amp;&amp; nano .env      # ตั้ง DB_PASSWORD, JWT_SECRET, CORS_ALLOWED_ORIGIN_PATTERNS
+bash deploy.sh                         # build + สร้าง DB + ขึ้นระบบครั้งแรก (ครั้งแรกใช้เวลาหลายนาที)</pre>
+  <p style="margin:2px 0 0;font-size:11px"><b>ถ้าย้าย “ข้อมูลเดิม” มาด้วย</b> — กู้คืนฐานข้อมูล + ไฟล์อัปโหลด:</p>
+  <pre>gunzip -c backup.sql.gz | docker compose exec -T db psql -U cr_user -d change_request_db
+docker run --rm -v change-request_uploads:/data -v "$PWD":/in alpine tar xzf /in/uploads.tgz -C /data</pre>
+  <div class="note">สร้างผู้ใช้ admin คนแรก: <code>.\seed-users.ps1 -BaseUrl http://&lt;VM-IP&gt; -ConfirmProd</code> (แล้วเปลี่ยนรหัสทันที)</div>
+
+  <hr/>
+  <div style="font-size:10px;color:#64748b">
+    <b>คำสั่งที่ใช้บ่อย (บน VM ในโฟลเดอร์ deploy/):</b>
+    <code>docker compose ps</code> · <code>docker compose logs -f app</code> · <code>docker compose restart app</code> ·
+    <code>docker compose up -d --build</code> (อัปเดต) · <code>docker compose down</code> (หยุด, ข้อมูลอยู่) ·
+    <code>docker compose down -v</code> (ล้างทั้งหมด — ระวัง!)<br/>
+    <b>สำรอง:</b> DB <code>pg_dump</code> + volume <code>uploads</code> (ดู <code>deploy/README.md</code> ข้อ 7) · ไฟล์แนบ/ลายเซ็นเก็บใน named volume <code>uploads</code>
+  </div>
+</body>
+</html>
