@@ -1995,6 +1995,7 @@
                 fld("เลขอ้างอิงเหตุการณ์ (Incident ID)", '<input type="text" name="incidentId" class="' + inputCls + '" value="' + DCR.escapeHtml(req.incidentId || "") + '"/>', false) +
                 fld("ความเร่งด่วน", select("urgency", [["NON_URGENT", "ไม่เร่งด่วน"], ["URGENT", "เร่งด่วน"]], false), true) +
                 fld("ประเภทการเปลี่ยนแปลง (Hardware/Application)", select("changeCategory", [["HARDWARE", "Hardware"], ["APPLICATION", "Application"]], true, req.changeCategory), true) +
+                fld("คำนำหน้ารหัสคำร้อง (3 ตัวแรก)", select("codePrefix", [["CHI", "CHI — Change Incident"], ["CHS", "CHS — Change Application"], ["CHN", "CHN — Change Hardware"], ["CHM", "CHM — Major Change"]], true, req.codePrefix), true) +
                 fld("ระบบที่เกี่ยวข้อง", '<select name="systemId" class="' + inputCls + '"><option value="">— เลือกระบบ —</option>' + systemOptions + '</select>', true) +
                 fld("วันที่คาดว่าจะเสร็จ (ถ้ามี)", '<input type="date" name="expectedCompletionDate" class="' + inputCls + '" value="' + DCR.escapeHtml(req.expectedCompletionDate || "") + '"/>', false) +
                 fld("ประเภทคำขอ", '<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="standardPreApproved" ' + (req.standardPreApproved ? "checked" : "") + '/> Standard Change (Pre-Approved) — ดำเนินการได้ทันที ไม่ต้องผ่านการอนุมัติ แล้วบันทึกผลด้วย ISMS-3FM-012</label>', false);
@@ -2016,6 +2017,7 @@
                             incidentId: form.incidentId ? (form.incidentId.value.trim() || null) : null,
                             urgency: form.urgency.value,
                             changeCategory: form.changeCategory.value || null,
+                            codePrefix: form.codePrefix ? (form.codePrefix.value || null) : null,
                             systemId: form.systemId.value || null,
                             expectedCompletionDate: form.expectedCompletionDate.value || null,
                             standardPreApproved: form.standardPreApproved ? !!form.standardPreApproved.checked : !!REQ.standardPreApproved
@@ -2024,6 +2026,7 @@
                         if (submit && !body.changeReason) throw new Error("กรุณาระบุเหตุผลการเปลี่ยนแปลง");
                         if (!body.urgency) throw new Error("กรุณาเลือกความเร่งด่วน");
                         if (submit && !body.changeCategory) throw new Error("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
+                        if (submit && !body.codePrefix) throw new Error("กรุณาเลือกคำนำหน้ารหัสคำร้อง (3 ตัวแรก)");
                         if (submit && !body.systemId) throw new Error("กรุณาเลือกระบบที่เกี่ยวข้องก่อนส่ง");
                         await DCR.api("/change-requests/" + id + (submit ? "/submit" : ""), { method: submit ? "POST" : "PUT", body: body });
                         close(); DCR.toast(submit ? "ส่งคำขอแล้ว" : "บันทึกร่างแล้ว", "success"); reload();

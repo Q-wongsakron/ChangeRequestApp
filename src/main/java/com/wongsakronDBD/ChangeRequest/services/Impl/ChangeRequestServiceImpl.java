@@ -221,6 +221,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if(dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if(dto.getUrgency() != null) cr.setRequesterUrgency(dto.getUrgency());
         if(dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
+        if(dto.getCodePrefix() != null) cr.setCodePrefix(dto.getCodePrefix());
         if(dto.getStandardPreApproved() != null) cr.setStandardPreApproved(dto.getStandardPreApproved());
         if(dto.getSystemId() != null){
             SystemsOwn system = systemsOwnRepository.findById(dto.getSystemId()).orElseThrow(() -> new RuntimeException("ไม่พบระบบนี้"));
@@ -275,6 +276,9 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         // ประเภทการเปลี่ยนแปลง (Hardware/Application) — บังคับเลือกก่อนส่ง
         if (dto.getChangeCategory() != null) {
             cr.setChangeCategory(dto.getChangeCategory());
+        }
+        if (dto.getCodePrefix() != null) {
+            cr.setCodePrefix(dto.getCodePrefix());
         }
         if (cr.getChangeCategory() == null) {
             throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
@@ -1613,6 +1617,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         if (dto.getExpectedCompletionDate() != null) cr.setExpectedCompletionData(dto.getExpectedCompletionDate());
         if (dto.getIncidentId() != null) cr.setIncidentId(dto.getIncidentId());
         if (dto.getChangeCategory() != null) cr.setChangeCategory(dto.getChangeCategory());
+        if (dto.getCodePrefix() != null) cr.setCodePrefix(dto.getCodePrefix());
         if (cr.getChangeCategory() == null) {
             throw new IllegalStateException("กรุณาเลือกประเภทการเปลี่ยนแปลง (Hardware/Application)");
         }
@@ -1657,6 +1662,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         copy.setRequesterUrgency(src.getRequesterUrgency());
         copy.setSystem(src.getSystem());
         copy.setChangeCategory(src.getChangeCategory());
+        copy.setCodePrefix(src.getCodePrefix());
         copy.setExpectedCompletionData(src.getExpectedCompletionData());
         copy.setExternalRequester(src.getExternalRequester());
         copy.setExternalRequesterName(src.getExternalRequesterName());
@@ -1680,9 +1686,10 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
                 ? cr.getSubmittedAt().toLocalDate()
                 : java.time.LocalDate.now();
         int beYear = base.getYear() + 543;   // พ.ศ.
-        // นำหน้าด้วยหมวด: HARDWARE -> CHN, อื่น ๆ (APPLICATION/SOFTWARE) -> CHS
-        String domainPrefix = (cr.getChangeCategory() == ChangeCategory.HARDWARE) ? "CHN" : "CHS";
-        // รูปแบบ: {CHS|CHN}-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือนต่อหมวด}
+        String domainPrefix = cr.getCodePrefix() != null
+                ? cr.getCodePrefix().name()                                   // ผู้ร้องขอเลือกเอง (CHI/CHS/CHN/CHM)
+                : ((cr.getChangeCategory() == ChangeCategory.HARDWARE) ? "CHN" : "CHS"); // legacy: derive จากหมวด
+        // รูปแบบ: {CHI|CHS|CHN|CHM}-{ปี พ.ศ. 2 หลักท้าย}{เดือน 2 หลัก}-{เลขรัน 3 หลัก เริ่ม 001 ต่อเดือนต่อคำนำหน้า}
         String prefix = String.format("%s-%02d%02d-", domainPrefix, beYear % 100, base.getMonthValue());
         // ล็อกรายเดือน กันรหัสชนกันเมื่อสร้างพร้อมกัน แล้วออกเลขถัดไปจากค่าสูงสุดของเดือนนั้น
         changeRequestRepository.lockChangeCodePrefix(prefix);

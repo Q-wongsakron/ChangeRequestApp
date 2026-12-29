@@ -32,6 +32,8 @@ public class ChangeRequestResponseDto {
     private ImpactLevel impactLevel;
     private ChangeType changeType;
     private ChangeCategory changeCategory;
+    /** คำนำหน้ารหัส 3 ตัวแรกที่ผู้ร้องขอเลือก (CHI/CHS/CHN/CHM) */
+    private String codePrefix;
     private ChangeStatus status;
     private Boolean requiresCabApproval;
 

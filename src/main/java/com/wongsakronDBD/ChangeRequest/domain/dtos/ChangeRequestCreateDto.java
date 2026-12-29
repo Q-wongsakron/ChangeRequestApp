@@ -1,6 +1,7 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
@@ -20,6 +21,9 @@ public class ChangeRequestCreateDto {
     // ประเภทการเปลี่ยนแปลง (Hardware/Application) — ผู้ร้องขอเลือก (บังคับตอน submit)
     private ChangeCategory changeCategory;
     private Boolean standardPreApproved;
+
+    // คำนำหน้ารหัส 3 ตัวแรก (CHI/CHS/CHN/CHM) — ผู้ร้องขอเลือก (ไม่มีผลต่อ workflow)
+    private ChangeCodePrefix codePrefix;
 
     @Size(max = 5000, message = "รายละเอียดการเปลี่ยนแปลงยาวเกินไป")
     private String changeDetails;

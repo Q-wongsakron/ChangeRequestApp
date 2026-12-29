@@ -1,6 +1,7 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +23,9 @@ public class ChangeRequestSubmitDto {
 
     // Standard (Pre-Approved): เปิดงานได้ทันที ไม่ผ่านขั้นอนุมัติ
     private Boolean standardPreApproved;
+
+    // คำนำหน้ารหัส 3 ตัวแรก (CHI/CHS/CHN/CHM) — ผู้ร้องขอเลือก (ไม่มีผลต่อ workflow)
+    private ChangeCodePrefix codePrefix;
 
     @NotBlank(message = "กรุณาระบุรายละเอียดการเปลี่ยนแปลง")
     @Size(max = 5000, message = "รายละเอียดการเปลี่ยนแปลงยาวเกินไป")

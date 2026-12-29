@@ -1,6 +1,7 @@
 package com.wongsakronDBD.ChangeRequest.domain.entities;
 
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeStatus;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeType;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ImpactLevel;
@@ -45,6 +46,11 @@ public class ChangeRequest {
     // รหัสสำหรับรายงานรายเดือน (CHS/CHN-YYMM-NNN) — เขียนครั้งเดียวตอนสร้างคำร้อง
     @Column(name = "monthly_report_code", length = 30)
     private String monthlyReportCode;
+
+    // คำนำหน้ารหัส 3 ตัวแรกที่ผู้ร้องขอเลือก (CHI/CHS/CHN/CHM) — ใช้เป็น prefix ของ change_code เท่านั้น
+    @Enumerated(EnumType.STRING)
+    @Column(name = "change_code_prefix", length = 3)
+    private ChangeCodePrefix codePrefix;
 
     // เลขอ้างอิงเหตุการณ์ (Incident ID) สำหรับกรอกในแบบฟอร์ม ISMS-3FM-011
     @Column(name = "incident_id", length = 50)

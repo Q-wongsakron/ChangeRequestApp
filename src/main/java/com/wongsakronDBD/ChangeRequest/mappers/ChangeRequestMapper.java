@@ -27,6 +27,7 @@ public class ChangeRequestMapper {
         dto.setImpactLevel(entity.getImpactLevel());
         dto.setChangeType(entity.getChangeType());
         dto.setChangeCategory(entity.getChangeCategory());
+        dto.setCodePrefix(entity.getCodePrefix() != null ? entity.getCodePrefix().name() : null);
         dto.setStatus(entity.getStatus());
         dto.setRequiresCabApproval(entity.getRequiresCabApproval());
 
@@ -87,6 +88,7 @@ public class ChangeRequestMapper {
         entity.setIncidentId(dto.getIncidentId());
         entity.setRequesterUrgency(dto.getUrgency());
         entity.setChangeCategory(dto.getChangeCategory());
+        entity.setCodePrefix(dto.getCodePrefix());
         entity.setExternalRequester(Boolean.TRUE.equals(dto.getExternalRequester()));
         entity.setExternalRequesterName(dto.getExternalRequesterName());
         entity.setExternalRequesterPosition(dto.getExternalRequesterPosition());

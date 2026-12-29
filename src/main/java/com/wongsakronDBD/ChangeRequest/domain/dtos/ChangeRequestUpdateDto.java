@@ -1,6 +1,7 @@
 package com.wongsakronDBD.ChangeRequest.domain.dtos;
 
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCategory;
+import com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix;
 import com.wongsakronDBD.ChangeRequest.domain.entities.enums.UrgencyLevel;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
@@ -16,6 +17,8 @@ public class ChangeRequestUpdateDto {
 
     private ChangeCategory changeCategory;
     private Boolean standardPreApproved;
+
+    private ChangeCodePrefix codePrefix;
 
     @Size(max = 5000)
     private String changeDetails;
