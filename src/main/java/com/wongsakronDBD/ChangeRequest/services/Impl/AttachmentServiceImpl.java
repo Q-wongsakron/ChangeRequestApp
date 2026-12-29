@@ -197,6 +197,8 @@ public class AttachmentServiceImpl implements AttachmentService {
     public void deleteAttachment(UUID attachmentId) {
         Attachments attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new RuntimeException("ไม่พบไฟล์นี้"));
+        ChangeRequest cr = attachment.getChangeRequest();
+        AttachmentCategory cat = attachment.getCategory();
         // ลบไฟล์จริงในดิสก์ (ถ้าลบไม่ได้ก็ยังลบ record ต่อ)
         try {
             Files.deleteIfExists(Paths.get(attachment.getFilePath()));
@@ -204,6 +206,28 @@ public class AttachmentServiceImpl implements AttachmentService {
             // ignore — ไฟล์อาจถูกลบไปแล้ว
         }
         attachmentRepository.delete(attachment);
+        attachmentRepository.flush();
+
+        // ถ้าเป็นหมวด "ผลการดำเนินงาน/ผลการทดสอบระบบ" และไม่เหลือไฟล์ในหมวดนั้นแล้ว → เอาติ๊ก "มี" ออก
+        if (cr != null && (cat == AttachmentCategory.EXECUTION_RESULT || cat == AttachmentCategory.TEST_RESULT)) {
+            boolean remain = attachmentRepository.findByChangeRequestChangeId(cr.getChangeId()).stream()
+                    .anyMatch(a -> a != null && a.getCategory() == cat
+                            && !attachmentId.equals(a.getAttachmentId()));
+            boolean changed = false;
+            if (cat == AttachmentCategory.EXECUTION_RESULT && remain == false
+                    && Boolean.TRUE.equals(cr.getExecutionResultEvidence())) {
+                cr.setExecutionResultEvidence(false);
+                changed = true;
+            }
+            if (cat == AttachmentCategory.TEST_RESULT && remain == false
+                    && Boolean.TRUE.equals(cr.getTestResultEvidence())) {
+                cr.setTestResultEvidence(false);
+                changed = true;
+            }
+            if (changed) {
+                changeRequestRepository.save(cr);
+            }
+        }
     }
 
     @Override
