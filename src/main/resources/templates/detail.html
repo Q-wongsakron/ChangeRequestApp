@@ -2401,6 +2401,7 @@
                 last = last || {};
                 const tr = [["PASSED", "ผ่าน"], ["FAILED", "ไม่ผ่าน"], ["PASSED_WITH_CONDITIONS", "ผ่านแบบมีเงื่อนไข"], ["NOT_TESTED", "ไม่มีการทดสอบ"]];
                 const val = function (v) { return DCR.escapeHtml(v == null ? "" : v); };
+                const execOperator = DCR.escapeHtml((REQ && REQ.assignees && REQ.assignees.length) ? REQ.assignees.join(", ") : "—");
                 const testBlock = function (label, key, prefix) {
                     const res = last[prefix + "TestResult"] || "NOT_TESTED";
                     return '<div class="mt-4 rounded-xl border border-slate-100 p-3">' +
@@ -2418,11 +2419,19 @@
                 modal({
                     title: editMode ? "แก้ไขผลการดำเนินงาน" : "บันทึกผลการดำเนินงาน", submitLabel: "บันทึกผล",
                     draftKey: "execution",
-                    body: fld("ผลการดำเนินงาน", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false, last.success === false ? "false" : "true"), true) +
-                        fld("สาเหตุที่ไม่สำเร็จ (เมื่อไม่สำเร็จ)", textarea("failureReason", "", last.failureReason), false) +
+                    body: '<div class="rounded-xl border border-slate-100 p-3">' +
+                        '<p class="mb-2 text-sm font-semibold text-slate-700">ผลการดำเนินงาน</p>' +
+                        fld("สามารถดำเนินการเปลี่ยนแปลงสำเร็จหรือไม่?", select("success", [["true", "สำเร็จ"], ["false", "ไม่สำเร็จ"]], false, last.success === false ? "false" : "true"), true) +
+                        '<div data-exec-fail="1" style="display:none" class="mt-3">' +
+                        fld("สาเหตุ", textarea("failureReason", "", last.failureReason), false) +
+                        '</div>' +
+                        '<div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">' +
+                        fld("วันที่ดำเนินการ", '<input type="date" name="executionDate" value="' + val(last.executionDate) + '" class="' + inputCls + '"/>', false) +
+                        fld("ดำเนินการโดย", '<input type="text" value="' + execOperator + '" class="' + inputCls + ' bg-slate-50 dark:bg-slate-800/60" readonly/>', false) +
+                        '</div>' +
                         fld("มีการกู้คืนระบบหรือไม่", select("rollbackPerformed", [["false", "ไม่กู้คืน"], ["true", "กู้คืนแล้ว"]], false, last.rollbackPerformed ? "true" : "false"), true) +
                         fld("หมายเหตุการกู้คืน", textarea("rollbackNotes", "", last.rollbackNotes), false) +
-                        fld("วันที่ดำเนินการ", '<input type="date" name="executionDate" value="' + val(last.executionDate) + '" class="' + inputCls + '"/>', false) +
+                        '</div>' +
                         testBlock("เจ้าของระบบ", "owner", "testByOwner") +
                         testBlock("ผู้ใช้", "user", "testByUser") +
                         testBlock("Security", "security", "testSecurity") +
@@ -2501,6 +2510,14 @@
                     sel.addEventListener("change", sync);
                     sync();
                 });
+                // แสดงช่อง "สาเหตุ" เฉพาะเมื่อเลือก "ไม่สำเร็จ"
+                const execSuccess = execRoot.querySelector('select[name="success"]');
+                const execFail = execRoot.querySelector('[data-exec-fail]');
+                if (execSuccess && execFail) {
+                    const syncFail = function () { execFail.style.display = (execSuccess.value === "false") ? "" : "none"; };
+                    execSuccess.addEventListener("change", syncFail);
+                    syncFail();
+                }
             };
 
             // ดึงผลการดำเนินงานล่าสุดมาเติมฟอร์มเสมอ (ทั้งโหมดแก้ไขและบันทึกซ้ำ)
