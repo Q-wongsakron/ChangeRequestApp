@@ -402,7 +402,7 @@ public class Isms3fm012PdfRenderer {
             try {
                 byte[] bytes = readResourceBytes(loc);
                 if (bytes != null) {
-                    return PDType0Font.load(doc, new java.io.ByteArrayInputStream(bytes));
+                    return PDType0Font.load(doc, new java.io.ByteArrayInputStream(bytes), false);
                 }
             } catch (Exception ignored) {
                 // ลองตัวถัดไป

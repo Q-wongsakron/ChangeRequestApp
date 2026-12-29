@@ -984,7 +984,7 @@ public class Isms3fm011PdfRenderer {
         for (String location : candidates) {
             try {
                 log.info("โหลดฟอนต์สำหรับ export PDF: {}", location);
-                return PDType0Font.load(doc, new ByteArrayInputStream(resourceBytes(location)));
+                return PDType0Font.load(doc, new ByteArrayInputStream(resourceBytes(location)), false);
             } catch (Exception ex) {
                 failures.append("\n  - ").append(location).append(" : ").append(ex.getMessage());
             }
