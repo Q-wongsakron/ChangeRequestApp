@@ -300,13 +300,15 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/{id}/acknowledge")
-    @PreAuthorize("hasAnyRole('SERVICE_OWNER', 'SYSTEM_OWNER')")
+    // สิทธิ์บังคับที่ชั้น service (canAcknowledge) — อนุญาต Service Owner/System Owner ของระบบ + ADMIN
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ChangeRequestResponseDto> acknowledge(
             @PathVariable UUID id,
+            @RequestBody(required = false) com.wongsakronDBD.ChangeRequest.domain.dtos.AcknowledgeDto dto,
             @AuthenticationPrincipal UserDetails userDetails
     ){
         User currentUser = getCurrentUser(userDetails);
-        return ResponseEntity.ok(changeRequestService.acknowledge(id, currentUser));
+        return ResponseEntity.ok(changeRequestService.acknowledge(id, dto, currentUser));
     }
 
     @PostMapping("/{id}/retry")

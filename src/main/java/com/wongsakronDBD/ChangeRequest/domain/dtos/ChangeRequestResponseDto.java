@@ -57,6 +57,10 @@ public class ChangeRequestResponseDto {
     private String acknowledgedByName;
     private String acknowledgedByPosition;
     private LocalDateTime acknowledgedAt;
+    /** ประกาศตอนลงนามรับทราบ: มีเอกสาร/หลักฐาน "ผลการดำเนินงาน" แนบ */
+    private Boolean executionResultEvidence;
+    /** ประกาศตอนลงนามรับทราบ: มีเอกสาร/หลักฐาน "ผลการทดสอบระบบ" แนบ */
+    private Boolean testResultEvidence;
 
     private LocalDate expectedCompletionDate;
     private LocalDateTime createdAt;

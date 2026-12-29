@@ -113,6 +113,13 @@ public class ChangeRequest {
     @Column(name = "acknowledged_at")
     private LocalDateTime acknowledgedAt;
 
+    // ประกาศ "มีเอกสาร/หลักฐานที่แนบ" ตอนลงนามรับทราบ (ดีฟอลต์ = ไม่มี = false)
+    @Column(name = "has_execution_result_evidence")
+    private Boolean executionResultEvidence = false;
+
+    @Column(name = "has_test_result_evidence")
+    private Boolean testResultEvidence = false;
+
     // ----- พิจารณารับคำร้องเบื้องต้น (Initial Approval) — stage ใหม่หลัง SUBMITTED -----
     // NULL = คำร้องเก่า (ถือว่าผ่านแล้ว) ; คำร้องใหม่ตั้ง PENDING ตอน submit
     @Enumerated(EnumType.STRING)

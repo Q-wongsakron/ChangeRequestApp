@@ -76,6 +76,8 @@ public class ChangeRequestMapper {
         dto.setExpectedCompletionDate(entity.getExpectedCompletionData());
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setSubmittedAt(entity.getSubmittedAt());
+        dto.setExecutionResultEvidence(entity.getExecutionResultEvidence());
+        dto.setTestResultEvidence(entity.getTestResultEvidence());
 
         return dto;
     }

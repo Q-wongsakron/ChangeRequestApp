@@ -1539,7 +1539,7 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
-    public  ChangeRequestResponseDto acknowledge(UUID id, User currentUser){
+    public  ChangeRequestResponseDto acknowledge(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.AcknowledgeDto dto, User currentUser){
 
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
 
@@ -1557,6 +1557,22 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
             throw new AccessDeniedException("ต้องเป็น Service Owner หรือ System Owner ของระบบและฝ่ายนี้เท่านั้นจึงจะลงนามรับทราบได้");
         }
 
+        // ===== เอกสาร/หลักฐานที่แนบ: ติ๊ก "มี/ไม่มี" + ซิงก์กับไฟล์แนบจริง =====
+        boolean fileExec = hasAttachmentOfCategory(cr, AttachmentCategory.EXECUTION_RESULT);
+        boolean fileTest = hasAttachmentOfCategory(cr, AttachmentCategory.TEST_RESULT);
+        boolean declaredExec = dto != null && Boolean.TRUE.equals(dto.getHasExecutionResult());
+        boolean declaredTest = dto != null && Boolean.TRUE.equals(dto.getHasTestResult());
+        // ถ้าเลือก "มี" ต้องมีไฟล์แนบจริง (บังคับ)
+        if (declaredExec && !fileExec) {
+            throw new IllegalStateException("เลือก \"มี\" เอกสารผลการดำเนินงาน แต่ยังไม่มีไฟล์แนบ — กรุณาแนบไฟล์ในหมวด \"เอกสารแนบผลการดำเนินงาน\" ก่อนลงนามรับทราบ");
+        }
+        if (declaredTest && !fileTest) {
+            throw new IllegalStateException("เลือก \"มี\" เอกสารผลการทดสอบระบบ แต่ยังไม่มีไฟล์แนบ — กรุณาแนบไฟล์ในหมวด \"เอกสารแนบผลการทดสอบระบบ\" ก่อนลงนามรับทราบ");
+        }
+        // ค่าที่บันทึก = ที่ประกาศไว้ หรือมีไฟล์จริง (ถ้ามีไฟล์ภายหลัง → เป็น "มี" อัตโนมัติ)
+        cr.setExecutionResultEvidence(declaredExec || fileExec);
+        cr.setTestResultEvidence(declaredTest || fileTest);
+
         // ล็อกการลงนามรับทราบ: ตั้งครั้งแรกเท่านั้น — แก้ไขภายหลังไม่เปลี่ยนผู้ลงนาม/วันที่
         if (cr.getAcknowledgedBy() == null) {
             cr.setAcknowledgedBy(currentUser);
@@ -1572,7 +1588,18 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
         return  changeRequestMapper.toDto(saved);
     }
 
-    // retry แล้วไปไหนต่อ status อะไร
+    /** มีไฟล์แนบหมวดที่กำหนดในคำร้องหรือไม่ (null-safe) */
+    private boolean hasAttachmentOfCategory(ChangeRequest cr, AttachmentCategory cat) {
+        if (cr == null || cr.getAttachments() == null) {
+            return false;
+        }
+        for (com.wongsakronDBD.ChangeRequest.domain.entities.Attachments a : cr.getAttachments()) {
+            if (a != null && a.getCategory() == cat) {
+                return true;
+            }
+        }
+        return false;
+    }
     @Override
     public ChangeRequestResponseDto retry(UUID id, User currentUser) {
         ChangeRequest cr = changeRequestRepository.findById(id)

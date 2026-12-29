@@ -104,6 +104,26 @@ public class AttachmentServiceImpl implements AttachmentService {
         attachment.setUploadedBy(currentUser);
 
         Attachments saved = attachmentRepository.save(attachment);
+
+        // ซิงก์ "มีเอกสาร/หลักฐานที่แนบ" ให้คำร้อง เมื่อมีการแนบไฟล์หมวดผลการดำเนินงาน/ผลการทดสอบระบบ
+        if (ownerType == AttachmentType.CHANGE_REQUEST && attachment.getChangeRequest() != null) {
+            ChangeRequest cr = attachment.getChangeRequest();
+            boolean changed = false;
+            if (attachment.getCategory() == AttachmentCategory.EXECUTION_RESULT
+                    && !Boolean.TRUE.equals(cr.getExecutionResultEvidence())) {
+                cr.setExecutionResultEvidence(true);
+                changed = true;
+            }
+            if (attachment.getCategory() == AttachmentCategory.TEST_RESULT
+                    && !Boolean.TRUE.equals(cr.getTestResultEvidence())) {
+                cr.setTestResultEvidence(true);
+                changed = true;
+            }
+            if (changed) {
+                changeRequestRepository.save(cr);
+            }
+        }
+
         return mapper.toDto(saved);
     }
 

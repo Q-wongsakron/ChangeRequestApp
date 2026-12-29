@@ -84,7 +84,7 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
     ChangeRequestResponseDto cancel(UUID id, User currentUser);
 
-    ChangeRequestResponseDto acknowledge(UUID id, User CurrentUser);
+    ChangeRequestResponseDto acknowledge(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.AcknowledgeDto dto, User currentUser);
 
     ChangeRequestResponseDto retry(UUID id, User currentUser);
 

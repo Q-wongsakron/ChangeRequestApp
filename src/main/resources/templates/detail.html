@@ -1924,8 +1924,8 @@
             const host = E("acknowledge");
             if (!host || !REQ) return;
             const atts = ATTACHMENTS || [];
-            const hasExec = atts.some(function (a) { return (a.category || "GENERAL") === "EXECUTION_RESULT"; });
-            const hasTest = atts.some(function (a) { return (a.category || "GENERAL") === "TEST_RESULT"; });
+            const hasExec = !!REQ.executionResultEvidence || atts.some(function (a) { return (a.category || "GENERAL") === "EXECUTION_RESULT"; });
+            const hasTest = !!REQ.testResultEvidence || atts.some(function (a) { return (a.category || "GENERAL") === "TEST_RESULT"; });
             const mark = function (ok) { return ok ? '<span class="font-semibold text-emerald-600">✓ มี</span>' : '<span class="text-slate-400">— ไม่มี</span>'; };
             const done = !!REQ.acknowledgedByName;
             const canSign = !!REQ.canAcknowledge;
@@ -1951,6 +1951,27 @@
             if (b) b.addEventListener("click", function () { runAction("acknowledge"); });
         }
 
+        function modalAcknowledge() {
+            const atts = ATTACHMENTS || [];
+            const fileExec = atts.some(function (a) { return (a.category || "GENERAL") === "EXECUTION_RESULT"; });
+            const fileTest = atts.some(function (a) { return (a.category || "GENERAL") === "TEST_RESULT"; });
+            modal({
+                title: "ลงนามรับทราบ", submitLabel: "ยืนยันลงนาม",
+                body: '<p class="text-sm text-slate-600">ยืนยันลงนามรับทราบผลการปิดคำร้องนี้?</p>' +
+                    fld("เอกสาร/หลักฐาน ผลการดำเนินงาน", select("hasExecutionResult", [["false", "ไม่มี"], ["true", "มี"]], false, fileExec ? "true" : "false"), true) +
+                    fld("เอกสาร/หลักฐาน ผลการทดสอบระบบ", select("hasTestResult", [["false", "ไม่มี"], ["true", "มี"]], false, fileTest ? "true" : "false"), true) +
+                    '<p class="mt-1 text-xs text-slate-400">ถ้าเลือก “มี” ต้องมีไฟล์แนบในหมวดนั้นก่อนจึงจะลงนามได้</p>',
+                onSubmit: async function (form, close) {
+                    const hasExec = form.hasExecutionResult.value === "true";
+                    const hasTest = form.hasTestResult.value === "true";
+                    if (hasExec && !fileExec) throw new Error("เลือก “มี” เอกสารผลการดำเนินงาน แต่ยังไม่มีไฟล์แนบ — กรุณาแนบไฟล์หมวด “เอกสารแนบผลการดำเนินงาน” ก่อน");
+                    if (hasTest && !fileTest) throw new Error("เลือก “มี” เอกสารผลการทดสอบระบบ แต่ยังไม่มีไฟล์แนบ — กรุณาแนบไฟล์หมวด “เอกสารแนบผลการทดสอบระบบ” ก่อน");
+                    await DCR.api("/change-requests/" + id + "/acknowledge", { method: "POST", body: { hasExecutionResult: hasExec, hasTestResult: hasTest } });
+                    close(); DCR.toast("ลงนามรับทราบแล้ว", "success"); reload();
+                }
+            });
+        }
+
         function runAction(action) {
             if (action === "cancel") return confirmAction({
                 title: "ยกเลิกคำร้อง", danger: true, submitLabel: "ยืนยันยกเลิก",
@@ -1962,11 +1983,7 @@
                 message: "ยืนยันลองดำเนินการใหม่สำหรับคำร้องนี้?",
                 path: "/change-requests/" + id + "/retry", successMsg: "ลองดำเนินการใหม่แล้ว"
             });
-            if (action === "acknowledge") return confirmAction({
-                title: "ลงนามรับทราบ", submitLabel: "ยืนยันลงนาม",
-                message: "ยืนยันลงนามรับทราบผลการปิดคำร้องนี้?",
-                path: "/change-requests/" + id + "/acknowledge", successMsg: "ลงนามรับทราบแล้ว"
-            });
+            if (action === "acknowledge") return modalAcknowledge();
             if (action === "initial-approve") return modalInitialDecision(true);
             if (action === "initial-reject") return modalInitialDecision(false);
             if (action === "impact") return modalImpact();

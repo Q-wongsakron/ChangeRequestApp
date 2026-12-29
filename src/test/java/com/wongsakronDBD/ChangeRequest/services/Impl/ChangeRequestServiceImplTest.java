@@ -1095,7 +1095,7 @@ class ChangeRequestServiceImplTest {
         when(changeRequestRepository.save(cr)).thenReturn(cr);
         when(changeRequestMapper.toDto(cr)).thenReturn(new ChangeRequestResponseDto());
 
-        changeRequestService.acknowledge(cr.getChangeId(), actor);
+        changeRequestService.acknowledge(cr.getChangeId(), null, actor);
 
         assertThat(cr.getAcknowledgedBy()).isEqualTo(actor);
         assertThat(cr.getAcknowledgedAt()).isNotNull();
@@ -1109,7 +1109,7 @@ class ChangeRequestServiceImplTest {
         cr.setAcknowledgedBy(user("คนอื่น", Role.SERVICE_OWNER));
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
 
-        assertThatThrownBy(() -> changeRequestService.acknowledge(cr.getChangeId(), user("มานี", Role.SERVICE_OWNER)))
+        assertThatThrownBy(() -> changeRequestService.acknowledge(cr.getChangeId(), null, user("มานี", Role.SERVICE_OWNER)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ลงนามรับทราบแล้ว");
     }
@@ -1119,7 +1119,7 @@ class ChangeRequestServiceImplTest {
         ChangeRequest cr = changeRequest(ChangeStatus.MONITORING);
         when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
 
-        assertThatThrownBy(() -> changeRequestService.acknowledge(cr.getChangeId(), user("มานี", Role.SERVICE_OWNER)))
+        assertThatThrownBy(() -> changeRequestService.acknowledge(cr.getChangeId(), null, user("มานี", Role.SERVICE_OWNER)))
                 .isInstanceOf(IllegalStateException.class);
     }
 

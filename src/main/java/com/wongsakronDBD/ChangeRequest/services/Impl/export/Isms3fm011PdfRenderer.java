@@ -549,9 +549,9 @@ public class Isms3fm011PdfRenderer {
             // บันทึกผล / ข้อเสนอแนะ
             flow(cs, font, recordText(exec), P3.RECORD, "บันทึกผล/ข้อเสนอแนะ:", appendix);
 
-            // เอกสารแนบ
-            if (hasAttachment(atts, AttachmentCategory.EXECUTION_RESULT)) tick(cs, P3.ATTACH_EXEC);
-            if (hasAttachment(atts, AttachmentCategory.TEST_RESULT)) tick(cs, P3.ATTACH_TEST);
+            // เอกสารแนบ (ติ๊กเมื่อประกาศ "มี" หรือมีไฟล์จริง)
+            if (Boolean.TRUE.equals(cr.getExecutionResultEvidence()) || hasAttachment(atts, AttachmentCategory.EXECUTION_RESULT)) tick(cs, P3.ATTACH_EXEC);
+            if (Boolean.TRUE.equals(cr.getTestResultEvidence()) || hasAttachment(atts, AttachmentCategory.TEST_RESULT)) tick(cs, P3.ATTACH_TEST);
 
             // ลงนามผู้รับทราบ (Major = CAB; Emergency = Service Owner; อื่น ๆ = Service Owner ที่ acknowledged)
             User ack;
