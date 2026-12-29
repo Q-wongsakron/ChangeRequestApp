@@ -691,7 +691,7 @@
                     infoRow("รายละเอียดอื่นๆ", DCR.escapeHtml(d.otherDetail || "—")) +
                     infoRow("วิเคราะห์โดย", DCR.escapeHtml(d.analyzedByName || "—") + (d.analyzedAt ? " · " + DCR.fmtDateTime(d.analyzedAt) : "")) +
                     infoRow("ลงนามทบทวนโดย (Change Manager)", d.reviewedByName ? DCR.escapeHtml(d.reviewedByName) + (d.reviewedAt ? " · " + DCR.fmtDateTime(d.reviewedAt) : "") : "—") +
-                    (d.reviewNote ? infoRow("บันทึกการทบทวน", DCR.escapeHtml(d.reviewNote)) : "") +
+                    (d.reviewNote ? infoRow("บันทึกการทบทวน / หมายเหตุ", DCR.escapeHtml(d.reviewNote)) : "") +
                     '</dl></div>';
             }).catch(function () { E("impact").outerHTML = '<div id="impact">' + empty("ยังไม่มีการวิเคราะห์ผลกระทบ") + '</div>'; });
         }
@@ -2352,7 +2352,7 @@
                 title: "ลงนามทบทวนผลวิเคราะห์ (Change Manager)", submitLabel: "ลงนาม & ส่งเข้าอนุมัติ",
                 draftKey: "review",
                 body: fld("ประเภทการเปลี่ยนแปลง (Change Type)", select("changeType", [["MINOR", "Minor"], ["MAJOR", "Major"], ["EMERGENCY", "Emergency"]], true, REQ.changeType), true) +
-                    fld("บันทึกการทบทวน / เงื่อนไข (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกตหรือเงื่อนไข…"), false),
+                    fld("บันทึกการทบทวน / เงื่อนไข / หมายเหตุ (ถ้ามี)", textarea("reviewNote", "ระบุข้อสังเกต เงื่อนไข หรือหมายเหตุ…"), false),
                 onSubmit: async function (form, close) {
                     await DCR.api("/change-requests/" + id + "/review", {
                         method: "POST", body: { reviewNote: form.reviewNote.value, changeType: form.changeType.value }
