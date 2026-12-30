@@ -212,6 +212,8 @@ public class MonthlySummaryDocxRenderer {
                     for (Map.Entry<String, String> en : replacements.entrySet()) {
                         xml = replaceAcrossRuns(xml, en.getKey(), en.getValue());
                     }
+                    // ป้ายลายเซ็น (text box ลอย) ทำให้เป็น inline เพื่อไม่ให้ทับตารางข้อมูล + ตัดสเกลตาม margin ที่ทำให้ใหญ่เกิน
+                    xml = makeTextBoxInline(xml);
                     zout.write(xml.getBytes(StandardCharsets.UTF_8));
                 } else {
                     int n;
@@ -270,5 +272,31 @@ public class MonthlySummaryDocxRenderer {
 
     private String escapeXml(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /**
+     * เปลี่ยน text box ลายเซ็นจาก "ลอย" (wp:anchor) เป็น "inline" (wp:inline)
+     * → ไหลตามเนื้อหา ไม่ทับตารางข้อมูล; และตัด wp14:sizeRelH/sizeRelV ที่สเกลตามขอบกระดาษ (ทำให้ใหญ่เกิน)
+     */
+    private String makeTextBoxInline(String xml) {
+        int a = xml.indexOf("<wp:anchor");
+        if (a < 0) {
+            return xml;
+        }
+        int aEnd = xml.indexOf('>', a);
+        int close = xml.indexOf("</wp:anchor>", aEnd);
+        if (aEnd < 0 || close < 0) {
+            return xml;
+        }
+        String inner = xml.substring(aEnd + 1, close);
+        inner = inner.replaceAll("(?s)<wp:simplePos[^>]*/>", "");
+        inner = inner.replaceAll("(?s)<wp:positionH[^>]*>.*?</wp:positionH>", "");
+        inner = inner.replaceAll("(?s)<wp:positionV[^>]*>.*?</wp:positionV>", "");
+        inner = inner.replaceAll("(?s)<wp:wrap[A-Za-z]*[^>]*/>", "");
+        inner = inner.replaceAll("(?s)<wp14:sizeRelH[^>]*>.*?</wp14:sizeRelH>", "");
+        inner = inner.replaceAll("(?s)<wp14:sizeRelV[^>]*>.*?</wp14:sizeRelV>", "");
+        String inline = "<wp:inline distT=\"0\" distB=\"0\" distL=\"91440\" distR=\"91440\">"
+                + inner + "</wp:inline>";
+        return xml.substring(0, a) + inline + xml.substring(close + "</wp:anchor>".length());
     }
 }

@@ -94,6 +94,17 @@ class MonthlySummaryDocxRendererTest {
     }
 
     @Test
+    void signatureBoxIsInline_notFloating() throws Exception {
+        byte[] bytes = renderer.render(base());
+        String xml = documentXml(bytes);
+        // ป้ายลายเซ็นต้องเป็น inline (ไหลตามเนื้อหา ไม่ลอยทับตาราง) และไม่มี relative-size
+        assertThat(xml).contains("<wp:inline");
+        assertThat(xml).doesNotContain("<wp:anchor");
+        assertThat(xml).doesNotContain("sizeRelH");
+        assertThat(xml).doesNotContain("sizeRelV");
+    }
+
+    @Test
     void emptyScopesShowNoItems() throws Exception {
         MonthlySummaryDto d = base();   // ไม่มีรายการทั้งสองขอบเขต
         byte[] bytes = renderer.render(d);
