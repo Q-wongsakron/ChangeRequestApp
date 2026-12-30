@@ -3,7 +3,7 @@
 เอกสารนี้สำหรับ **ผู้พัฒนา/ผู้รับงานต่อ** ของระบบ **DBD Change Request Management System** (ISMS Change Management)
 อธิบายขั้นตอนการพัฒนา (development steps) ตั้งแต่เตรียมเครื่อง, รันในเครื่อง, build/test, โครงสร้างโค้ด, แนวปฏิบัติ, git flow จนถึงการ deploy
 
-> เอกสารที่เกี่ยวข้อง: [`README.md`](../README.md) (ภาพรวมระบบ) · [`SPEC.md`](SPEC.md) (SRS/Spec ฉบับเต็ม) · [`API-SPEC.md`](API-SPEC.md) · [`USER-MANUAL.md`](USER-MANUAL.md) · [`ADMIN-MANUAL.md`](ADMIN-MANUAL.md) · [`CHANGELOG.md`](CHANGELOG.md) (บันทึกความคืบหน้า) · [`../deploy/README.md`](../deploy/README.md) (deploy บน VM)
+> เอกสารที่เกี่ยวข้อง: [`README.md`](../README.md) (ภาพรวมระบบ) · [`System-Specification.md`](System-Specification.md) (SRS/Spec ฉบับเต็ม) · [`API-Specification.md`](API-Specification.md) · [`User-Manual.md`](User-Manual.md) · [`Admin-Manual.md`](Admin-Manual.md) · [`Changelog.md`](Changelog.md) (บันทึกความคืบหน้า) · [`../deploy/README.md`](../deploy/README.md) (deploy บน VM)
 
 ---
 
@@ -336,7 +336,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy-gcloud.ps1
 
 - [ ] รัน `.\mvnw.cmd test` ผ่าน
 - [ ] ไม่มี `.env*` / ความลับถูก commit
-- [ ] อัปเดต [`CHANGELOG.md`](CHANGELOG.md) ถ้ามีการเปลี่ยนแปลงสำคัญ
-- [ ] อัปเดต [`SPEC.md`](SPEC.md) / [`API-SPEC.md`](API-SPEC.md) ถ้าแก้ behavior หรือ API
+- [ ] อัปเดต [`Changelog.md`](Changelog.md) ถ้ามีการเปลี่ยนแปลงสำคัญ
+- [ ] อัปเดต [`System-Specification.md`](System-Specification.md) / [`API-Specification.md`](API-Specification.md) ถ้าแก้ behavior หรือ API
 - [ ] Commit message ตาม convention + push แล้ว
 - [ ] ตรวจว่าเวอร์ชันบน **GitHub / VM / Cloud** ตรงกัน (ถ้า deploy)

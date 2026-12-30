@@ -101,8 +101,8 @@
 | `a9fe3c6` | เปิดให้แอดมินดาวน์โหลด SPEC / API-SPEC จากหน้า manual (HEAD ปัจจุบัน) |
 
 ### เฟส 9 — เอกสารขั้นการพัฒนา (2026-12-22)
-- เพิ่ม [`DEVELOPMENT.md`](DEVELOPMENT.md) — คู่มือนักพัฒนา (รวม **ขั้นตอน deploy ลง VM** ฉบับเต็ม + **แก้โค้ดแล้ว redeploy** § 8.3 ทั้ง VM และ Cloud)
-- เพิ่ม [`CHANGELOG.md`](CHANGELOG.md) — ไฟล์นี้ (บันทึกความคืบหน้า)
+- เพิ่ม [`Development-Guide.md`](Development-Guide.md) — คู่มือนักพัฒนา (รวม **ขั้นตอน deploy ลง VM** ฉบับเต็ม + **แก้โค้ดแล้ว redeploy** § 8.3 ทั้ง VM และ Cloud)
+- เพิ่ม [`Changelog.md`](Changelog.md) — ไฟล์นี้ (บันทึกความคืบหน้า)
 - redeploy Cloud Run เป็น HEAD (rev `change-request-00021-j4t`)
 
 ---
@@ -112,4 +112,4 @@
 - [ ] **Redeploy Cloud Run** ให้เป็น HEAD (`a9fe3c6`) — ปัจจุบัน image `:1.0` วันที่ 8 ธ.ค.
 - [ ] **Deploy บน VM** ให้ตรง HEAD (ต้องเปิดเครื่อง VM + สิทธิ์ SSH)
 - [ ] ทบทวน `DB_DDL_AUTO`: หลังสคีมาครบ เปลี่ยนจาก `update` เป็น `validate` (ดู `deploy/README.md`)
-- [ ] พิจารณาความปลอดภัย: หลีกเลี่ยง `CLOUD_RUN_ALLOW_UNAUTH=true` และ least-privilege ของ service account (ดู [`SPEC.md`](SPEC.md) หัวข้อ Roadmap)
+- [ ] พิจารณาความปลอดภัย: หลีกเลี่ยง `CLOUD_RUN_ALLOW_UNAUTH=true` และ least-privilege ของ service account (ดู [`System-Specification.md`](System-Specification.md) หัวข้อ Roadmap)

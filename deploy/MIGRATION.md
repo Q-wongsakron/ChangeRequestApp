@@ -3,7 +3,7 @@
 เอกสารนี้สำหรับ **ทีม IT/DevOps** ของระบบ **DBD Change Request Management System** (ISMS)
 อธิบายวิธี **ย้ายเครื่อง (dev/server)**, **โอนข้อมูล**, **อัปเดตโค้ดบนเครื่องที่ deploy แล้ว**, การทำงานหลัง corporate proxy, WAF/โดเมน/CORS และวิธีทำให้ **ข้อมูลไม่หาย**
 
-> เอกสารที่เกี่ยวข้อง: [`README.md`](README.md) (คู่มือ deploy บน VM ฉบับเต็ม) · [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) · [`../docs/HANDOVER.md`](../docs/HANDOVER.md)
+> เอกสารที่เกี่ยวข้อง: [`README.md`](README.md) (คู่มือ deploy บน VM ฉบับเต็ม) · [`../docs/Development-Guide.md`](../docs/Development-Guide.md) · [`../docs/Handover-Guide.md`](../docs/Handover-Guide.md)
 
 ---
 

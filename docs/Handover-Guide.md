@@ -3,7 +3,7 @@
 ระบบ **DBD Change Request Management System (ISMS Change Management)**
 เอกสารนี้สรุปสิ่งที่ส่งมอบ ผู้รับผิดชอบ ขั้นตอนตรวจรับ และข้อมูลการนำขึ้นระบบ
 
-> เอกสารที่เกี่ยวข้อง: [`DEVELOPMENT.md`](DEVELOPMENT.md) · [`SPEC.md`](SPEC.md) · [`API-SPEC.md`](API-SPEC.md) · [`USER-MANUAL.md`](USER-MANUAL.md) · [`ADMIN-MANUAL.md`](ADMIN-MANUAL.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`../deploy/README.md`](../deploy/README.md)
+> เอกสารที่เกี่ยวข้อง: [`Development-Guide.md`](Development-Guide.md) · [`System-Specification.md`](System-Specification.md) · [`API-Specification.md`](API-Specification.md) · [`User-Manual.md`](User-Manual.md) · [`Admin-Manual.md`](Admin-Manual.md) · [`Changelog.md`](Changelog.md) · [`../deploy/README.md`](../deploy/README.md)
 
 ---
 
@@ -26,14 +26,14 @@
 
 | หมวด | เอกสาร | สำหรับ |
 |---|---|---|
-| ผู้ใช้ | `USER-MANUAL.pdf` | ผู้ใช้ทั่วไป |
-| ผู้ดูแลระบบ | `ADMIN-MANUAL.pdf` | Admin |
-| สเปก/ตรวจรับ | `SPEC.pdf` (SRS + สถาปัตยกรรม + Workflow + Role matrix) | ผู้ว่าจ้าง/ตรวจรับ |
-| สเปกเทคนิค | `API-SPEC.pdf` (สเปก REST API ทุกเส้น) | ทีมเทคนิค |
-| คู่มือเทคนิค | `DEVELOPMENT.pdf` (setup/build/test/git flow + deploy VM/Cloud + redeploy) | ทีมพัฒนา/DevOps |
-| บันทึกการพัฒนา | `CHANGELOG.pdf` (ประวัติการพัฒนาเรียงเฟส) | ผู้ตรวจรับ/ทีมพัฒนา |
-| ส่งมอบ | `HANDOVER.pdf` (เอกสารนี้) | ทุกฝ่าย |
-| Deploy | `VM-DEPLOY-README.pdf` (คู่มือขึ้น VM) | IT/DevOps |
+| ผู้ใช้ | `User-Manual.pdf` | ผู้ใช้ทั่วไป |
+| ผู้ดูแลระบบ | `Admin-Manual.pdf` | Admin |
+| สเปก/ตรวจรับ | `System-Specification.pdf` (SRS + สถาปัตยกรรม + Workflow + Role matrix) | ผู้ว่าจ้าง/ตรวจรับ |
+| สเปกเทคนิค | `API-Specification.pdf` (สเปก REST API ทุกเส้น) | ทีมเทคนิค |
+| คู่มือเทคนิค | `Development-Guide.pdf` (setup/build/test/git flow + deploy VM/Cloud + redeploy) | ทีมพัฒนา/DevOps |
+| บันทึกการพัฒนา | `Changelog.pdf` (ประวัติการพัฒนาเรียงเฟส) | ผู้ตรวจรับ/ทีมพัฒนา |
+| ส่งมอบ | `Handover-Guide.pdf` (เอกสารนี้) | ทุกฝ่าย |
+| Deploy | `VM-Deployment-Guide.pdf` (คู่มือขึ้น VM) | IT/DevOps |
 | แบบฟอร์ม | `ISMS-2PR-003…pdf`, `ISMS-3FM-011…pdf`, `ISMS-3FM-012…pdf` | อ้างอิงมาตรฐาน ISMS |
 
 ### 2.2 ซอฟต์แวร์ / ซอร์สโค้ด
@@ -91,7 +91,7 @@
 
 ## 6. การดูแลระบบต่อ (Ops)
 
-- **อัปเดตเวอร์ชันใหม่**: ดู [`DEVELOPMENT.md`](DEVELOPMENT.md) หัวข้อ 8.3 (VM: `git pull` → `docker compose up -d --build app`; Cloud: รัน `deploy-gcloud.ps1`)
+- **อัปเดตเวอร์ชันใหม่**: ดู [`Development-Guide.md`](Development-Guide.md) หัวข้อ 8.3 (VM: `git pull` → `docker compose up -d --build app`; Cloud: รัน `deploy-gcloud.ps1`)
 - **สำรองข้อมูล**: `pg_dump` รายวัน + สำรอง uploads volume (แนะนำตั้ง cron)
 - **กู้คืน**: `docker compose exec -T db psql -U cr_user -d change_request_db < backup.sql`
 - **ข้อควรระวัง**: อย่าเปิดพอร์ต 5432; Cloud Run `CLOUD_RUN_ALLOW_UNAUTH=true` = สาธารณะ (ห้าม seed บัญชี default)

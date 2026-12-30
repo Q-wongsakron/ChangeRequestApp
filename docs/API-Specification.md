@@ -195,4 +195,4 @@
 | `AuditFilterDto` | from, to, systemIds[], statuses[], changeCategories[], urgencies[], impactLevels[], q |
 | `AuditSummaryDto` | total, draft, inProgress, closedSuccess, closedFailed, rejected, cancelled, prevTotal, prevFrom, prevTo |
 
-> Enums: `Role` (REQUESTER, SYSTEM_OWNER, CHANGE_MANAGER, SERVICE_OWNER, CAB, ASSIGNEE, ADMIN) · `ChangeType` (STANDARD, MINOR, MAJOR, EMERGENCY) · `ChangeStatus` (ดูรายการเต็มใน `SPEC.md`) · `UrgencyLevel` (URGENT, NON_URGENT) · `ImpactLevel` (HIGH, MEDIUM)
+> Enums: `Role` (REQUESTER, SYSTEM_OWNER, CHANGE_MANAGER, SERVICE_OWNER, CAB, ASSIGNEE, ADMIN) · `ChangeType` (STANDARD, MINOR, MAJOR, EMERGENCY) · `ChangeStatus` (ดูรายการเต็มใน `System-Specification.md`) · `UrgencyLevel` (URGENT, NON_URGENT) · `ImpactLevel` (HIGH, MEDIUM)
