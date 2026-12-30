@@ -49,6 +49,10 @@ public class MonthlySummaryDocxRenderer {
     @org.springframework.beans.factory.annotation.Value("${app.report.signature-gap-twips:240}")
     private int signatureGapTwips = 240;
 
+    /** ช่องว่าง (twips) ระหว่างคอลัมน์ซ้าย (ตารางสรุป) กับขวา (ลายเซ็น) — app.report.column-gap-twips (ดีฟอลต์ 108 ≈ 0.19ซม.) */
+    @org.springframework.beans.factory.annotation.Value("${app.report.column-gap-twips:108}")
+    private int columnGapTwips = 108;
+
     public byte[] render(MonthlySummaryDto d) {
         byte[] docx = renderWithPoi(d);
         // ชื่อ/ตำแหน่งผู้ลงนามอยู่ใน "text box" ซึ่ง POI เข้าไม่ถึง → แทนที่ระดับ XML ของ document.xml
@@ -216,9 +220,8 @@ public class MonthlySummaryDocxRenderer {
                     for (Map.Entry<String, String> en : replacements.entrySet()) {
                         xml = replaceAcrossRuns(xml, en.getKey(), en.getValue());
                     }
-                    // ย้ายบล็อกลายเซ็นจาก "กล่องลอยพิกัดตายตัว" ไปเป็นเนื้อหาปกติต่อท้ายตาราง (flow)
-                    // → โปรแกรมจัดหน้า (Word/LibreOffice) จะวางใต้ตารางจริง + ระยะ margin เองอัตโนมัติ ไม่ทับตารางเมื่อข้อมูลยาวขึ้น
-                    xml = moveSignBoxToFlow(xml);
+                    // จัดเลย์เอาต์ส่วนท้าย: ย้าย "ตารางสรุปสะสม" (ซ้าย 40%) + "กล่องลายเซ็น" (ขวา 60%) มาวางคู่กันใต้ตาราง "ภายนอกขอบเขต"
+                    xml = relayoutFooter(xml);
                     zout.write(xml.getBytes(StandardCharsets.UTF_8));
                 } else {
                     int n;
@@ -280,15 +283,15 @@ public class MonthlySummaryDocxRenderer {
     }
 
     /**
-     * ย้ายบล็อกลายเซ็น (text box ลอยพิกัดตายตัว) ไปเป็นย่อหน้าปกติต่อท้ายเนื้อหา (ก่อน &lt;w:sectPr&gt; ของ body)
-     * เพื่อให้โปรแกรมจัดหน้า (Word/LibreOffice) คำนวณตำแหน่ง Y เองจากความสูงจริงของตารางด้านบน + ระยะ margin
-     * (DOCX/POI ไม่มี layout engine ให้วัดความสูง จึงใช้การไหลตามเนื้อหาแทนการ fix พิกัด)
-     *
-     * หมายเหตุ: กล่องนี้ถูกห่อด้วย &lt;mc:AlternateContent&gt; (Choice=DrawingML + Fallback=VML) → ต้องลบทั้งบล็อก
+     * จัดเลย์เอาต์ส่วนท้ายใหม่: ใต้ตารางที่ 2 ("ภายนอกขอบเขต") ให้วาง 2 คอลัมน์คู่กัน (เริ่ม Y เดียวกัน):
+     *   ซ้าย 40% = ตารางสรุปสะสม (ตารางที่ 3) · ขวา 60% = บล็อกลายเซ็น (จากกล่องลอยเดิม)
+     * ใช้ "ตาราง wrapper 1 แถว 2 เซลล์" (ไม่มีเส้นขอบ, cells top-aligned, ความกว้าง pct 40/60)
+     * → โปรแกรมจัดหน้า (Word/LibreOffice) คำนวณ Y เองจากความสูงจริงของตารางด้านบน + ระยะที่กำหนด (ไม่ hardcode พิกัด)
      */
-    private String moveSignBoxToFlow(String xml) {
+    private String relayoutFooter(String xml) {
+        // 1) ดึงเนื้อหาลายเซ็นจากกล่องลอย (mc:AlternateContent) แล้วลบกล่องลอยออกทั้งบล็อก
+        String sign = null;
         int ac = xml.indexOf("<mc:AlternateContent");
-        String block = null;
         while (ac >= 0) {
             int acEnd = xml.indexOf("</mc:AlternateContent>", ac);
             if (acEnd < 0) { break; }
@@ -296,25 +299,63 @@ public class MonthlySummaryDocxRenderer {
             String alt = xml.substring(ac, acEndEx);
             if (alt.contains("<w:txbxContent>")) {
                 int tc = alt.indexOf("<w:txbxContent>");
-                int tcEnd = alt.indexOf("</w:txbxContent>");
-                if (tc >= 0 && tcEnd >= 0) {
-                    block = alt.substring(tc + "<w:txbxContent>".length(), tcEnd);
+                int tcE = alt.indexOf("</w:txbxContent>");
+                if (tc >= 0 && tcE >= 0) {
+                    sign = alt.substring(tc + "<w:txbxContent>".length(), tcE);
                 }
-                xml = xml.substring(0, ac) + xml.substring(acEndEx);   // ลบกล่องลอยทั้งบล็อก
+                xml = xml.substring(0, ac) + xml.substring(acEndEx);
                 break;
             }
             ac = xml.indexOf("<mc:AlternateContent", acEndEx);
         }
-        if (block == null) { return xml; }
+        if (sign == null) { return xml; }
 
-        // จุดแทรก: ก่อน <w:sectPr> ตัวสุดท้ายของ body (หรือก่อน </w:body>)
-        int bodyEnd = xml.lastIndexOf("</w:body>");
-        int sect = xml.lastIndexOf("<w:sectPr", bodyEnd < 0 ? xml.length() : bodyEnd);
-        int ins = sect >= 0 ? sect : bodyEnd;
-        if (ins < 0) { return xml; }
+        // 2) ตำแหน่งตาราง: 1=ภายในขอบเขต, 2=ภายนอกขอบเขต, 3=สรุปสะสม
+        int t1End = nth(xml, "</w:tbl>", 2);
+        int t2Start = nth(xml, "<w:tbl>", 3);
+        int t2End = nth(xml, "</w:tbl>", 3);
+        if (t1End < 0 || t2Start < 0 || t2End < 0) { return xml; }
+        t1End += "</w:tbl>".length();
+        t2End += "</w:tbl>".length();
+        String table2 = xml.substring(t2Start, t2End);
+        // ให้ตารางสรุปยืดเต็มความกว้างเซลล์ (100% ของเซลล์ = 40% ของ content) → ไม่ล้น
+        table2 = table2.replaceFirst("<w:tblW[^>]*/>", "<w:tblW w:w=\"5000\" w:type=\"pct\"/>");
+        // 3) ลบตารางสรุปเดิมออกจากตำแหน่งเดิม
+        xml = xml.substring(0, t2Start) + xml.substring(t2End);
 
-        // ย่อหน้าว่าง (ระยะห่างจากตารางตามที่ตั้งค่า) แล้วตามด้วยเนื้อหาลายเซ็น (ไหลใต้ตารางอัตโนมัติ)
+        // 4) สร้าง wrapper 2 คอลัมน์ (40% / 60%) + ช่องว่างระหว่างคอลัมน์ (cellMar right)
+        String gap = String.valueOf(Math.max(0, columnGapTwips));
+        String wrapper =
+                "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblLayout w:type=\"fixed\"/>"
+                + "<w:tblBorders>"
+                + "<w:top w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "<w:left w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "<w:bottom w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "<w:right w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "<w:insideH w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "<w:insideV w:val=\"none\" w:sz=\"0\" w:space=\"0\" w:color=\"auto\"/>"
+                + "</w:tblBorders>"
+                + "<w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"0\" w:type=\"dxa\"/>"
+                + "<w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"" + gap + "\" w:type=\"dxa\"/></w:tblCellMar>"
+                + "</w:tblPr>"
+                + "<w:tblGrid><w:gridCol w:w=\"3744\"/><w:gridCol w:w=\"5616\"/></w:tblGrid>"
+                + "<w:tr>"
+                + "<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"pct\"/><w:vAlign w:val=\"top\"/></w:tcPr>" + table2 + "<w:p/></w:tc>"
+                + "<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"pct\"/><w:vAlign w:val=\"top\"/></w:tcPr>" + sign + "</w:tc>"
+                + "</w:tr></w:tbl>";
+
+        // 5) ระยะห่างจากตารางด้านบน + แทรก wrapper หลังตาราง "ภายนอกขอบเขต"
+        //    (ต้องมีย่อหน้าคั่น มิฉะนั้น Word จะรวมตารางสองตัวติดกันเข้าด้วยกัน)
         String spacer = "<w:p><w:pPr><w:spacing w:before=\"" + Math.max(0, signatureGapTwips) + "\" w:after=\"0\"/></w:pPr></w:p>";
-        return xml.substring(0, ins) + spacer + block + xml.substring(ins);
+        return xml.substring(0, t1End) + spacer + wrapper + xml.substring(t1End);
+    }
+
+    private static int nth(String s, String needle, int n) {
+        int idx = -1;
+        for (int k = 0; k < n; k++) {
+            idx = s.indexOf(needle, idx + 1);
+            if (idx < 0) { return -1; }
+        }
+        return idx;
     }
 }

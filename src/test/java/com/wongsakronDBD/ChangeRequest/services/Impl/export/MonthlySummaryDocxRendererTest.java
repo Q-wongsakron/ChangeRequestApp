@@ -82,9 +82,12 @@ class MonthlySummaryDocxRendererTest {
             assertThat(t.get(1).getRow(2).getTableCells().get(1).getText()).isEqualTo("CHN-6903-001");
             assertThat(t.get(1).getRow(2).getTableCells().get(2).getText()).isEmpty();
 
-            // ตารางสรุปสะสม
-            assertThat(t.get(2).getRow(1).getTableCells().get(1).getText()).isEqualTo("5");
-            assertThat(t.get(2).getRow(2).getTableCells().get(1).getText()).isEqualTo("2");
+            // ตารางสรุปสะสมถูกย้ายไปอยู่ในเซลล์ซ้าย (40%) ของ wrapper
+            XWPFTable wrapper = t.get(2);
+            assertThat(wrapper.getNumberOfRows()).isEqualTo(1);
+            XWPFTable summary = wrapper.getRow(0).getCell(0).getTables().get(0);
+            assertThat(summary.getRow(1).getTableCells().get(1).getText()).isEqualTo("5");
+            assertThat(summary.getRow(2).getTableCells().get(1).getText()).isEqualTo("2");
         }
 
         // ชื่อผู้ลงนามอยู่ใน text box → ตรวจจาก XML
@@ -102,10 +105,15 @@ class MonthlySummaryDocxRendererTest {
         assertThat(xml).doesNotContain("<w:txbxContent");
         assertThat(xml).doesNotContain("<wp:anchor");
         assertThat(xml).doesNotContain("<mc:AlternateContent");
-        // บล็อกลายเซ็นอยู่ "หลัง" ตารางสุดท้าย (ไหลตามเนื้อหา → วางใต้ตารางอัตโนมัติ)
-        int lastTbl = xml.lastIndexOf("</w:tbl>");
+        // wrapper 2 คอลัมน์ (ซ้าย 40% = ตารางสรุป, ขวา 60% = ลายเซ็น, top-aligned)
+        assertThat(xml).contains("<w:tcW w:w=\"2000\" w:type=\"pct\"/>");
+        assertThat(xml).contains("<w:tcW w:w=\"3000\" w:type=\"pct\"/>");
+        assertThat(xml).contains("<w:vAlign w:val=\"top\"/>");
+        // ลายเซ็นถูกวางใน "คอลัมน์ขวา" ของ wrapper
+        int rightCell = xml.indexOf("<w:tcW w:w=\"3000\" w:type=\"pct\"/>");
         int signer = xml.indexOf("นายทดสอบ หนึ่ง");
-        assertThat(signer).isGreaterThan(lastTbl);
+        assertThat(rightCell).isGreaterThanOrEqualTo(0);
+        assertThat(signer).isGreaterThan(rightCell);
     }
 
     @Test
@@ -118,7 +126,9 @@ class MonthlySummaryDocxRendererTest {
             assertThat(t.get(0).getRow(2).getTableCells().get(0).getText()).isEqualTo("-ไม่มี-");
             assertThat(t.get(1).getNumberOfRows()).isEqualTo(3);
             assertThat(t.get(1).getRow(2).getTableCells().get(0).getText()).isEqualTo("-ไม่มี-");
-            assertThat(t.get(2).getRow(1).getTableCells().get(1).getText()).isEqualTo("0");
+            XWPFTable wrapper = t.get(2);
+            XWPFTable summary = wrapper.getRow(0).getCell(0).getTables().get(0);
+            assertThat(summary.getRow(1).getTableCells().get(1).getText()).isEqualTo("0");
         }
     }
 }
