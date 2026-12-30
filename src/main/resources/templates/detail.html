@@ -1778,6 +1778,7 @@
             if (req.canAcknowledge) add(primary, "acknowledge", "ลงนามรับทราบผลการปิดคำร้อง", "ลงนามรับทราบผล (Service Owner / System Owner / Admin)");
             if (req.canEditDraft) add(secondary, "edit-draft", "แก้ไขร่าง", "แก้รายละเอียด/ระบบ/วันที่ (ยังไม่ส่ง)");
             if (req.canEditAny && s !== "DRAFT") add(secondary, "edit-fields", "แก้ไขข้อมูล", "แก้ไขรายละเอียด/ระบบ/วันที่ (ผู้ดูแลระบบ)");
+            if (DCR.hasRole(ME, "ADMIN")) add(secondary, "edit-code", "แก้ไขรหัสคำร้อง (Admin)", "แก้ change id / REF — ไม่กระทบ flow");
             if (s === "CLOSED_SUCCESS" || s === "CLOSED_FAILED" || s === "CANCELLED") add(secondary, "clone", "ส่งคำขอใหม่ (คัดลอก)", "สร้างคำร้องใหม่จากคำร้องนี้");
 
             // ดำเนินการด้วยความระมัดระวัง (danger)
@@ -1971,6 +1972,20 @@
             });
         }
 
+        function modalEditCode() {
+            modal({
+                title: "แก้ไขรหัสคำร้อง (Admin)", submitLabel: "บันทึก",
+                body: fld("รหัสคำร้อง (XXX-YYMM-NNN)", '<input type="text" name="changeCode" maxlength="30" value="' + val(REQ.changeCode) + '" class="' + inputCls + '" placeholder="REF-6903-001"/>', true) +
+                    '<p class="mt-1 text-xs text-slate-400">แก้ได้เฉพาะรหัส (ไม่กระทบสถานะ/flow) · ต้องไม่ซ้ำกับคำร้องอื่น</p>',
+                onSubmit: async function (form, close) {
+                    const code = (form.changeCode.value || "").trim();
+                    if (!/^[A-Za-z]{3}-\d{4}-\d{3}$/.test(code)) throw new Error("รูปแบบรหัสไม่ถูกต้อง (ต้องเป็น XXX-YYMM-NNN)");
+                    await DCR.api("/change-requests/" + id + "/code", { method: "PUT", body: { changeCode: code } });
+                    close(); DCR.toast("แก้ไขรหัสคำร้องแล้ว", "success"); reload();
+                }
+            });
+        }
+
         function runAction(action) {
             if (action === "cancel") return confirmAction({
                 title: "ยกเลิกคำร้อง", danger: true, submitLabel: "ยืนยันยกเลิก",
@@ -1983,6 +1998,7 @@
                 path: "/change-requests/" + id + "/retry", successMsg: "ลองดำเนินการใหม่แล้ว"
             });
             if (action === "acknowledge") return modalAcknowledge();
+            if (action === "edit-code") return modalEditCode();
             if (action === "initial-approve") return modalInitialDecision(true);
             if (action === "initial-reject") return modalInitialDecision(false);
             if (action === "impact") return modalImpact();

@@ -84,6 +84,9 @@ public interface ChangeRequestService {
     ChangeRequestResponseDto close(UUID id, ChangeRequestCloseDto dto, User currentUser);
     ChangeRequestResponseDto cancel(UUID id, User currentUser);
 
+    /** [ADMIN] แก้รหัสคำร้อง (change id) — ไม่กระทบสถานะ/flow */
+    ChangeRequestResponseDto editCode(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeCodeUpdateDto dto, User currentUser);
+
     ChangeRequestResponseDto acknowledge(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.AcknowledgeDto dto, User currentUser);
 
     ChangeRequestResponseDto retry(UUID id, User currentUser);

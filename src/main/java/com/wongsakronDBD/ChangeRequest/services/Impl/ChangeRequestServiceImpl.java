@@ -1571,6 +1571,40 @@ public class ChangeRequestServiceImpl implements ChangeRequestService {
     }
 
     @Override
+    @Transactional
+    public ChangeRequestResponseDto editCode(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeCodeUpdateDto dto, User currentUser) {
+        if (!hasRole(currentUser, Role.ADMIN)) {
+            throw new AccessDeniedException("เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไขรหัสคำร้องได้");
+        }
+        ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));
+        String code = dto == null ? null : dto.getChangeCode();
+        if (code == null || !code.trim().toUpperCase().matches("^[A-Z]{3}-\\d{4}-\\d{3}$")) {
+            throw new IllegalArgumentException("รหัสต้องอยู่ในรูปแบบ XXX-YYMM-NNN (เช่น REF-6903-001, CHN-6912-005)");
+        }
+        code = code.trim().toUpperCase();
+        if (code.equals(cr.getChangeCode())) {
+            return changeRequestMapper.toDto(cr);
+        }
+        if (changeRequestRepository.existsByChangeCode(code)) {
+            throw new IllegalArgumentException("รหัสนี้ถูกใช้แล้ว: " + code);
+        }
+        String old = cr.getChangeCode();
+        cr.setChangeCode(code);
+        cr.setMonthlyReportCode(code);
+        // ซิงก์คำนำหน้า ถ้าตรงกับตัวเลือกที่รู้จัก (ไม่ตรง = คงค่าเดิม)
+        try {
+            cr.setCodePrefix(ChangeCodePrefix.valueOf(code.substring(0, 3)));
+        } catch (IllegalArgumentException ignore) {
+            // prefix นอก enum — คง codePrefix เดิม; ไม่กระทบ flow
+        }
+        ChangeRequest saved = changeRequestRepository.save(cr);
+        // บันทึกประวัติการแก้ไข (สถานะเดิม) เพื่อ traceability — ไม่เปลี่ยนสถานะ/ไม่ route
+        statusHistoryService.record(saved, saved.getStatus(), saved.getStatus(), currentUser,
+                "แก้ไขรหัสคำร้อง: " + (old == null ? "-" : old) + " → " + code);
+        return changeRequestMapper.toDto(saved);
+    }
+
+    @Override
     public  ChangeRequestResponseDto acknowledge(UUID id, com.wongsakronDBD.ChangeRequest.domain.dtos.AcknowledgeDto dto, User currentUser){
 
         ChangeRequest cr = changeRequestRepository.findById(id).orElseThrow(() -> new RuntimeException("ไม่พบคำร้อง"));

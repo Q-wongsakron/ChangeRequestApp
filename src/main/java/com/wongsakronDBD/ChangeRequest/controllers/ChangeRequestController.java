@@ -46,6 +46,17 @@ public class ChangeRequestController {
             return ResponseEntity.ok(changeRequestService.createDraft(dto,currentUser));
     }
 
+    /** [ADMIN] แก้รหัสคำร้อง (change id) — ไม่กระทบสถานะ/flow */
+    @PutMapping("/{id}/code")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ChangeRequestResponseDto> editCode(
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeCodeUpdateDto dto,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = userRepository.findByUsername(userDetails.getUsername()).orElseThrow();
+        return ResponseEntity.ok(changeRequestService.editCode(id, dto, currentUser));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ChangeRequestResponseDto> getById(
             @PathVariable UUID id,

@@ -23,8 +23,10 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
     Boolean lockChangeCodePrefix(String prefix);
 
     // เลขรันสูงสุด "รายเดือน" — นับรวมทุกคำนำหน้า (รูปแบบ XXX-YYMM-NNN; YYMM อยู่ตำแหน่งที่ 5, เลขรัน 3 หลักตำแหน่งที่ 10)
-    @Query(value = "select coalesce(max(cast(substr(change_code, 10, 3) as integer)), 0) "
-            + "from change_requests where substr(change_code, 5, 4) = ?1 and length(change_code) >= 12", nativeQuery = true)
+    // เลขรันสูงสุด "รายเดือน" — นับรวมทุกคำนำหน้า โดยใช้ regex รูปแบบเข้มงวด XXX-{yymm}-NNN
+    // (ทนทานต่อรหัสที่ถูกแก้/รูปแบบอื่น — รหัสที่ไม่ตรงจะถูกข้าม และไม่มีทาง cast error)
+    @Query(value = "select coalesce(max(right(change_code, 3)::int), 0) from change_requests "
+            + "where change_code ~ concat('^[A-Z]{3}-', ?1, '-[0-9]{3}$')", nativeQuery = true)
     Long maxChangeSeqForMonth(String yymm);
 
     // คำร้องที่รับเรื่องในช่วงวันที่ (เรียงตามวันรับเรื่อง) — ใช้กับรายงานรายเดือน/YTD
@@ -56,4 +58,6 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, UU
 
     // คำร้องของระบบที่กำหนด (สำหรับหน้าติดตามการดำเนินงานของ System Owner ที่ถูกมอบหมาย)
     List<ChangeRequest> findBySystemSystemIdIn(List<UUID> systemIds);
+
+    boolean existsByChangeCode(String changeCode);
 }

@@ -4,6 +4,7 @@ import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalDecisionDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ApprovalResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditFilterDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.AuditSummaryDto;
+import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeCodeUpdateDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestCloseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ChangeRequestResponseDto;
 import com.wongsakronDBD.ChangeRequest.domain.dtos.ExecutionResultDto;
@@ -912,6 +913,46 @@ class ChangeRequestServiceImplTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ประเภทการเปลี่ยนแปลง");
         assertThat(cr.getStatus()).isEqualTo(ChangeStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void editCode_admin_setsCodeSyncsAndKeepsStatus() {
+        User admin = user("ผู้ดูแลระบบ", Role.ADMIN);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        when(changeRequestRepository.existsByChangeCode("CHN-6912-999")).thenReturn(false);
+        when(changeRequestRepository.save(any(ChangeRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(changeRequestMapper.toDto(any(ChangeRequest.class))).thenReturn(new ChangeRequestResponseDto());
+
+        ChangeCodeUpdateDto dto = new ChangeCodeUpdateDto();
+        dto.setChangeCode("chn-6912-999");
+        changeRequestService.editCode(cr.getChangeId(), dto, admin);
+
+        assertThat(cr.getChangeCode()).isEqualTo("CHN-6912-999");
+        assertThat(cr.getMonthlyReportCode()).isEqualTo("CHN-6912-999");
+        assertThat(cr.getCodePrefix()).isEqualTo(ChangeCodePrefix.CHN);
+        assertThat(cr.getStatus()).isEqualTo(ChangeStatus.SUBMITTED); // ไม่เปลี่ยนสถานะ
+    }
+
+    @Test
+    void editCode_nonAdmin_isDenied() {
+        User so = user("System Owner", Role.SYSTEM_OWNER);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        ChangeCodeUpdateDto dto = new ChangeCodeUpdateDto();
+        dto.setChangeCode("CHN-6912-999");
+        assertThatThrownBy(() -> changeRequestService.editCode(cr.getChangeId(), dto, so))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void editCode_invalidFormat_isRejected() {
+        User admin = user("ผู้ดูแลระบบ", Role.ADMIN);
+        ChangeRequest cr = changeRequest(ChangeStatus.SUBMITTED);
+        when(changeRequestRepository.findById(cr.getChangeId())).thenReturn(Optional.of(cr));
+        ChangeCodeUpdateDto dto = new ChangeCodeUpdateDto();
+        dto.setChangeCode("BAD");
+        assertThatThrownBy(() -> changeRequestService.editCode(cr.getChangeId(), dto, admin))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
