@@ -59,6 +59,8 @@ public class EnumCheckConstraintInitializer implements ApplicationRunner {
         cr.put("rejected_stage", com.wongsakronDBD.ChangeRequest.domain.entities.enums.RejectedStage.class);
         cr.put("impact_level", ImpactLevel.class);
         cr.put("urgency_level", UrgencyLevel.class);
+        cr.put("requester_urgency", UrgencyLevel.class);
+        cr.put("change_code_prefix", com.wongsakronDBD.ChangeRequest.domain.entities.enums.ChangeCodePrefix.class);
         specs.put("change_requests", cr);
 
         Map<String, Class<? extends Enum<?>>> sh = new LinkedHashMap<>();
