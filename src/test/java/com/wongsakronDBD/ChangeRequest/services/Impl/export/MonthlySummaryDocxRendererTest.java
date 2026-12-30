@@ -94,16 +94,6 @@ class MonthlySummaryDocxRendererTest {
     }
 
     @Test
-    void signatureBoxKeepsAnchorButDropsRelativeSize() throws Exception {
-        byte[] bytes = renderer.render(base());
-        String xml = documentXml(bytes);
-        // คงกล่องลายเซ็นแบบลอย (ตำแหน่งเดิมตามต้นฉบับ) แต่ตัด relative-size ที่ทำให้ใหญ่เกิน/ทับตาราง
-        assertThat(xml).contains("<wp:anchor");
-        assertThat(xml).doesNotContain("sizeRelH");
-        assertThat(xml).doesNotContain("sizeRelV");
-    }
-
-    @Test
     void emptyScopesShowNoItems() throws Exception {
         MonthlySummaryDto d = base();   // ไม่มีรายการทั้งสองขอบเขต
         byte[] bytes = renderer.render(d);

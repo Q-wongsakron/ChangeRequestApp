@@ -212,8 +212,6 @@ public class MonthlySummaryDocxRenderer {
                     for (Map.Entry<String, String> en : replacements.entrySet()) {
                         xml = replaceAcrossRuns(xml, en.getKey(), en.getValue());
                     }
-                    // ป้ายลายเซ็น (text box ลอย) — ตัดสเกลตามขอบกระดาษ (wp14:sizeRelH/V) ที่ทำให้แสดงใหญ่เกิน/ทับตาราง
-                    xml = stripSignBoxSizeRel(xml);
                     zout.write(xml.getBytes(StandardCharsets.UTF_8));
                 } else {
                     int n;
@@ -272,18 +270,5 @@ public class MonthlySummaryDocxRenderer {
 
     private String escapeXml(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
-    /**
-     * คง text box ลายเซ็นไว้แบบ "ลอย" (wp:anchor) ตามต้นฉบับ (ตำแหน่งเดิม)
-     * แต่ตัด wp14:sizeRelH / wp14:sizeRelV ออก เพราะทำให้ขนาดสเกลตามขอบกระดาษ → แสดงใหญ่เกินและทับตารางข้อมูล
-     */
-    private String stripSignBoxSizeRel(String xml) {
-        if (xml.indexOf("sizeRelH") < 0 && xml.indexOf("sizeRelV") < 0) {
-            return xml;
-        }
-        xml = xml.replaceAll("(?s)<wp14:sizeRelH[^>]*>.*?</wp14:sizeRelH>", "");
-        xml = xml.replaceAll("(?s)<wp14:sizeRelV[^>]*>.*?</wp14:sizeRelV>", "");
-        return xml;
     }
 }
