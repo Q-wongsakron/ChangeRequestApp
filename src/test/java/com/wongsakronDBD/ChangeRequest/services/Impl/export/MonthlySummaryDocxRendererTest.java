@@ -94,6 +94,21 @@ class MonthlySummaryDocxRendererTest {
     }
 
     @Test
+    void signatureMovedToFlow_afterLastTable_noFloatingBox() throws Exception {
+        byte[] bytes = renderer.render(base());
+        String xml = documentXml(bytes);
+        // ไม่มีกล่องลอย/text box อีก (ย้ายไปเป็นเนื้อหาปกติ)
+        assertThat(xml).doesNotContain("<w:drawing");
+        assertThat(xml).doesNotContain("<w:txbxContent");
+        assertThat(xml).doesNotContain("<wp:anchor");
+        assertThat(xml).doesNotContain("<mc:AlternateContent");
+        // บล็อกลายเซ็นอยู่ "หลัง" ตารางสุดท้าย (ไหลตามเนื้อหา → วางใต้ตารางอัตโนมัติ)
+        int lastTbl = xml.lastIndexOf("</w:tbl>");
+        int signer = xml.indexOf("นายทดสอบ หนึ่ง");
+        assertThat(signer).isGreaterThan(lastTbl);
+    }
+
+    @Test
     void emptyScopesShowNoItems() throws Exception {
         MonthlySummaryDto d = base();   // ไม่มีรายการทั้งสองขอบเขต
         byte[] bytes = renderer.render(d);

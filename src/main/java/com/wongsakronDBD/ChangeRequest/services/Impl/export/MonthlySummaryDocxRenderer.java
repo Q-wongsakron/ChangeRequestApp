@@ -45,6 +45,10 @@ public class MonthlySummaryDocxRenderer {
 
     private static final Pattern W_T = Pattern.compile("(<w:t[^>]*>)([^<]*)(</w:t>)");
 
+    /** ระยะห่าง (twips) ระหว่างตารางกับบล็อกลายเซ็น — ตั้งได้ผ่าน app.report.signature-gap-twips (1 pt = 20 twips, ค่าเริ่มต้น 240 = 12pt) */
+    @org.springframework.beans.factory.annotation.Value("${app.report.signature-gap-twips:240}")
+    private int signatureGapTwips = 240;
+
     public byte[] render(MonthlySummaryDto d) {
         byte[] docx = renderWithPoi(d);
         // ชื่อ/ตำแหน่งผู้ลงนามอยู่ใน "text box" ซึ่ง POI เข้าไม่ถึง → แทนที่ระดับ XML ของ document.xml
@@ -212,6 +216,9 @@ public class MonthlySummaryDocxRenderer {
                     for (Map.Entry<String, String> en : replacements.entrySet()) {
                         xml = replaceAcrossRuns(xml, en.getKey(), en.getValue());
                     }
+                    // ย้ายบล็อกลายเซ็นจาก "กล่องลอยพิกัดตายตัว" ไปเป็นเนื้อหาปกติต่อท้ายตาราง (flow)
+                    // → โปรแกรมจัดหน้า (Word/LibreOffice) จะวางใต้ตารางจริง + ระยะ margin เองอัตโนมัติ ไม่ทับตารางเมื่อข้อมูลยาวขึ้น
+                    xml = moveSignBoxToFlow(xml);
                     zout.write(xml.getBytes(StandardCharsets.UTF_8));
                 } else {
                     int n;
@@ -270,5 +277,44 @@ public class MonthlySummaryDocxRenderer {
 
     private String escapeXml(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /**
+     * ย้ายบล็อกลายเซ็น (text box ลอยพิกัดตายตัว) ไปเป็นย่อหน้าปกติต่อท้ายเนื้อหา (ก่อน &lt;w:sectPr&gt; ของ body)
+     * เพื่อให้โปรแกรมจัดหน้า (Word/LibreOffice) คำนวณตำแหน่ง Y เองจากความสูงจริงของตารางด้านบน + ระยะ margin
+     * (DOCX/POI ไม่มี layout engine ให้วัดความสูง จึงใช้การไหลตามเนื้อหาแทนการ fix พิกัด)
+     *
+     * หมายเหตุ: กล่องนี้ถูกห่อด้วย &lt;mc:AlternateContent&gt; (Choice=DrawingML + Fallback=VML) → ต้องลบทั้งบล็อก
+     */
+    private String moveSignBoxToFlow(String xml) {
+        int ac = xml.indexOf("<mc:AlternateContent");
+        String block = null;
+        while (ac >= 0) {
+            int acEnd = xml.indexOf("</mc:AlternateContent>", ac);
+            if (acEnd < 0) { break; }
+            int acEndEx = acEnd + "</mc:AlternateContent>".length();
+            String alt = xml.substring(ac, acEndEx);
+            if (alt.contains("<w:txbxContent>")) {
+                int tc = alt.indexOf("<w:txbxContent>");
+                int tcEnd = alt.indexOf("</w:txbxContent>");
+                if (tc >= 0 && tcEnd >= 0) {
+                    block = alt.substring(tc + "<w:txbxContent>".length(), tcEnd);
+                }
+                xml = xml.substring(0, ac) + xml.substring(acEndEx);   // ลบกล่องลอยทั้งบล็อก
+                break;
+            }
+            ac = xml.indexOf("<mc:AlternateContent", acEndEx);
+        }
+        if (block == null) { return xml; }
+
+        // จุดแทรก: ก่อน <w:sectPr> ตัวสุดท้ายของ body (หรือก่อน </w:body>)
+        int bodyEnd = xml.lastIndexOf("</w:body>");
+        int sect = xml.lastIndexOf("<w:sectPr", bodyEnd < 0 ? xml.length() : bodyEnd);
+        int ins = sect >= 0 ? sect : bodyEnd;
+        if (ins < 0) { return xml; }
+
+        // ย่อหน้าว่าง (ระยะห่างจากตารางตามที่ตั้งค่า) แล้วตามด้วยเนื้อหาลายเซ็น (ไหลใต้ตารางอัตโนมัติ)
+        String spacer = "<w:p><w:pPr><w:spacing w:before=\"" + Math.max(0, signatureGapTwips) + "\" w:after=\"0\"/></w:pPr></w:p>";
+        return xml.substring(0, ins) + spacer + block + xml.substring(ins);
     }
 }
