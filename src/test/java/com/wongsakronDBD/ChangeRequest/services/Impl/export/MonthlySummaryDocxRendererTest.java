@@ -94,12 +94,11 @@ class MonthlySummaryDocxRendererTest {
     }
 
     @Test
-    void signatureBoxIsInline_notFloating() throws Exception {
+    void signatureBoxKeepsAnchorButDropsRelativeSize() throws Exception {
         byte[] bytes = renderer.render(base());
         String xml = documentXml(bytes);
-        // ป้ายลายเซ็นต้องเป็น inline (ไหลตามเนื้อหา ไม่ลอยทับตาราง) และไม่มี relative-size
-        assertThat(xml).contains("<wp:inline");
-        assertThat(xml).doesNotContain("<wp:anchor");
+        // คงกล่องลายเซ็นแบบลอย (ตำแหน่งเดิมตามต้นฉบับ) แต่ตัด relative-size ที่ทำให้ใหญ่เกิน/ทับตาราง
+        assertThat(xml).contains("<wp:anchor");
         assertThat(xml).doesNotContain("sizeRelH");
         assertThat(xml).doesNotContain("sizeRelV");
     }
