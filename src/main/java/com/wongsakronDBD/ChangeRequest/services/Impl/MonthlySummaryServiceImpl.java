@@ -67,6 +67,10 @@ public class MonthlySummaryServiceImpl implements MonthlySummaryService {
 
         int inYtd = 0, outYtd = 0;
         for (ChangeRequest cr : crs) {
+            // Standard (Pre-Approved) ไม่นับในรายงาน "ตารางสรุปการเปลี่ยนแปลงรายเดือน"
+            if (cr.isStandardPreApproved()) {
+                continue;
+            }
             boolean inScope = isInScope(cr);
             if (inScope) {
                 inYtd++;
