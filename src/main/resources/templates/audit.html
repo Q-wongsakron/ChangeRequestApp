@@ -127,8 +127,7 @@
                                 <select id="mp-year" class="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></select>
                             </div>
                             <div class="mt-2 flex gap-2">
-                                <button type="button" id="mp-docx" class="flex-1 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/30">ดาวน์โหลด .docx</button>
-                                <button type="button" id="mp-pdf" class="flex-1 rounded-lg bg-brand-gradient px-3 py-1.5 text-xs font-bold text-white">ดาวน์โหลด .pdf</button>
+                                <button type="button" id="mp-docx" class="w-full rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/30">ดาวน์โหลด .docx</button>
                             </div>
                         </div>
                         <div class="border-t border-slate-100 px-4 py-3 dark:border-slate-700">
@@ -258,19 +257,18 @@
             ySel.innerHTML = years;
             ySel.value = String(now.getFullYear());
             mSel.dataset.wired = "1";
-            document.getElementById("mp-docx").addEventListener("click", function () { downloadMonthly("docx"); });
-            document.getElementById("mp-pdf").addEventListener("click", function () { downloadMonthly("pdf"); });
+            document.getElementById("mp-docx").addEventListener("click", function () { downloadMonthly(); });
         }
 
-        function downloadMonthly(format) {
+        function downloadMonthly() {
             const mSel = document.getElementById("mp-month");
             const ySel = document.getElementById("mp-year");
-            const url = "/change-requests/audit/export/monthly?year=" + ySel.value + "&month=" + mSel.value + "&format=" + format;
+            const url = "/change-requests/audit/export/monthly?year=" + ySel.value + "&month=" + mSel.value;
             DCR.toast("กำลังสร้างไฟล์รายงาน… อาจใช้เวลาสักครู่", "info");
             DCR.fetchBlobUrl(url).then(function (blobUrl) {
                 const a = document.createElement("a");
                 a.href = blobUrl;
-                a.download = "สรุปการเปลี่ยนแปลง_" + mSel.selectedOptions[0].text + "_" + (Number(ySel.value) + 543) + "." + format;
+                a.download = "สรุปการเปลี่ยนแปลง_" + mSel.selectedOptions[0].text + "_" + (Number(ySel.value) + 543) + ".docx";
                 document.body.appendChild(a);
                 a.click();
                 a.remove();

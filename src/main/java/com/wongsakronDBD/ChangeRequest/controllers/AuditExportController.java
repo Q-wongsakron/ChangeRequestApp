@@ -50,16 +50,11 @@ public class AuditExportController {
     @GetMapping("/monthly")
     public ResponseEntity<byte[]> monthly(@RequestParam int year,
                                           @RequestParam int month,
-                                          @RequestParam(defaultValue = "docx") String format,
                                           @AuthenticationPrincipal UserDetails userDetails) {
         currentUser(userDetails);
         com.wongsakronDBD.ChangeRequest.domain.dtos.MonthlySummaryDto d = monthlySummaryService.build(year, month);
         byte[] docx = monthlyDocxRenderer.render(d);
         String base = "สรุปการเปลี่ยนแปลง_" + d.getMonthNameTh() + "_" + d.getBeYear();
-        if ("pdf".equalsIgnoreCase(format)) {
-            byte[] pdf = docxToPdfConverter.convert(docx, base);
-            return download(new AuditReportService.ExportFile(pdf, base + ".pdf"), MediaType.APPLICATION_PDF);
-        }
         return download(new AuditReportService.ExportFile(docx, base + ".docx"),
                 MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
     }
